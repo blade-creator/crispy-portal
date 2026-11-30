@@ -12,6 +12,17 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.1.0 — 2026-11-30
+
+### Security
+- Frontend dependencies upgraded to remove all `npm audit` findings:
+  `react-router-dom` 6 → 7, `i18next` 23 → 26 (with `react-i18next` 15 → 17),
+  and the build tool `vite` 5 → 6.
+
+### Fixed
+- Documentation: the volume snapshot explains how to check the volume name on
+  installations that set `COMPOSE_PROJECT_NAME`.
+
 ## 1.0.8 — 2026-11-30
 
 ### Fixed

@@ -584,6 +584,12 @@ fonctionnement donne une archive potentiellement inutilisable.
   (son arrêt provoquerait une bascule). Pour l'identifier :
   `sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list`
 
+> **Vérifiez d'abord le nom du volume** avec `sudo docker volume ls`. Une
+> installation ancienne dont le `.env` contient `COMPOSE_PROJECT_NAME` a des
+> volumes nommés `<COMPOSE_PROJECT_NAME>_pg_data` : remplacez alors
+> `crispy_pg_data` ci-dessous. Avec un nom inexistant, Docker crée un volume vide
+> et l'archive ne contient aucune donnée, sans message d'erreur.
+
 Depuis le dossier du projet :
 
 ```bash

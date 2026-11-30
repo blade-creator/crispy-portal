@@ -167,7 +167,7 @@
       "btn_placeholder": "Se connecter avec SSO",
       "subtitle": "Sous-titre de la carte",
       "subtitle_placeholder": "Connectez-vous via votre organisation",
-      "subtitle_hint": "Laisser vide pour masquer le sous-titre."
+      "subtitle_hint": "Laisser vide pour afficher le texte par défaut dans la langue du visiteur."
     },
     "tiles": {
       "label": "Apparence des vignettes",

@@ -95,10 +95,14 @@ services:
   haproxy:
     image: haproxy:3.2-alpine@sha256:7816a9801a6846b912bc37e48529808e2fa87c3c47992441940f68e393ebcfeb
     restart: unless-stopped
-    # The image runs as non-root "haproxy" by default, which cannot write to
-    # /var/run (admin socket) or open the privileged port 80.
-    # Forcing root: standard practice for a front-facing reverse proxy on :80.
-    user: "0:0"
+    # Runs as the image's unprivileged "haproxy" user, with no capability.
+    # The sysctl (limited to this container) lets it listen on port 80.
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=0
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     entrypoint: ["/bin/sh", "/haproxy-entrypoint.sh"]
     env_file: .env
     ports:

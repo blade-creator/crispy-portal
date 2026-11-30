@@ -12,6 +12,20 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.2.0 — 2026-11-30
+
+### Security
+- HAProxy no longer runs as root: unprivileged user, all capabilities dropped,
+  `no-new-privileges`. The unused admin socket is removed.
+- Native TLS users: the certificate file must be readable by the HAProxy user
+  (see `DEPLOYMENT.md`, "TLS (HTTPS)").
+
+### Fixed
+- New installations no longer get a French SSO button label and subtitle: the
+  default text follows the visitor's language. Existing installations keep their
+  stored text; clear the two fields in the Appearance tab to get the default.
+- Appearance tab: the subtitle hint matches the actual behaviour.
+
 ## 1.1.1 — 2026-11-30
 
 ### Changed

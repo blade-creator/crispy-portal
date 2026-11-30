@@ -1,8 +1,6 @@
 #!/bin/sh
 set -e
 
-mkdir -p /var/run/haproxy
-
 cp /usr/local/etc/haproxy/haproxy.cfg.template /tmp/haproxy.cfg
 
 # NODE1 is always present

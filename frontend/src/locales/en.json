@@ -167,7 +167,7 @@
       "btn_placeholder": "Sign in with SSO",
       "subtitle": "Card subtitle",
       "subtitle_placeholder": "Sign in via your organisation",
-      "subtitle_hint": "Leave empty to hide the subtitle."
+      "subtitle_hint": "Leave empty to show the default text in the visitor's language."
     },
     "tiles": {
       "label": "Tile appearance",

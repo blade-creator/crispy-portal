@@ -461,6 +461,8 @@ cmd_start() {
   use_docker || die "Docker not usable"
   cmd_check || die "Start cancelled"
   section "Starting the stack"
+  # HAProxy runs unprivileged: its mounted files must be readable by everyone
+  chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh
   $DOCKER compose up -d --build || die "docker compose failed — see the messages above"
 
   section "Waiting for the nodes"

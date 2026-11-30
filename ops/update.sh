@@ -74,6 +74,9 @@ BUILD_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
 export BUILD_VERSION BUILD_DATE BUILD_COMMIT
 info "Version: ${BUILD_VERSION} · Commit: ${BUILD_COMMIT} · Date: ${BUILD_DATE}"
 
+# HAProxy runs unprivileged: its mounted files must be readable by everyone
+chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh
+
 if sudo docker compose up -d --build; then
   ok "Deploy started"
 else

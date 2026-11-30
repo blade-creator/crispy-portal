@@ -382,7 +382,9 @@ ip -br a show <interface>
 ```bash
 # Concatenate certificate + private key
 cat certificate.crt private.key > ha/certs/dashboard.pem
-chmod 600 ha/certs/dashboard.pem
+# HAProxy runs unprivileged: give the file to its user, readable by it only
+sudo chown "$(sudo docker compose exec -T haproxy id -u)" ha/certs/dashboard.pem
+sudo chmod 400 ha/certs/dashboard.pem
 ```
 
 Then:
@@ -483,6 +485,7 @@ kept):
 ```bash
 tar xzf crispy-portal-X.Y.Z.tar.gz        # replace X.Y.Z
 cd crispy
+chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh   # HAProxy runs unprivileged
 sh ops/check-env.sh .env
 sudo docker compose ps
 ```
@@ -655,6 +658,14 @@ HAProxy resolves backend names at startup. The `app` backend uses Docker's
 internal DNS through the `resolvers docker` section + `init-addr none` in
 `ha/haproxy.cfg`: without them, HAProxy refuses to start until the `app` container
 is up. Do not remove these directives.
+
+**HAProxy restarts in a loop ("Permission denied")**
+HAProxy runs as an unprivileged user. The files mounted into the container must be
+readable:
+```bash
+chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh
+sudo docker compose up -d haproxy
+```
 
 **The VIP does not move**
 ```bash

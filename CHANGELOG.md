@@ -12,6 +12,15 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.0.7 — 2026-11-30
+
+### Fixed
+- `ops/doctor.sh` follows the `/version` redirect and reports the application
+  version instead of `?`.
+- Documentation: the PostgreSQL volume snapshot now stops the database during the
+  copy (on a replica in a 3-node cluster).
+- No change to the application: nothing to rebuild.
+
 ## 1.0.6 — 2026-11-30
 
 ### Fixed

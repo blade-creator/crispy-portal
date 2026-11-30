@@ -103,7 +103,7 @@ echo "$HEALTH" | grep -q '"ok":true' && ok "/healthz → OK" || { err "/healthz 
 READYZ=$(curl -s --max-time 5 "http://${NODE_IP}/readyz" 2>/dev/null)
 echo "$READYZ" | grep -q '"ok":true' && ok "/readyz → DB reachable" || { err "/readyz → DB unreachable"; hint "sudo docker compose logs app | grep -i 'database\|error'"; }
 
-VER=$(curl -s --max-time 5 "http://${NODE_IP}/version" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('version','?'))" 2>/dev/null || echo "?")
+VER=$(curl -sL --max-time 5 "http://${NODE_IP}/version" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('version','?'))" 2>/dev/null || echo "?")
 ok "App version: ${VER}"
 
 # ── Disk space ────────────────────────────────────────────────────────────────

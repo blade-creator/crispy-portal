@@ -575,14 +575,27 @@ sudo docker compose start patroni              # sur node2
 apparence, config SSO). La restauration exige **la même `APP_SECRET_KEY`**.
 Ne contient pas le journal d'audit.
 
-**Snapshot complet du volume PostgreSQL** (reprise après incident) :
+**Snapshot complet du volume PostgreSQL** (reprise après incident). PostgreSQL
+doit être **arrêté** pendant la copie : copier les fichiers d'une base en
+fonctionnement donne une archive potentiellement inutilisable.
+
+- **1 nœud** : le portail est indisponible le temps de la copie.
+- **3 nœuds** : lancez la procédure sur un **replica**, jamais sur le primary
+  (son arrêt provoquerait une bascule). Pour l'identifier :
+  `sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list`
+
+Depuis le dossier du projet :
 
 ```bash
-sudo docker compose stop app
-sudo docker run --rm -v crispy_pg_data:/data -v $(pwd):/backup alpine \
+mkdir -p backups
+sudo docker compose stop -t 120 patroni      # arrêt propre de PostgreSQL
+sudo docker run --rm -v crispy_pg_data:/data:ro -v "$(pwd)/backups":/backup alpine \
   tar czf /backup/pg-backup-$(date +%F).tar.gz -C /data .
-sudo docker compose start app
+sudo docker compose start patroni            # à lancer même si la copie a échoué
 ```
+
+L'archive contient toute la base : protégez-la comme le fichier `.env`. Pour une
+sauvegarde sans interruption, utilisez `ops/backup.sh` (voir `OPERATIONS.md`).
 
 > **Note.** Le nom de projet Compose est fixé à `crispy`, quel que soit le nom du
 > dossier : le volume s'appelle `crispy_pg_data`. Vérifiez avec

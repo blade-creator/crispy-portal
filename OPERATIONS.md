@@ -80,8 +80,10 @@ ops/scan.sh
 # Output: prioritised list of HIGH/CRITICAL CVEs for exactly what is deployed
 ```
 
-The scan uses **Trivy** (installed automatically if missing) and `npm audit`. It
-replaces checking CVEs by hand.
+The scan uses **Trivy** (installed automatically if missing) and `npm audit` (run
+in a Node container if npm is not installed on the host). It replaces checking CVEs
+by hand. It can be run from any node: the result is saved on the primary and shown
+by the web interface of the whole cluster. It describes the node it ran on.
 
 ### What to do about a HIGH/CRITICAL vulnerability?
 
@@ -209,8 +211,10 @@ scripts have been run.
 
 Possible causes:
 - The script exited silently before the marker section (see above).
-- The INSERT failed because the current node is a **replica** (read-only) — run the
-  script again from the Patroni **primary** node.
+- The scan was **incomplete**: nothing is saved. Look for the `⚠` lines in its
+  output.
+- The database could not be written to (no primary, or HAProxy down) — the script
+  prints the error. Results are saved through HAProxy, so any node can run it.
 - The `settings` table does not exist (migration not applied):
   ```bash
   sudo docker compose exec patroni psql -U postgres -d dashboard \
@@ -392,7 +396,8 @@ What the script does:
 2. Scans the 4 deployed Docker images (`crispy-portal`, `crispy-portal-patroni`,
    `haproxy`, `etcd`): references read from `docker-compose.yml`, exported with
    `sudo docker save`, then analysed with `trivy image --severity HIGH,CRITICAL`
-3. Runs `npm audit --omit=dev` on `backend/` and `frontend/`
+3. Runs `npm audit --omit=dev` on `backend/` and `frontend/` (with the host's npm,
+   otherwise in the Node image used to build the application)
 4. Shows for each target: the number of CRITICAL/HIGH and the affected packages
 5. Writes `settings.last_scan_at` and `settings.last_scan_result` to the database
    (JSON: totals, `nofix_critical` / `nofix_high` counters and details per

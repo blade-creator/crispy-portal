@@ -12,6 +12,7 @@ FAIL_ON_HIGH=0
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR"
+. "$PROJECT_DIR/ops/lib-db.sh"
 
 RED='\033[0;31m'; YELLOW='\033[0;33m'; GREEN='\033[0;32m'; CYAN='\033[0;36m'; NC='\033[0m'
 section() { printf "\n${CYAN}── %s ──────────────────────────────${NC}\n" "$1"; }
@@ -158,16 +159,34 @@ done
 # ── npm dependency audit ───────────────────────────────────────────────────────
 section "npm dependency audit"
 
+# A server only needs Docker: without npm on the host, audit with the Node image
+# that builds the application (same reference, digest included)
+NODE_IMAGE=$(awk '$1 == "FROM" {print $2; exit}' Dockerfile)
+command -v npm >/dev/null 2>&1 || echo "npm not found on this host — using ${NODE_IMAGE%@*}"
+
+# npm_audit DIR: prints the JSON report. Only the two package files are mounted.
+npm_audit() {
+  if command -v npm >/dev/null 2>&1; then
+    (cd "$1" && npm audit --omit=dev --json 2>"$WORK/npm.log")
+  else
+    sudo docker run --rm --user node -e HOME=/tmp -w /tmp/app \
+      -v "$PROJECT_DIR/$1/package.json:/tmp/app/package.json:ro" \
+      -v "$PROJECT_DIR/$1/package-lock.json:/tmp/app/package-lock.json:ro" \
+      "$NODE_IMAGE" npm audit --omit=dev --package-lock-only --json 2>"$WORK/npm.log"
+  fi
+}
+
 for DIR in backend frontend; do
   printf "\n${CYAN}• ${DIR}${NC}\n"
   if [ ! -f "${DIR}/package-lock.json" ]; then
     incomplete "package-lock.json not found — NOT audited"
     continue
   fi
-  AUDIT=$(cd "$DIR" && npm audit --omit=dev --json 2>/dev/null)
+  AUDIT=$(npm_audit "$DIR")
   # npm audit exits non-zero when it finds issues: validate the report itself
   if ! echo "$AUDIT" | python3 -c "import sys,json; json.load(sys.stdin)['metadata']['vulnerabilities']" 2>/dev/null; then
-    incomplete "npm audit failed (npm missing or registry unreachable) — NOT audited"
+    incomplete "npm audit failed (npm registry unreachable?) — NOT audited"
+    tail -3 "$WORK/npm.log" 2>/dev/null
     continue
   fi
   CRIT=$(echo "$AUDIT" | python3 -c "import sys,json; d=json.load(sys.stdin); v=d.get('metadata',{}).get('vulnerabilities',{}); print(v.get('critical',0))" 2>/dev/null || echo 0)
@@ -215,13 +234,12 @@ SQL_DATE="INSERT INTO settings(key,value) VALUES('last_scan_at','${SCAN_DATE}') 
 SQL_RESULT="INSERT INTO settings(key,value) VALUES('last_scan_result','${SCAN_JSON}') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value"
 if [ "$INCOMPLETE" -eq 1 ]; then
   printf "${YELLOW}⚠  Scan incomplete — result not saved to database${NC}\n"
-elif printf '%s;\n%s;\n' "$SQL_DATE" "$SQL_RESULT" | sudo docker compose exec -T patroni \
-   psql -U postgres -d dashboard -q -v ON_ERROR_STOP=1 >/dev/null 2>&1; then
+elif printf '%s;\n%s;\n' "$SQL_DATE" "$SQL_RESULT" | db_write; then
   printf "${GREEN}✅ Results saved to database (%s)${NC}\n" "$SCAN_DATE"
   [ "$TOTAL_HIGH" -gt 0 ] || [ "$TOTAL_CRIT" -gt 0 ] && \
     printf "${YELLOW}   → %d CRITICAL · %d HIGH (%s)${NC}\n" "$TOTAL_CRIT" "$TOTAL_HIGH" "$AFFECTED_CLEAN"
 else
-  printf "${YELLOW}⚠  Could not write to database (replica or patroni unreachable)${NC}\n"
+  printf "${YELLOW}⚠  Could not write to the database (see the message above: is there a primary?)${NC}\n"
 fi
 
 # ── Summary ───────────────────────────────────────────────────────────────────

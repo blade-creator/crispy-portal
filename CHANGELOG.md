@@ -12,6 +12,15 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.2.1 — 2026-11-30
+
+### Fixed
+- The default site title is "Crispy Portal". Existing installations are renamed
+  by a database migration, only if the former default "SSO Dashboard" was kept.
+- `ops/scan.sh` results reach the web interface: `npm audit` no longer requires
+  npm on the host, and the result is saved on the primary from any node.
+- `ops/backup.sh` records the last backup date from any node.
+
 ## 1.2.0 — 2026-11-30
 
 ### Security

@@ -7,6 +7,7 @@ set -eu
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR"
+. "$PROJECT_DIR/ops/lib-db.sh"
 
 BACKUP_DIR="${1:-${PROJECT_DIR}/backups}"
 RETENTION_DAYS="${2:-30}"
@@ -58,9 +59,9 @@ fi
 # ── Write backup marker (read by the System panel) ───────────────────────────
 BACKUP_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 SQL="INSERT INTO settings(key,value) VALUES('last_backup_at','${BACKUP_DATE}') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value"
-sudo docker compose exec -T patroni psql -U postgres -d dashboard -q -c "$SQL" >/dev/null 2>&1 \
+printf '%s;\n' "$SQL" | db_write \
   && ok "Marker last_backup_at: ${BACKUP_DATE}" \
-  || printf "   ${YELLOW}⚠  Marker not saved — check connection${NC}\n"
+  || printf "   ${YELLOW}⚠  Marker not saved (see the message above: is there a primary?)${NC}\n"
 
 # ── Retention: delete old backups ─────────────────────────────────────────────
 DELETED=$(find "$BACKUP_DIR" -name "backup_${DB}_*.sql.gz" -mtime "+${RETENTION_DAYS}" -print 2>/dev/null | wc -l | tr -d ' ')

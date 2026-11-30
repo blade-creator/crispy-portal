@@ -91,7 +91,7 @@ INSERT INTO settings (key, value) VALUES
   ('login_card_border_color',  '#334155'),
   ('login_btn_color',          '#6366f1'),
   ('login_btn_text',           ''),
-  ('site_title',               'SSO Dashboard'),
+  ('site_title',               'Crispy Portal'),
   ('site_bg_type',             'color'),
   ('site_bg_color',            '#0f172a'),
   ('site_accent_color',        '#6366f1'),

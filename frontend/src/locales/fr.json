@@ -273,7 +273,8 @@
       "auth_oidc_login": "Connexion OIDC",
       "auth_saml_login": "Connexion SAML",
       "auth_local_login": "Connexion locale",
-      "auth_logout": "Déconnexion"
+      "auth_logout": "Déconnexion",
+      "auth_local_failed": "Échec de connexion locale"
     },
     "detail": {
       "bulk_update": "{{count}} vignette(s) — {{fields}}",

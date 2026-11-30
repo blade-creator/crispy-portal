@@ -4,6 +4,8 @@
 # Defaults: ./backups / 30 days
 # Returns 0 on success, 1 on error.
 set -eu
+# Dumps contain the whole database (sessions, encrypted secrets): owner only
+umask 077
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR"

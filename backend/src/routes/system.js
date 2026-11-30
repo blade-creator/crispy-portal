@@ -5,6 +5,8 @@ const { requireAdmin } = require('../auth/middleware');
 const { pool } = require('../db');
 const { getClusterStatus } = require('../lib/cluster');
 
+const { serverError } = require('../lib/errors');
+
 const router = express.Router();
 
 // Component image manifest (injected at build time via Docker ARG)
@@ -22,16 +24,11 @@ const IMAGE_MANIFEST = {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// GET /version — public (ready-to-use for external monitoring, no auth)
+// GET /version — public (external monitoring, no auth). Component versions are
+// reserved to administrators (/health): they would help target known flaws.
 // ─────────────────────────────────────────────────────────────────────────────
 router.get('/version', (req, res) => {
-  res.json({
-    version:   BUILD_VERSION,
-    buildDate: BUILD_DATE,
-    commit:    BUILD_COMMIT,
-    node:      process.version,
-    images:    IMAGE_MANIFEST,
-  });
+  res.json({ version: BUILD_VERSION, buildDate: BUILD_DATE, commit: BUILD_COMMIT });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -106,7 +103,7 @@ router.get('/cluster', requireAdmin, async (_req, res) => {
   try {
     res.json(await getClusterStatus());
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

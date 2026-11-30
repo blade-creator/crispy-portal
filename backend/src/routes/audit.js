@@ -4,6 +4,8 @@ const express = require('express');
 const { requireAdmin } = require('../auth/middleware');
 const { getRecent } = require('../lib/audit');
 
+const { serverError } = require('../lib/errors');
+
 const router = express.Router();
 
 router.get('/', requireAdmin, async (req, res) => {
@@ -11,7 +13,7 @@ router.get('/', requireAdmin, async (req, res) => {
     const limit = Math.min(parseInt(req.query.limit || '100', 10), 500);
     res.json(await getRecent(limit));
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

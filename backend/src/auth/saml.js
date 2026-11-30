@@ -2,7 +2,10 @@
 
 const { SAML } = require('@node-saml/node-saml');
 const { AuthProvider } = require('./provider');
-const { getSettings } = require('../db');
+const { pool, getSettings } = require('../db');
+const { PgSamlCache } = require('../lib/saml-cache');
+
+const cacheProvider = new PgSamlCache(pool);
 
 const SAML_CERT_PLACEHOLDER = '-----BEGIN CERTIFICATE-----\nMA==\n-----END CERTIFICATE-----';
 
@@ -15,15 +18,22 @@ async function buildSamlInstance(callbackUrl) {
     throw new Error('IdP certificate (saml_cert) is required when assertion signing is enforced');
   }
 
+  const issuer = s.saml_issuer || 'crispy-portal';
   return new SAML({
     callbackUrl,
     entryPoint: s.saml_entrypoint,
-    issuer: s.saml_issuer || 'crispy-portal',
+    issuer,
     idpCert: s.saml_cert || SAML_CERT_PLACEHOLDER,
-    audience: false,
+    // The assertion must be addressed to this service (its entity ID)
+    audience: issuer,
+    // A signed assertion is required; a signature on the whole response is
+    // checked when present (many IdPs, Entra ID among them, sign only the assertion)
     wantAssertionsSigned: wantSigned,
-    wantAuthnResponseSigned: wantSigned,
+    wantAuthnResponseSigned: false,
+    // Each response must answer a request sent by this portal, and only once
     validateInResponseTo: 'always',
+    rejectReplayedAssertions: true,
+    cacheProvider,
     disableRequestedAuthnContext: true,
   });
 }

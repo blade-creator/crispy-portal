@@ -2,14 +2,14 @@
 
 const express = require('express');
 const { z } = require('zod');
-const { pool, getSetting, setSetting, withTransaction } = require('../db');
+const { pool, withTransaction } = require('../db');
+const { safeLink } = require('../lib/links');
 const { requireAdmin } = require('../auth/middleware');
 const { encrypt, decrypt } = require('../lib/crypto');
 const { log } = require('../lib/audit');
+const { serverError } = require('../lib/errors');
 
 const router = express.Router();
-
-const SENSITIVE_KEYS = new Set(['oidc_client_secret']);
 
 // GET /api/backup/export
 router.get('/export', requireAdmin, async (req, res) => {
@@ -50,7 +50,7 @@ router.get('/export', requireAdmin, async (req, res) => {
     log(req.session.user, 'backup.export');
     res.send(encrypted);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -73,7 +73,8 @@ router.post('/import', requireAdmin, express.text({ type: '*/*', limit: '50mb' }
       color: z.string().optional(),
     })).optional().default([]),
     apps: z.array(z.object({
-      name: z.string(), url: z.string(), description: z.string().optional(),
+      name: z.string(), url: z.string().refine(safeLink, 'This address type is not allowed'),
+      description: z.string().optional(),
       logo_url: z.string().optional(), open_new_tab: z.coerce.number().optional(),
       sort_order: z.coerce.number().optional(),
       category_id: z.coerce.number().nullable().optional(),
@@ -154,7 +155,7 @@ router.post('/import', requireAdmin, express.text({ type: '*/*', limit: '50mb' }
     });
     res.json({ ok: true, appsImported: apps.length, categoriesImported: categories.length, uploadsImported: uploads.length });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

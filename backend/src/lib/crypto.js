@@ -35,8 +35,4 @@ function decrypt(value) {
   return decipher.update(encrypted) + decipher.final('utf8');
 }
 
-function isEncrypted(value) {
-  return typeof value === 'string' && value.startsWith(PREFIX);
-}
-
-module.exports = { encrypt, decrypt, isEncrypted };
+module.exports = { encrypt, decrypt };

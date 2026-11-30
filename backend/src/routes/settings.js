@@ -2,13 +2,13 @@
 
 const express = require('express');
 const { z } = require('zod');
-const { pool, getSetting, setSetting } = require('../db');
+const { pool, setSetting } = require('../db');
 const { requireAdmin } = require('../auth/middleware');
 const { encrypt } = require('../lib/crypto');
 const { log } = require('../lib/audit');
-const { logoUpload, bgUpload } = require('../lib/upload');
+const { serverError } = require('../lib/errors');
+const { logoUpload, bgUpload, saveUpload } = require('../lib/upload');
 const sharp = require('sharp');
-const crypto = require('node:crypto');
 
 const router = express.Router();
 
@@ -19,12 +19,6 @@ async function optimizeImage(buffer) {
     .resize({ width: 1920, height: 1920, fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 82 })
     .toBuffer();
-}
-
-async function saveUpload(buffer, mime) {
-  const id = crypto.randomBytes(16).toString('hex');
-  await pool.query('INSERT INTO uploads (id, mime, bytes) VALUES ($1, $2, $3)', [id, mime, buffer]);
-  return `/uploads/${id}`;
 }
 
 // GET /api/settings
@@ -41,7 +35,7 @@ router.get('/', requireAdmin, async (req, res) => {
         : null;
     res.json(result);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -62,7 +56,7 @@ router.put('/', requireAdmin, async (req, res) => {
     log(req.session.user, 'settings.update', { keys: Object.keys(parsed.data) });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -82,7 +76,7 @@ router.get('/public', async (req, res) => {
     for (const { key, value } of rows) result[key] = value;
     res.json(result);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -119,7 +113,7 @@ router.post('/logo', requireAdmin, logoUpload.single('logo'), async (req, res) =
     log(req.session.user, 'settings.logo_upload', { path: logoPath });
     res.json({ path: logoPath });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -141,7 +135,7 @@ router.post('/background', requireAdmin, bgUpload.single('background'), async (r
     log(req.session.user, 'settings.background_upload', { path: bgPath, originalSize: req.file.size });
     res.json({ path: bgPath });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

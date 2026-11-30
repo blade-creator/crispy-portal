@@ -17,6 +17,7 @@ const http = require('node:http');
 const { pool, migrate, waitForDatabase, getSetting } = require('./db');
 const { PgRateLimitStore } = require('./lib/rate-limit-pg-store');
 const { startHttps } = require('./https');
+const { serverError } = require('./lib/errors');
 
 const app = express();
 
@@ -47,13 +48,26 @@ app.use(helmet({
 }));
 
 // ── Rate limiting — shared store (PostgreSQL) ─────────────────────────────────
-const authStore = new PgRateLimitStore(pool);
-const apiStore  = new PgRateLimitStore(pool);
-const localStore = new PgRateLimitStore(pool);
+const limit = (prefix, windowMs, max, message, extra = {}) => rateLimit({
+  windowMs, max, standardHeaders: true, legacyHeaders: false,
+  store: new PgRateLimitStore(pool, prefix), message: { error: message }, ...extra,
+});
+const TOO_MANY = 'Too many requests, please wait before retrying.';
+const TOO_MANY_LOGINS = 'Too many login attempts. Please wait before retrying.';
 
-app.use('/auth', rateLimit({ windowMs: 60_000, max: 20, standardHeaders: true, legacyHeaders: false, store: authStore, message: { error: 'Too many requests, please wait before retrying.' } }));
-app.use('/auth/local/login', rateLimit({ windowMs: 15 * 60_000, max: 10, standardHeaders: true, legacyHeaders: false, store: localStore, message: { error: 'Too many login attempts. Please wait before retrying.' } }));
-app.use('/api', rateLimit({ windowMs: 60_000, max: 200, standardHeaders: true, legacyHeaders: false, store: apiStore, message: { error: 'Too many requests, please wait before retrying.' } }));
+app.use('/auth', limit('auth:', 60_000, 20, TOO_MANY));
+app.use('/auth/local/login', limit('local:', 15 * 60_000, 10, TOO_MANY_LOGINS));
+// The client address comes from X-Forwarded-For, which a client can forge:
+// this second limit counts every attempt, whatever its address
+app.use('/auth/local/login', limit('local-all:', 15 * 60_000, 50, TOO_MANY_LOGINS, { keyGenerator: () => 'all' }));
+app.use('/api', limit('api:', 60_000, 200, TOO_MANY));
+
+// Changes require a header that a page from another site cannot add (no CORS
+// here): protects against cross-site requests, including from sibling sub-domains
+app.use('/api', (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.get('X-Requested-With') === 'crispy-portal') return next();
+  res.status(403).json({ error: 'Request refused (missing X-Requested-With header)' });
+});
 
 // ── Session ───────────────────────────────────────────────────────────────────
 const SESSION_MAX_AGE = parseInt(process.env.SESSION_MAX_AGE_HOURS || '8', 10) * 3600_000;
@@ -65,7 +79,7 @@ app.use(session({
     createTableIfMissing: false,
     pruneSessionInterval: 15 * 60,
   }),
-  secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
+  secret: process.env.SESSION_SECRET,   // presence checked by validateConfig()
   name: 'sso.sid',
   resave: false,
   saveUninitialized: false,
@@ -88,9 +102,11 @@ app.get('/uploads/:id', async (req, res) => {
     if (!rows.length) return res.status(404).end();
     res.setHeader('Content-Type', rows[0].mime);
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    // An SVG opened directly must not run anything in the portal's origin
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     res.send(rows[0].bytes);
   } catch (err) {
-    res.status(500).end();
+    serverError(res, err);
   }
 });
 

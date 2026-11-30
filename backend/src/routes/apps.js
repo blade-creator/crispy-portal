@@ -5,7 +5,9 @@ const { z } = require('zod');
 const { pool, withTransaction } = require('../db');
 const { requireAuth, requireAdmin } = require('../auth/middleware');
 const { log } = require('../lib/audit');
-const { logoUpload } = require('../lib/upload');
+const { serverError } = require('../lib/errors');
+const { logoUpload, saveUpload } = require('../lib/upload');
+const { safeLink } = require('../lib/links');
 const multer = require('multer');
 
 const router = express.Router();
@@ -14,7 +16,7 @@ const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 
 
 const AppSchema = z.object({
   name: z.string().min(1).max(100),
-  url: z.string().url(),
+  url: z.string().url().refine(safeLink, 'This address type is not allowed'),
   description: z.string().max(300).optional().default(''),
   logo_url: z.string().max(500).optional().default(''),
   open_new_tab: z.coerce.number().int().min(0).max(1).optional().default(1),
@@ -45,7 +47,7 @@ router.get('/', requireAuth, async (req, res) => {
     });
     res.json(visible);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -56,7 +58,7 @@ router.post('/', requireAdmin, logoUpload.single('logo'), async (req, res) => {
 
   try {
     const { groups, ...data } = parsed.data;
-    if (req.file) data.logo_url = await saveUpload(req.file);
+    if (req.file) data.logo_url = await saveUpload(req.file.buffer, req.file.mimetype);
 
     const { rows } = await pool.query(
       `INSERT INTO apps (name, url, description, logo_url, open_new_tab, sort_order, category_id)
@@ -68,7 +70,7 @@ router.post('/', requireAdmin, logoUpload.single('logo'), async (req, res) => {
     log(req.session.user, 'app.create', { appId, name: data.name });
     res.status(201).json({ id: appId, ...data, groups });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -86,7 +88,7 @@ router.put('/reorder', requireAdmin, async (req, res) => {
     });
     res.status(204).end();
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -94,10 +96,10 @@ router.put('/reorder', requireAdmin, async (req, res) => {
 router.post('/upload-logo', requireAdmin, logoUpload.single('logo'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Missing file' });
   try {
-    const url = await saveUpload(req.file);
+    const url = await saveUpload(req.file.buffer, req.file.mimetype);
     res.json({ url });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -158,7 +160,7 @@ router.put('/bulk', requireAdmin, async (req, res) => {
     log(req.session.user, 'app.bulk_update', { count: ids.length, fields: Object.keys(set) });
     res.json({ ok: true, updated: ids.length });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -181,8 +183,13 @@ router.post('/import-csv', requireAdmin, csvUpload.single('file'), async (req, r
   const rows = parseCSV(text);
   if (rows.length === 0) return res.status(400).json({ error: 'Empty CSV or header-only' });
 
-  const { rows: catRows } = await pool.query('SELECT id, name FROM categories');
-  const catByName = new Map(catRows.map((c) => [c.name.toLowerCase(), c.id]));
+  let catByName;
+  try {
+    const { rows: catRows } = await pool.query('SELECT id, name FROM categories');
+    catByName = new Map(catRows.map((c) => [c.name.toLowerCase(), c.id]));
+  } catch (err) {
+    return serverError(res, err);
+  }
 
   let imported = 0;
   const errors = [];
@@ -241,13 +248,13 @@ router.put('/:id', requireAdmin, logoUpload.single('logo'), async (req, res) => 
   const id = Number(req.params.id);
   try {
     const { rows: ex } = await pool.query('SELECT * FROM apps WHERE id = $1', [id]);
-    if (!ex.length) return res.status(404).json({ error: 'Introuvable' });
+    if (!ex.length) return res.status(404).json({ error: 'Not found' });
 
     const parsed = AppSchema.safeParse({ ...req.body, groups: parseGroups(req.body.groups) });
     if (!parsed.success) return res.status(400).json({ error: parsed.error.format() });
 
     const { groups, ...data } = parsed.data;
-    if (req.file) data.logo_url = await saveUpload(req.file);
+    if (req.file) data.logo_url = await saveUpload(req.file.buffer, req.file.mimetype);
 
     await pool.query(
       `UPDATE apps SET name=$1, url=$2, description=$3, logo_url=$4,
@@ -258,7 +265,7 @@ router.put('/:id', requireAdmin, logoUpload.single('logo'), async (req, res) => 
     log(req.session.user, 'app.update', { appId: id, name: data.name });
     res.json({ id, ...data, groups });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -267,12 +274,12 @@ router.delete('/:id', requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   try {
     const { rows } = await pool.query('SELECT name FROM apps WHERE id = $1', [id]);
-    if (!rows.length) return res.status(404).json({ error: 'Introuvable' });
+    if (!rows.length) return res.status(404).json({ error: 'Not found' });
     await pool.query('DELETE FROM apps WHERE id = $1', [id]);
     log(req.session.user, 'app.delete', { appId: id, name: rows[0].name });
     res.status(204).end();
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -281,16 +288,6 @@ async function setGroups(appId, groups) {
   for (const g of groups) {
     await pool.query('INSERT INTO app_visibility (app_id, group_name) VALUES ($1, $2)', [appId, g]);
   }
-}
-
-async function saveUpload(file) {
-  const crypto = require('node:crypto');
-  const id = crypto.randomBytes(16).toString('hex');
-  await pool.query(
-    'INSERT INTO uploads (id, mime, bytes) VALUES ($1, $2, $3)',
-    [id, file.mimetype, file.buffer]
-  );
-  return `/uploads/${id}`;
 }
 
 function parseGroups(raw) {

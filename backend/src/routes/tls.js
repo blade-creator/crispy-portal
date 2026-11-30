@@ -7,6 +7,7 @@ const { z } = require('zod');
 const { setSetting, getSetting } = require('../db');
 const { requireAdmin } = require('../auth/middleware');
 const { log } = require('../lib/audit');
+const { serverError } = require('../lib/errors');
 const { certUpload } = require('../lib/upload');
 const { reloadHttps } = require('../https');
 
@@ -31,7 +32,7 @@ router.get('/', requireAdmin, async (req, res) => {
     }
     res.json({ mode, certExpiry, hasCert: fs.existsSync(certPath) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -45,7 +46,7 @@ router.put('/mode', requireAdmin, async (req, res) => {
     log(req.session.user, 'tls.mode_change', { mode: parsed.data.mode });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
@@ -64,20 +65,12 @@ router.post('/cert', requireAdmin, certUpload.fields([
     fs.writeFileSync(destCert, files.cert[0].buffer, { mode: 0o600 });
     fs.writeFileSync(destKey, files.key[0].buffer, { mode: 0o600 });
 
-    await setSetting('tls_cert_path', destCert);
-    await setSetting('tls_key_path', destKey);
     await setSetting('tls_mode', 'native');
     log(req.session.user, 'tls.cert_upload');
-
-    const mode = await getSetting('tls_mode');
-    if (mode === 'native') {
-      await reloadHttps();
-      res.json({ ok: true, message: 'Certificate applied, HTTPS reloaded.' });
-    } else {
-      res.json({ ok: true, message: 'Certificate saved.' });
-    }
+    await reloadHttps();
+    res.json({ ok: true, message: 'Certificate applied, HTTPS reloaded.' });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 

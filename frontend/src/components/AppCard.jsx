@@ -10,6 +10,9 @@ function hexRgba(hex, opacityPct) {
   return `rgba(${r},${g},${b},${(parseInt(opacityPct) || 50) / 100})`
 }
 
+// Tiles created before the server refused them: never run code from a link
+const UNSAFE_LINK = /^\s*(javascript|data|vbscript):/i
+
 function Initials({ name, accent, logoSize = 48 }) {
   const letters = name
     .split(/\s+/)
@@ -39,7 +42,7 @@ export default function AppCard({ app, isFavorite, onToggleFavorite }) {
   return (
     <div className="relative group">
       <a
-        href={app.url}
+        href={UNSAFE_LINK.test(app.url) ? undefined : app.url}
         target={app.open_new_tab ? '_blank' : '_self'}
         rel="noopener noreferrer"
         onClick={() => api.logAppAccess(app.id)}

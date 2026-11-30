@@ -1,8 +1,11 @@
 'use strict';
 
 class PgRateLimitStore {
-  constructor(pool) {
+  // Every limiter shares the table: the prefix keeps their counters apart
+  // (express-rate-limit also reads it to detect two limiters using one key space)
+  constructor(pool, prefix) {
     this.pool = pool;
+    this.prefix = prefix;
     this.windowMs = 60_000;
   }
 
@@ -23,7 +26,7 @@ class PgRateLimitStore {
          hits       = CASE WHEN rate_limit_hits.reset_time <= now() THEN 1 ELSE rate_limit_hits.hits + 1 END,
          reset_time = CASE WHEN rate_limit_hits.reset_time <= now() THEN $2 ELSE rate_limit_hits.reset_time END
        RETURNING hits, reset_time`,
-      [key, resetTime]
+      [this.prefix + key, resetTime]
     );
     return { totalHits: rows[0].hits, resetTime: rows[0].reset_time };
   }
@@ -31,16 +34,16 @@ class PgRateLimitStore {
   async decrement(key) {
     await this.pool.query(
       'UPDATE rate_limit_hits SET hits = GREATEST(0, hits - 1) WHERE key = $1',
-      [key]
+      [this.prefix + key]
     );
   }
 
   async resetKey(key) {
-    await this.pool.query('DELETE FROM rate_limit_hits WHERE key = $1', [key]);
+    await this.pool.query('DELETE FROM rate_limit_hits WHERE key = $1', [this.prefix + key]);
   }
 
   async resetAll() {
-    await this.pool.query('DELETE FROM rate_limit_hits');
+    await this.pool.query('DELETE FROM rate_limit_hits WHERE key LIKE $1', [`${this.prefix}%`]);
   }
 }
 

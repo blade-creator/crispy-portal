@@ -68,6 +68,7 @@ class OidcProvider extends AuthProvider {
       name: claims.name || claims.preferred_username || claims.email || claims.sub,
       groups,
       _rawClaims: claims,
+      _idToken: tokenSet.id_token,
     };
   }
 

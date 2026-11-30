@@ -88,6 +88,8 @@ export default function AuditPanel() {
     'auth.oidc.login':             t('audit.actions.auth_oidc_login'),
     'auth.saml.login':             t('audit.actions.auth_saml_login'),
     'auth.local.login':            t('audit.actions.auth_local_login'),
+    'auth.local_login':            t('audit.actions.auth_local_login'),
+    'auth.local.failed':           t('audit.actions.auth_local_failed'),
     'auth.logout':                 t('audit.actions.auth_logout'),
   }
 

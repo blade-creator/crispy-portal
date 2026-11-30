@@ -273,7 +273,8 @@
       "auth_oidc_login": "OIDC login",
       "auth_saml_login": "SAML login",
       "auth_local_login": "Local login",
-      "auth_logout": "Logout"
+      "auth_logout": "Logout",
+      "auth_local_failed": "Failed local login"
     },
     "detail": {
       "bulk_update": "{{count}} tile(s) — {{fields}}",

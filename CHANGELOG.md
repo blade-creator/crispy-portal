@@ -12,6 +12,42 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.4.0 — 2026-11-30
+
+Security audit: fixes. Rebuild required; the database receives migration 003.
+
+### Security
+- SAML: the assertion must be addressed to this portal (audience check was off),
+  and a replayed assertion is refused.
+- The session ID changes at login (session fixation).
+- Changes through the API require an `X-Requested-With` header that another site
+  cannot add, including a sibling sub-domain (cross-site request forgery).
+- Emergency local login: constant-time password check, an overall limit of
+  50 attempts per 15 minutes whatever the client address, failed attempts logged.
+- Rate limits no longer share their counters (each request counted only once).
+- Uploaded files are served with a restrictive policy (an SVG cannot run code).
+- Tile links: `javascript:`, `data:` and `vbscript:` addresses are refused, and
+  ignored if already stored.
+- Internal error details are logged instead of being sent to the browser.
+- The public `/api/system/version` no longer lists Node.js and image versions.
+- `ops/backup.sh`: backups readable by their owner only.
+
+### Fixed
+- SAML login could not succeed: the request IDs it checks were kept in memory
+  by a short-lived object. They are now stored in the database, shared by all nodes.
+- SAML: IdPs that sign only the assertion (Entra ID, for example) are accepted.
+- OIDC logout sends the ID token to the IdP.
+- Audit log: login events show their label (OIDC, SAML, local).
+- A database error during CSV import no longer stops the application.
+
+### Removed
+- Unused code: former SQLite schema, an unused admin drawer component, duplicated
+  upload helpers, unused settings and functions.
+
+### Upgrade note
+- During a rolling update, a browser with the previous interface open gets
+  "Request refused" when saving: reload the page.
+
 ## 1.3.1 — 2026-11-30
 
 ### Removed

@@ -6,6 +6,8 @@ const { OidcProvider } = require('../auth/oidc');
 const { SamlProvider } = require('../auth/saml');
 const { computeIsAdmin } = require('../auth/middleware');
 const { log } = require('../lib/audit');
+const { serverError } = require('../lib/errors');
+const { createHash, timingSafeEqual } = require('node:crypto');
 
 const router = express.Router();
 const oidcProvider = new OidcProvider();
@@ -18,15 +20,15 @@ router.get('/oidc/login', async (req, res) => {
     Object.assign(req.session, sessionData || {});
     res.redirect(url);
   } catch (err) {
-    res.status(500).json({ error: 'OIDC not configured', detail: err.message });
+    serverError(res, err);
   }
 });
 
 router.get('/oidc/callback', async (req, res) => {
   try {
-    await finalizeLogin(req, res, () => oidcProvider.handleCallback(req));
+    await finalizeLogin(req, res, 'oidc', () => oidcProvider.handleCallback(req));
   } catch (err) {
-    res.status(500).json({ error: 'OIDC callback failed', detail: err.message });
+    serverError(res, err);
   }
 });
 
@@ -36,31 +38,45 @@ router.get('/saml/login', async (req, res) => {
     const { url } = await samlProvider.buildLoginRedirect(req);
     res.redirect(url);
   } catch (err) {
-    res.status(500).json({ error: 'SAML not configured', detail: err.message });
+    serverError(res, err);
   }
 });
 
 router.post('/saml/callback', express.urlencoded({ extended: false }), async (req, res) => {
   try {
-    await finalizeLogin(req, res, () => samlProvider.handleCallback(req));
+    await finalizeLogin(req, res, 'saml', () => samlProvider.handleCallback(req));
   } catch (err) {
-    res.status(500).json({ error: 'SAML callback failed', detail: err.message });
+    serverError(res, err);
   }
 });
 
 // ── Login local bootstrap ─────────────────────────────────────────────────────
-router.post('/local/login', express.json(), (req, res) => {
+// Constant-time comparison: the response time reveals nothing about the password
+function sameSecret(a, b) {
+  const digest = (v) => createHash('sha256').update(String(v ?? '')).digest();
+  return timingSafeEqual(digest(a), digest(b));
+}
+
+router.post('/local/login', express.json(), async (req, res) => {
   const bootstrapEmail = process.env.ADMIN_BOOTSTRAP_EMAIL;
   const bootstrapPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD;
   if (!bootstrapEmail || !bootstrapPassword) return res.status(403).json({ error: 'Local login not enabled' });
   const { email, password } = req.body || {};
-  if (email !== bootstrapEmail || password !== bootstrapPassword) return res.status(401).json({ error: 'Incorrect credentials' });
-  req.session.user = { sub: 'local-bootstrap', email: bootstrapEmail, name: 'Admin Bootstrap', groups: [], isAdmin: true };
-  log(bootstrapEmail, 'auth.local_login');
+  const valid = sameSecret(email, bootstrapEmail) & sameSecret(password, bootstrapPassword);
+  if (!valid) {
+    log(typeof email === 'string' ? email.slice(0, 200) : 'unknown', 'auth.local.failed');
+    return res.status(401).json({ error: 'Incorrect credentials' });
+  }
+  try {
+    await startSession(req, { sub: 'local-bootstrap', email: bootstrapEmail, name: 'Admin Bootstrap', groups: [], isAdmin: true });
+  } catch (err) {
+    return serverError(res, err);
+  }
+  log(bootstrapEmail, 'auth.local.login');
   res.json({ ok: true });
 });
 
-// ── Bootstrap disponible ? ────────────────────────────────────────────────────
+// ── Is the bootstrap login available? ────────────────────────────────────────────────────
 router.get('/local/available', async (req, res) => {
   try {
     const s = await getSettings(['oidc_issuer', 'oidc_client_id', 'saml_entrypoint', 'saml_issuer']);
@@ -71,19 +87,30 @@ router.get('/local/available', async (req, res) => {
       sso_configured: oidcConfigured || samlConfigured,
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 });
 
 // ── Common ────────────────────────────────────────────────────────────────────
-async function finalizeLogin(req, res, getProfile) {
-  const profile = await getProfile();
-  const s = await getSettings(['admin_groups', 'auth_mode']);
+// A new session ID at login: an ID planted before authentication becomes useless
+function startSession(req, user, extra = {}) {
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((err) => {
+      if (err) return reject(err);
+      Object.assign(req.session, extra, { user });
+      req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
+    });
+  });
+}
+
+async function finalizeLogin(req, res, mode, getProfile) {
+  const { _idToken, ...profile } = await getProfile();
+  const s = await getSettings(['admin_groups']);
   const adminGroups = JSON.parse(s.admin_groups || '[]');
   const bootstrapEmail = process.env.ADMIN_BOOTSTRAP_EMAIL || '';
   const isAdmin = computeIsAdmin(profile.groups, adminGroups, bootstrapEmail, profile.email);
-  req.session.user = { ...profile, isAdmin };
-  log(profile, 'auth.login', { mode: s.auth_mode });
+  await startSession(req, { ...profile, isAdmin }, _idToken ? { idToken: _idToken } : {});
+  log(profile, `auth.${mode}.login`);
   res.redirect('/');
 }
 

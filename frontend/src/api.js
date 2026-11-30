@@ -4,7 +4,8 @@ async function request(method, path, body, isText = false) {
   const opts = {
     method,
     credentials: 'same-origin',
-    headers: {},
+    // Required by the server for any change (protection against cross-site requests)
+    headers: { 'X-Requested-With': 'crispy-portal' },
   }
   if (body && !(body instanceof FormData)) {
     opts.headers['Content-Type'] = isText ? 'text/plain' : 'application/json'
@@ -70,7 +71,6 @@ export const api = {
 
   getSystemHealth: () => request('GET', '/api/system/health'),
   getSystemCluster: () => request('GET', '/api/system/cluster'),
-  getVersion: () => request('GET', '/api/system/version'),
 
   getCategories: () => request('GET', '/api/categories'),
   createCategory: (data) => request('POST', '/api/categories', data),

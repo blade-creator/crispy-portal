@@ -1,5 +1,8 @@
 'use strict';
 
+const rateLimit = require('express-rate-limit');
+const { pool } = require('../db');
+
 class PgRateLimitStore {
   // Every limiter shares the table: the prefix keeps their counters apart
   // (express-rate-limit also reads it to detect two limiters using one key space)
@@ -47,4 +50,12 @@ class PgRateLimitStore {
   }
 }
 
-module.exports = { PgRateLimitStore };
+// Limiter whose counters are shared by all nodes (prefix keeps them apart)
+function limit(prefix, windowMs, max, message, extra = {}) {
+  return rateLimit({
+    windowMs, max, standardHeaders: true, legacyHeaders: false,
+    store: new PgRateLimitStore(pool, prefix), message: { error: message }, ...extra,
+  });
+}
+
+module.exports = { PgRateLimitStore, limit };

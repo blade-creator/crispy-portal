@@ -99,7 +99,14 @@ echo ""
 
 if [ "$HEALTHY" -eq 1 ]; then
   ok "/readyz → 200 — application operational"
-  sh ops/smoke.sh http://localhost
+  if ! sh ops/smoke.sh http://localhost; then
+    # The app answers but behaves wrongly: no automatic rollback (the new
+    # version may already have migrated the database). Keep the rollback image.
+    err "Smoke tests FAILED — the update is NOT validated"
+    err "  Inspect:  sudo docker compose logs app"
+    err "  Rollback: sudo docker tag crispy-portal:rollback crispy-portal:latest && sudo docker compose up -d app"
+    exit 1
+  fi
   ok "Update complete"
   sudo docker rmi crispy-portal:rollback 2>/dev/null || true
 else

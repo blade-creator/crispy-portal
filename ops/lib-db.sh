@@ -10,3 +10,14 @@ db_write() {
       -h haproxy -p 5432 -U "${POSTGRES_USER:-dashboard}" -d "${POSTGRES_DB:-dashboard}" \
       -q -v ON_ERROR_STOP=1' >/dev/null
 }
+
+# db_super DATABASE: runs the SQL read on stdin as the PostgreSQL superuser, on
+# the primary (through HAProxy), stopping at the first error. Output is kept.
+# Further arguments are passed to psql (e.g. --single-transaction).
+db_super() {
+  _db="$1"; shift
+  sudo docker compose exec -T -e PGDATABASE="$_db" patroni sh -c '
+    PGPASSWORD="$PATRONI_SUPERUSER_PASSWORD" PGCONNECT_TIMEOUT=10 exec psql \
+      -h haproxy -p 5432 -U "${PATRONI_SUPERUSER_USERNAME:-postgres}" \
+      -q -X -v ON_ERROR_STOP=1 "$@"' sh "$@"
+}

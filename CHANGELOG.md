@@ -12,6 +12,36 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.4.1 — 2026-11-30
+
+Audit follow-up: small fixes. Rebuild required; no database change.
+
+### Security
+- Login page: the `?next=` parameter only accepts pages of the portal (a crafted
+  link could send a user to another site right after login).
+- etcd no longer runs as root: it runs as an unprivileged user with no
+  capability. A one-shot `etcd-perms` service hands it the data volume, including
+  volumes created by earlier versions (nothing to do by hand).
+- OIDC discovery and syslog can no longer target the server itself
+  (`localhost`) or cloud metadata addresses. LAN addresses stay allowed.
+- Tile clicks recorded in the audit log are capped at 60 per user per 10 minutes.
+- `multer` (file uploads) upgraded to the maintained 2.x line.
+
+### Fixed
+- `ops/restore.sh` works from any node of a cluster: it restores on the primary
+  through HAProxy (it used to fail on a replica while reporting success). The
+  restore runs in a single transaction, and the script stops if the safety
+  backup fails.
+- `ops/update.sh` stops in error when the smoke tests fail (it used to report
+  success), and prints the rollback command.
+
+### Added
+- `ops/restore.sh --test <dump>`: checks that a backup restores, in a temporary
+  database, without touching current data.
+
+### Changed
+- `/debug-admin` uses the same login form as the login page (duplicate removed).
+
 ## 1.4.0 — 2026-11-30
 
 Security audit: fixes. Rebuild required; the database receives migration 003.

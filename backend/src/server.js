@@ -10,12 +10,11 @@ const express = require('express');
 const session = require('express-session');
 const ConnectPgSimple = require('connect-pg-simple')(session);
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
 const compression = require('compression');
 const path = require('node:path');
 const http = require('node:http');
 const { pool, migrate, waitForDatabase, getSetting } = require('./db');
-const { PgRateLimitStore } = require('./lib/rate-limit-pg-store');
+const { limit } = require('./lib/rate-limit-pg-store');
 const { startHttps } = require('./https');
 const { serverError } = require('./lib/errors');
 
@@ -48,10 +47,6 @@ app.use(helmet({
 }));
 
 // ── Rate limiting — shared store (PostgreSQL) ─────────────────────────────────
-const limit = (prefix, windowMs, max, message, extra = {}) => rateLimit({
-  windowMs, max, standardHeaders: true, legacyHeaders: false,
-  store: new PgRateLimitStore(pool, prefix), message: { error: message }, ...extra,
-});
 const TOO_MANY = 'Too many requests, please wait before retrying.';
 const TOO_MANY_LOGINS = 'Too many login attempts. Please wait before retrying.';
 

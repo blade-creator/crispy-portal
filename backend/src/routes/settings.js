@@ -7,6 +7,7 @@ const { requireAdmin } = require('../auth/middleware');
 const { encrypt } = require('../lib/crypto');
 const { log } = require('../lib/audit');
 const { serverError } = require('../lib/errors');
+const { resolveAllowed } = require('../lib/net-guard');
 const { logoUpload, bgUpload, saveUpload } = require('../lib/upload');
 const sharp = require('sharp');
 
@@ -86,6 +87,7 @@ router.get('/oidc-discover', requireAdmin, async (req, res) => {
   if (!issuer) return res.status(400).json({ error: 'Missing issuer parameter' });
   try {
     const { Issuer } = require('openid-client');
+    await resolveAllowed(new URL(issuer).hostname.replace(/^\[|\]$/g, ''));
     const discovered = await Issuer.discover(issuer);
     const m = discovered.metadata;
     res.json({

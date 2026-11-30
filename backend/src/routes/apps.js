@@ -9,6 +9,7 @@ const { serverError } = require('../lib/errors');
 const { logoUpload, saveUpload } = require('../lib/upload');
 const { safeLink } = require('../lib/links');
 const multer = require('multer');
+const { limit } = require('../lib/rate-limit-pg-store');
 
 const router = express.Router();
 
@@ -234,7 +235,12 @@ router.post('/import-csv', requireAdmin, csvUpload.single('file'), async (req, r
 });
 
 // POST /api/apps/:id/access — fire-and-forget audit when user opens an app
-router.post('/:id/access', requireAuth, async (req, res) => {
+// One row per click: capped per user so a script cannot flood the audit log
+const accessLimit = limit('access:', 10 * 60_000, 60, 'Too many requests, please wait before retrying.', {
+  keyGenerator: (req) => `user:${req.session.user.email || req.session.user.sub}`,
+});
+
+router.post('/:id/access', requireAuth, accessLimit, async (req, res) => {
   const id = Number(req.params.id);
   try {
     const { rows } = await pool.query('SELECT name, url FROM apps WHERE id = $1', [id]);

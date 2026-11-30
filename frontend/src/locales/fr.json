@@ -43,12 +43,7 @@
     "title": "Connexion administrateur",
     "warning_title": "Accès de secours",
     "warning_desc": "Réservé aux urgences. Toute connexion est enregistrée dans l'audit.",
-    "password": "Mot de passe",
-    "submit": "Accès de secours",
-    "submitting": "Connexion…",
-    "back_to_login": "← Retour à la page de connexion",
-    "rate_limit_error": "Trop de tentatives de connexion. Patientez quelques minutes avant de réessayer.",
-    "wrong_credentials": "Identifiants incorrects"
+    "back_to_login": "← Retour à la page de connexion"
   },
   "dashboard": {
     "loading": "Chargement…",

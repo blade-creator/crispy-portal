@@ -33,6 +33,8 @@ This script:
 4. Rebuilds and redeploys the containers
 5. Checks that the app answers after deployment
 6. **Rolls back automatically** if it does not answer within 5 minutes
+7. Runs the smoke tests: if one fails, it stops in error and prints the rollback
+   command (no automatic rollback: the new version may already have changed the database)
 
 > **In HA mode (3 nodes)**, do not use `update.sh`: its check goes through the
 > local HAProxy, which can answer thanks to another node even if this one has
@@ -57,14 +59,33 @@ sudo ops/install-cron.sh
 # Logs: ./backups/backup-cron.log
 ```
 
-### Restore from a backup
+### Check that a backup can be restored (no risk)
 
 ```bash
-ops/restore.sh backups/backup_dashboard_YYYYMMDD_HHMMSS.sql.gz
+ops/restore.sh --test backups/backup_dashboard_YYYYMMDD_HHMMSS.sql.gz
 ```
 
-> The script takes a safety backup before restoring and asks for explicit
-> confirmation (`yes`).
+The dump is restored into a temporary database (`dashboard_restore_test`), its
+row counts are printed (apps, categories, settings…), then the temporary
+database is deleted. Current data is never touched. Do it once a month, and
+after any change to the backup setup: an untested backup is not a backup.
+
+### Restore from a backup
+
+Run it from any node; the data goes to the primary and every node sees it.
+
+1. On the **other** nodes: `sudo docker compose stop app`
+2. On this node:
+   ```bash
+   ops/restore.sh backups/backup_dashboard_YYYYMMDD_HHMMSS.sql.gz
+   ```
+   Type `yes` to confirm. The script takes a safety backup first (in
+   `backups/pre-restore/`) and stops if it fails. The restore runs in a single
+   transaction: if the dump is broken, the database is left empty and the script
+   prints the command that puts the safety backup back.
+3. On the other nodes: `sudo docker compose start app`
+
+> Users are logged out if the dump is older than their session.
 
 > **Technical note** — `ops/backup.sh` does not load the `.env` file. The reason
 > is explained in the `ops/backup.sh` script reference below.
@@ -359,23 +380,26 @@ Name of the produced file: `backup_dashboard_YYYYMMDD_HHMMSS.sql.gz`
 
 ### `ops/restore.sh` — Restore from a backup
 
-**When to use it:** after data loss, or to bring a dump over to another node.
+**When to use it:** after data loss (restore), or to check a backup (`--test`).
 
 ```bash
-ops/restore.sh backups/backup_dashboard_20261128_020000.sql.gz
+ops/restore.sh --test backups/backup_dashboard_20261128_020000.sql.gz   # no risk
+ops/restore.sh backups/backup_dashboard_20261128_020000.sql.gz          # destructive
 ```
 
-> ⚠ **Destructive operation** — overwrites all current data in the database.
+> ⚠ **Without `--test`, destructive** — replaces all current data, on every node.
 
-Sequence:
+`--test` restores into a temporary database, prints its row counts, then
+deletes it. Without `--test`:
 1. Shows a red warning box with the name of the dump
 2. Asks for the explicit confirmation `yes` (any other input cancels)
-3. Takes a safety backup in `backups/pre-restore/`
-4. Stops the `app` container to release the connections
-5. Drops and recreates the `dashboard` database
-6. Restores the dump through `psql`
-7. Restarts the `app` container
-8. Checks that `/readyz` answers 200
+3. Takes a safety backup in `backups/pre-restore/` — stops if it fails
+4. Stops the `app` container of this node
+5. Drops (closing remaining connections) and recreates the `dashboard` database on the primary
+6. Restores the dump in a single transaction (all or nothing)
+7. Restarts the `app` container and waits for `/readyz`
+
+See [Restore from a backup](#restore-from-a-backup) for the steps on the other nodes.
 
 ---
 
@@ -442,7 +466,8 @@ Pipeline:
 4. **Rollback tag**: the current image is tagged `crispy-portal:rollback`
 5. **Build and deploy**: `docker compose up -d --build`
 6. **Health check**: waits for `/readyz` → 200 for 5 minutes (60 attempts × 5 s)
-   - If OK: smoke tests (`smoke.sh`), rollback tag removed
+   - If OK: smoke tests (`smoke.sh`); if they pass, rollback tag removed;
+     if they fail, exit code 1 and the rollback command is printed (the tag is kept)
    - If not: **automatic rollback** to `crispy-portal:rollback`, then a check
 
 > **In HA mode**, follow `DEPLOYMENT.md`, "Updating a cluster", instead.

@@ -1,11 +1,18 @@
 #!/bin/sh
-# ops/restore.sh — Restore a PostgreSQL dump into the dashboard database.
-# Usage: ops/restore.sh <file.sql.gz>
-# ⚠ DESTRUCTIVE: overwrites all current data in the database.
+# ops/restore.sh — Restore a PostgreSQL dump made by ops/backup.sh.
+#
+# Usage:
+#   ops/restore.sh --test <file.sql.gz>   Non-destructive check: restores the dump
+#                                         into a temporary database, counts its
+#                                         rows, then deletes it.
+#   ops/restore.sh <file.sql.gz>          ⚠ DESTRUCTIVE: replaces all current data.
+#
+# Runs from any node: SQL goes to the primary through HAProxy, like the app's.
 set -eu
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR"
+. "$PROJECT_DIR/ops/lib-db.sh"
 
 GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[0;33m'; CYAN='\033[0;36m'; NC='\033[0m'
 ok()   { printf "${GREEN}✅ %s${NC}\n" "$1"; }
@@ -13,23 +20,67 @@ err()  { printf "${RED}✘  %s${NC}\n" "$1"; exit 1; }
 warn() { printf "${YELLOW}⚠  %s${NC}\n" "$1"; }
 info() { printf "${CYAN}   %s${NC}\n" "$1"; }
 
-DUMP_FILE="${1:-}"
-
-if [ -z "$DUMP_FILE" ]; then
-  echo "Usage: ops/restore.sh <file.sql.gz>"
+usage() {
+  echo "Usage: ops/restore.sh [--test] <file.sql.gz>"
   echo ""
   echo "Available backups:"
-  ls -lh backups/*.sql.gz 2>/dev/null | awk '{print "  " $NF}' || echo "  (none)"
+  ls -1t backups/*.sql.gz backups/*/*.sql.gz 2>/dev/null | sed 's/^/  /' || echo "  (none)"
   exit 1
-fi
+}
 
+TEST=0
+if [ "${1:-}" = "--test" ]; then TEST=1; shift; fi
+DUMP_FILE="${1:-}"
+[ -n "$DUMP_FILE" ] || usage
 [ -f "$DUMP_FILE" ] || err "File not found: ${DUMP_FILE}"
+gzip -t "$DUMP_FILE" 2>/dev/null || err "Not a valid .gz file (truncated or corrupted): ${DUMP_FILE}"
 
-# DB credentials — hardcoded defaults (see backup.sh for why .env is not sourced)
+# Same names as ops/backup.sh (the database and its owner)
 DB="dashboard"
-PGUSER="postgres"
 DB_OWNER="dashboard"
 
+echo "SELECT 1;" | db_super postgres >/dev/null 2>&1 \
+  || err "Cannot reach the primary database — is the stack running? (ops/doctor.sh)"
+
+# load_dump DATABASE: restores the dump into an empty database, in a single
+# transaction: on error nothing is kept. The last error lines are shown.
+load_dump() {
+  LOG=$(mktemp)
+  if zcat "$DUMP_FILE" | db_super "$1" --single-transaction >/dev/null 2>"$LOG"; then
+    rm -f "$LOG"; return 0
+  fi
+  tail -n 5 "$LOG" | sed 's/^/   /'; rm -f "$LOG"; return 1
+}
+
+# ── Test mode: restore into a throwaway database ─────────────────────────────
+if [ "$TEST" -eq 1 ]; then
+  TMP_DB="${DB}_restore_test"
+  info "Test restore of $(basename "$DUMP_FILE") into temporary database ${TMP_DB}…"
+  printf 'DROP DATABASE IF EXISTS "%s";\nCREATE DATABASE "%s" OWNER "%s";\n' "$TMP_DB" "$TMP_DB" "$DB_OWNER" \
+    | db_super postgres >/dev/null || err "Cannot create ${TMP_DB}"
+  if load_dump "$TMP_DB"; then
+    ok "Dump restores without error"
+    echo ""
+    echo "Rows in the backup:"
+    db_super "$TMP_DB" -At -F ' ' <<'SQL' | awk '{printf "  %-16s %s\n", $1, $2}'
+SELECT 'apps', count(*) FROM apps UNION ALL
+SELECT 'categories', count(*) FROM categories UNION ALL
+SELECT 'settings', count(*) FROM settings UNION ALL
+SELECT 'uploads', count(*) FROM uploads UNION ALL
+SELECT 'audit_log', count(*) FROM audit_log;
+SQL
+    RESULT=0
+  else
+    warn "This dump does NOT restore — do not rely on it"
+    RESULT=1
+  fi
+  printf 'DROP DATABASE IF EXISTS "%s";\n' "$TMP_DB" | db_super postgres >/dev/null \
+    || warn "Could not delete ${TMP_DB} — delete it by hand"
+  info "Temporary database deleted. Current data was not touched."
+  exit "$RESULT"
+fi
+
+# ── Real restore ──────────────────────────────────────────────────────────────
 echo ""
 printf "${RED}╔══════════════════════════════════════════════════════╗${NC}\n"
 printf "${RED}║   ⚠  RESTORE — DESTRUCTIVE OPERATION                ║${NC}\n"
@@ -37,48 +88,45 @@ printf "${RED}║   Database : %-38s ║${NC}\n" "$DB"
 printf "${RED}║   Dump     : %-38s ║${NC}\n" "$(basename "$DUMP_FILE")"
 printf "${RED}╚══════════════════════════════════════════════════════╝${NC}\n"
 echo ""
-warn "This operation will OVERWRITE all current data in the ${DB} database."
-warn "An automatic safety backup will be taken before proceeding."
+warn "All current data in ${DB} will be REPLACED, on every node."
+warn "Cluster: first stop the app on the OTHER nodes: sudo docker compose stop app"
+info "Tip: check the dump first with  ops/restore.sh --test ${DUMP_FILE}"
 echo ""
 printf "Confirm restore? [yes/NO]: "
 read -r CONFIRM
 [ "$CONFIRM" = "yes" ] || { echo "Cancelled."; exit 0; }
 
-# ── Automatic safety backup ───────────────────────────────────────────────────
-echo ""
-info "Safety backup before restore…"
-sh ops/backup.sh backups/pre-restore 999 || warn "Safety backup failed — continue anyway?"
+info "Safety backup of the current data…"
+sh ops/backup.sh backups/pre-restore 999 \
+  || err "Safety backup failed — restore cancelled, nothing was changed"
+SAFETY=$(ls -1t backups/pre-restore/*.sql.gz | head -1)
+ok "Safety backup: ${SAFETY}"
 
-# ── Stop app to free DB connections ──────────────────────────────────────────
-info "Stopping app container to release connections…"
-sudo docker compose stop app 2>/dev/null || true
+info "Stopping the app on this node…"
+sudo docker compose stop app >/dev/null 2>&1 || true
 
-# ── Drop and recreate database ────────────────────────────────────────────────
 info "Recreating database ${DB}…"
-sudo docker compose exec -T patroni psql -U "$PGUSER" -d postgres << SQL
-  SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${DB}' AND pid <> pg_backend_pid();
-  DROP DATABASE IF EXISTS "${DB}";
-  CREATE DATABASE "${DB}" OWNER "${DB_OWNER}";
-SQL
-ok "Database ${DB} recreated"
+# WITH (FORCE) closes the connections still open (apps of other nodes)
+printf 'DROP DATABASE IF EXISTS "%s" WITH (FORCE);\nCREATE DATABASE "%s" OWNER "%s";\n' "$DB" "$DB" "$DB_OWNER" \
+  | db_super postgres >/dev/null || err "Could not recreate ${DB} — the app is stopped; restart it: sudo docker compose start app"
 
-# ── Restore dump ──────────────────────────────────────────────────────────────
-info "Restoring dump: $(basename "$DUMP_FILE")…"
-if zcat "$DUMP_FILE" | sudo docker compose exec -T patroni psql -U "$PGUSER" -d "$DB" >/dev/null 2>&1; then
-  ok "Restore complete"
+info "Restoring $(basename "$DUMP_FILE")…"
+if load_dump "$DB"; then
+  ok "Data restored"
 else
-  err "Restore failed — database may be in an inconsistent state. Safety dump in backups/pre-restore/"
+  err "Restore FAILED — the database is empty. Restore the safety backup: ops/restore.sh ${SAFETY}"
 fi
 
-# ── Restart app ───────────────────────────────────────────────────────────────
-info "Restarting app…"
-sudo docker compose start app
-
-# ── Quick health check ────────────────────────────────────────────────────────
-sleep 5
-READYZ=$(curl -s --max-time 10 "http://localhost/readyz" 2>/dev/null)
-echo "$READYZ" | grep -q '"ok":true' && ok "App operational after restore" \
+info "Restarting the app…"
+sudo docker compose start app >/dev/null
+READY=0
+for i in $(seq 1 24); do
+  curl -s --max-time 5 "http://localhost/readyz" 2>/dev/null | grep -q '"ok":true' && { READY=1; break; }
+  sleep 5
+done
+[ "$READY" -eq 1 ] && ok "App operational after restore" \
   || warn "App not responding yet — check: sudo docker compose logs app"
 
 echo ""
 ok "Restore complete from: ${DUMP_FILE}"
+warn "Cluster: now restart the app on the other nodes: sudo docker compose start app"

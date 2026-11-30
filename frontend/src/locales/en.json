@@ -43,12 +43,7 @@
     "title": "Administrator login",
     "warning_title": "Emergency access",
     "warning_desc": "Reserved for emergencies. All logins are recorded in the audit log.",
-    "password": "Password",
-    "submit": "Emergency access",
-    "submitting": "Signing in…",
-    "back_to_login": "← Back to login page",
-    "rate_limit_error": "Too many login attempts. Please wait a few minutes before trying again.",
-    "wrong_credentials": "Incorrect credentials"
+    "back_to_login": "← Back to login page"
   },
   "dashboard": {
     "loading": "Loading…",

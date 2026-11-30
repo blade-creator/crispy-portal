@@ -3,6 +3,7 @@
 const dgram = require('node:dgram');
 const net = require('node:net');
 const { pool, getSetting } = require('../db');
+const { resolveAllowed } = require('./net-guard');
 
 async function log(user, action, detail = {}) {
   const userEmail = (typeof user === 'object' ? user?.email : user) || 'system';
@@ -38,10 +39,12 @@ async function sendSyslog(entry) {
   const port = parseInt((await getSetting('syslog_port')) || '514', 10);
   const proto = (await getSetting('syslog_protocol')) || 'udp';
   const msg = `<134>1 ${entry.ts} dashboard - - - ${JSON.stringify(entry)}`;
+  // Connect to the checked address, not the name (no second DNS answer)
+  const address = await resolveAllowed(host);
 
   if (proto === 'tcp') {
     await new Promise((resolve, reject) => {
-      const sock = net.createConnection({ host, port }, () => {
+      const sock = net.createConnection({ host: address, port }, () => {
         sock.write(msg + '\n');
         sock.end();
         resolve();
@@ -51,9 +54,9 @@ async function sendSyslog(entry) {
     });
   } else {
     await new Promise((resolve, reject) => {
-      const sock = dgram.createSocket('udp4');
+      const sock = dgram.createSocket(net.isIPv6(address) ? 'udp6' : 'udp4');
       const buf = Buffer.from(msg);
-      sock.send(buf, 0, buf.length, port, host, (err) => {
+      sock.send(buf, 0, buf.length, port, address, (err) => {
         sock.close();
         err ? reject(err) : resolve();
       });

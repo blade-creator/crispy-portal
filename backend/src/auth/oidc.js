@@ -1,6 +1,7 @@
 'use strict';
 
 const { Issuer, generators } = require('openid-client');
+const { resolveAllowed } = require('../lib/net-guard');
 const { AuthProvider } = require('./provider');
 const { getSettings } = require('../db');
 const { decrypt } = require('../lib/crypto');
@@ -24,6 +25,7 @@ class OidcProvider extends AuthProvider {
     if (this._client && this._configSig === sig) return this._client;
 
     const clientSecret = decrypt(s.oidc_client_secret);
+    await resolveAllowed(new URL(s.oidc_issuer).hostname.replace(/^\[|\]$/g, ''));
     const discovered = await Issuer.discover(s.oidc_issuer);
     this._client = new discovered.Client({
       client_id: s.oidc_client_id,

@@ -195,6 +195,11 @@ sudo ss -tlnp | grep ':80' || echo "port 80 is free"
 | 2379, 2380 | TCP | etcd — client / peer |
 | 112 | VRRP | keepalived (VIP advertisements) |
 
+Ports 3000, 5432, 8008, 2379 and 2380 must only be reachable by the nodes:
+Patroni and etcd act on the database for anyone who can reach them. Docker
+publishes these ports **around** `ufw` and the host's usual rules, so a host
+firewall does not protect them: use `ops/install.sh firewall` (§2.8).
+
 ### 2.4 Create the configuration (assistant)
 
 Extract the archive on the 3 nodes (`cd crispy`).
@@ -368,6 +373,37 @@ ip -br a show <interface>
 >
 > Without this, the VIP does not answer, even if keepalived assigns it correctly.
 
+### 2.8 Firewall for the cluster ports
+
+On **each of the 3 nodes**, once the cluster is running:
+
+```bash
+sh ops/install.sh firewall           # shows the allowed addresses, asks for confirmation
+sudo /usr/local/sbin/crispy-firewall status   # packet counters of the rules
+```
+
+Ports 2379, 2380, 8008, 5432 and 3000 of the node then only accept new
+connections from the 3 nodes (`NODE1_IP` … `NODE3_IP`), the VIP, and the
+addresses listed in `FIREWALL_ALLOW` (`.env`, comma-separated, for a monitoring
+server or an admin workstation). Ports 80/443 stay open to everyone. The rules
+live in Docker's `DOCKER-USER` chain (the only one Docker does not bypass); a
+`crispy-firewall` systemd service puts them back at every boot, after Docker.
+
+Run the command again on every node after changing `NODEx_IP`, `VIP_IP` or
+`FIREWALL_ALLOW`. To remove everything: `sh ops/install.sh firewall --remove`.
+
+> Commands such as `curl http://<NODE_IP>:8008/health` in this guide must then
+> be run from a node, or from an address in `FIREWALL_ALLOW`.
+
+Two other protections need no action:
+- The Patroni REST API refuses changes (switchover, restart, configuration)
+  without its password. The password is derived from
+  `POSTGRES_SUPERUSER_PASSWORD`, or set by `PATRONI_RESTAPI_PASSWORD` (identical
+  on the 3 nodes). `patronictl` inside the container uses it automatically.
+- PostgreSQL accepts the superuser (`postgres`) and replication accounts only
+  from the nodes and the local Docker network. The application account stays
+  reachable from the network (port 5432, subject to the firewall).
+
 ---
 
 ## 3. TLS (HTTPS)
@@ -435,7 +471,7 @@ Expect writes to be interrupted for a few seconds during the switchover.
 | 3. Back up | **the leader** |
 | 4. Update | **replica A**, then check |
 | 5. Update | **replica B**, then check |
-| 6. Switch the leader role | any node |
+| 6. Switch the leader role | a node already updated |
 | 7. Update | **the former leader**, then check |
 | 8. Check everything | any node and the web interface |
 
@@ -512,7 +548,7 @@ sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
 Expected: all 3 nodes ready, 1 Leader and 2 Replica `streaming`. Otherwise, do not
 continue.
 
-#### Step 6 — Switch the leader role *(any node)*
+#### Step 6 — Switch the leader role *(a node already updated)*
 
 Do this after both replicas, before touching the former leader.
 
@@ -609,6 +645,10 @@ sudo docker compose start patroni            # run this even if the copy failed
 
 The archive contains the whole database: protect it like the `.env` file. For a
 backup without interruption, use `ops/backup.sh` (see `OPERATIONS.md`).
+
+**Check your backups**: `ops/restore.sh --test <backup.sql.gz>` restores a dump
+made by `ops/backup.sh` into a temporary database and deletes it afterwards,
+without touching current data (see `OPERATIONS.md`).
 
 ---
 

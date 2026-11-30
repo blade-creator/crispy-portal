@@ -7,6 +7,7 @@
 #   ops/install.sh start              start the stack and follow the progress
 #   ops/install.sh status             show which nodes are ready
 #   ops/install.sh vip [--print-only] configure the virtual IP (keepalived)
+#   ops/install.sh firewall [--remove] reserve the cluster ports to the nodes
 #
 # Nothing runs as root without your confirmation. .env is read, never sourced.
 set -u
@@ -63,6 +64,12 @@ valid_ip() {
     [ "$o" -le 255 ] 2>/dev/null || return 1
   done
   case "$1" in 0.*|127.*) return 1 ;; esac
+}
+valid_cidr() {   # address or address/prefix
+  case "$1" in
+    */*) valid_ip "${1%/*}" && valid_number "${1#*/}" 8 32 ;;
+    *)   valid_ip "$1" ;;
+  esac
 }
 valid_name() { printf '%s\n' "$1" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]{0,62}$'; }
 valid_number() { printf '%s\n' "$1" | grep -Eq '^[0-9]+$' && [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
@@ -591,6 +598,79 @@ cmd_vip() {
   else info "This node does not hold $VIP: exactly one node must (ip -br a show $ITF)"; fi
 }
 
+# ── firewall ──────────────────────────────────────────────────────────────────
+FW_SCRIPT=/usr/local/sbin/crispy-firewall
+FW_UNIT=/etc/systemd/system/crispy-firewall.service
+
+cmd_firewall() {
+  REMOVE=0
+  case "${1:-}" in --remove) REMOVE=1 ;; "") ;; *) die "Usage: ops/install.sh firewall [--remove]" ;; esac
+  SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
+
+  if [ "$REMOVE" -eq 1 ]; then
+    confirm "Remove the firewall rules and their service? The cluster ports become reachable from the whole network." \
+      || { warn "Nothing changed"; return 0; }
+    $SUDO systemctl disable --now crispy-firewall 2>/dev/null || true
+    $SUDO rm -f "$FW_UNIT" "$FW_SCRIPT"
+    $SUDO systemctl daemon-reload
+    ok "Firewall rules and service removed"
+    return 0
+  fi
+
+  need_env
+  MY_IP=$(env_get NODE_IP)
+  valid_ip "$MY_IP" || die "NODE_IP is not a valid address"
+  node_ips | grep -qx "$MY_IP" || die "NODE_IP is not one of NODE1_IP … NODE3_IP"
+  ALLOWED=$(node_ips)
+  VIP=$(env_get VIP_IP); [ -z "$VIP" ] || ALLOWED="$ALLOWED $VIP"
+  for src in $(env_get FIREWALL_ALLOW | tr ',' ' '); do
+    valid_cidr "$src" || die "FIREWALL_ALLOW: invalid address or network \"$src\" (e.g. 10.0.0.50 or 10.0.1.0/24)"
+    ALLOWED="$ALLOWED $src"
+  done
+  ALLOWED=$(printf '%s\n' $ALLOWED | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ $//')
+  command -v systemctl >/dev/null 2>&1 || die "systemd is required for the service (systemctl not found)"
+  $SUDO sh -c 'command -v iptables' >/dev/null 2>&1 || die "iptables not found (it comes with Docker): is Docker installed?"
+
+  section "Firewall for $(env_get NODE_NAME) ($MY_IP)"
+  info "Ports 2379, 2380, 8008, 5432, 3000 will only accept:"
+  for src in $ALLOWED; do info "  $src"; done
+  info "Ports 80/443 stay open to everyone."
+  section "Actions requiring root"
+  info "1. write $FW_SCRIPT (the rules)"
+  info "2. write $FW_UNIT (applies them at every boot, after Docker)"
+  info "3. enable the service and apply the rules now"
+  info "Run it on every node, and again after changing NODEx_IP, VIP_IP or FIREWALL_ALLOW."
+  confirm "Apply these actions now?" || { warn "Nothing changed"; return 0; }
+
+  NEW=$(mktemp "$PROJECT_DIR/.firewall.XXXXXX") || die "Cannot create a temporary file"
+  TMP_FILES="$TMP_FILES $NEW"
+  sed -e "s|@NODE_IP@|$MY_IP|g" -e "s|@ALLOWED@|$ALLOWED|g" ha/crispy-firewall.sh > "$NEW"
+  UNIT=$(mktemp "$PROJECT_DIR/.firewall.XXXXXX") || die "Cannot create a temporary file"
+  TMP_FILES="$TMP_FILES $UNIT"
+  cat > "$UNIT" <<UNIT_EOF
+[Unit]
+Description=Crispy Portal firewall (cluster ports reserved to the nodes)
+# Docker creates the DOCKER-USER chain at startup; restart together with it
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=$FW_SCRIPT apply
+ExecStop=$FW_SCRIPT remove
+
+[Install]
+WantedBy=docker.service
+UNIT_EOF
+  $SUDO install -m 755 "$NEW" "$FW_SCRIPT" || die "Cannot write $FW_SCRIPT"
+  $SUDO install -m 644 "$UNIT" "$FW_UNIT" || die "Cannot write $FW_UNIT"
+  $SUDO systemctl daemon-reload
+  $SUDO systemctl enable crispy-firewall >/dev/null 2>&1 || die "Cannot enable the service"
+  $SUDO systemctl restart crispy-firewall || die "Rules not applied: journalctl -u crispy-firewall"
+  ok "Firewall active (check: sudo $FW_SCRIPT status)"
+}
+
 # ── Dispatch ──────────────────────────────────────────────────────────────────
 case "${1:-}" in
   init)   cmd_init ;;
@@ -599,5 +679,6 @@ case "${1:-}" in
   start)  cmd_start ;;
   status) cmd_status ;;
   vip)    cmd_vip "${2:-}" ;;
-  *)      sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 1 ;;
+  firewall) cmd_firewall "${2:-}" ;;
+  *)      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; [ -z "${1:-}" ] || exit 1 ;;
 esac

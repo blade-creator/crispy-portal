@@ -12,6 +12,32 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.5.0 — 2026-11-30
+
+Cluster hardening. Rebuild required (Patroni image); no database change.
+
+### Security
+- New `ops/install.sh firewall`: ports 2379, 2380 (etcd), 8008 (Patroni),
+  5432 (PostgreSQL) and 3000 (app) only accept the nodes, the VIP and the
+  addresses in the new `FIREWALL_ALLOW` setting. The rules go in Docker's
+  `DOCKER-USER` chain (Docker bypasses `ufw`) and a `crispy-firewall` systemd
+  service restores them at boot. Ports 80/443 stay open.
+- The Patroni REST API requires a password for changes (switchover, restart,
+  configuration). It is derived from `POSTGRES_SUPERUSER_PASSWORD`, or set with
+  the new `PATRONI_RESTAPI_PASSWORD`. Read-only checks stay open.
+- PostgreSQL accepts the superuser and replication accounts only from the nodes
+  and the local Docker network (they were accepted from any address). The rules
+  now apply to existing clusters at every start, not only at creation.
+
+### Upgrade notes
+- Cluster: during the rolling update, run the leader switchover (step 6) **from
+  a node already updated**: an old node's `patronictl` does not know the
+  password yet.
+- Once the 3 nodes run 1.5.0: `sh ops/install.sh firewall` on each node.
+- A monitoring server reading Patroni (8008), or a tool connecting to
+  PostgreSQL from another machine, must be listed in `FIREWALL_ALLOW`. The
+  `postgres` superuser can no longer connect from outside the cluster.
+
 ## 1.4.1 — 2026-11-30
 
 Audit follow-up: small fixes. Rebuild required; no database change.

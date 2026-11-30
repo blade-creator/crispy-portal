@@ -1,21 +1,21 @@
-# Dépendances (recompilées/installées dans l'image)
+# Dependencies (rebuilt/installed inside the image)
 **/node_modules
 
-# Données runtime et secrets — ne jamais mettre dans l'image
+# Runtime data and secrets — never put them in the image
 data/
 backend/data/
 .env
 .env.bak.*
 cluster.env
 
-# Artefacts de build
+# Build artefacts
 backend/public/
 frontend/dist/
 .vite/
 .claude/
 graphify-out/
 
-# Divers
+# Miscellaneous
 *.log
 .git/
 .gitignore

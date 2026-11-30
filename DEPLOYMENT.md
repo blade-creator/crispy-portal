@@ -1,50 +1,49 @@
-# Guide de déploiement — Crispy Portal
+# Deployment Guide — Crispy Portal
 
-Ce guide couvre l'installation et l'exploitation serveur.
-Pour la configuration via l'interface (SSO, vignettes, apparence…), voir `ADMINISTRATION.md`.
-Pour le diagnostic, les sauvegardes et les mises à jour au quotidien, voir `OPERATIONS.md`.
+This guide covers server installation and operation.
+For configuration through the interface (SSO, tiles, appearance…), see `ADMINISTRATION.md`.
+For day-to-day diagnostics, backups and updates, see `OPERATIONS.md`.
 
 ---
 
-## Comment ça marche (à lire en premier)
+## How it works (read this first)
 
-Il n'y a **qu'un seul** fichier `docker-compose.yml`. Son comportement est piloté
-entièrement par le fichier `.env`. La commande de démarrage est **toujours la même** :
+There is **only one** `docker-compose.yml` file. Its behaviour is driven entirely
+by the `.env` file. The start command is **always the same**:
 
 ```bash
 sudo docker compose up -d --build
 ```
 
-Le compose démarre 4 conteneurs sur chaque machine :
+Compose starts 4 containers on each machine:
 
-| Conteneur | Rôle | Image | Port d'accès |
-|-----------|------|-------|--------------|
-| `haproxy` | Point d'entrée unique (web + routage base) | `haproxy:3.2-alpine` | **80** ← vous vous connectez ici |
-| `app`     | L'application (Node + interface React) | construite localement | 3000 (interne) |
-| `patroni` | PostgreSQL 16 managé en haute dispo | construite localement (base `postgres:16`) | 5432 (interne) |
-| `etcd`    | Coordination du cluster (élection du primary) | `quay.io/coreos/etcd` (officielle) | 2379 (interne) |
+| Container | Role | Image | Port |
+|-----------|------|-------|------|
+| `haproxy` | Single entry point (web + database routing) | `haproxy:3.2-alpine` | **80** ← this is where you connect |
+| `app`     | The application (Node + React interface) | built locally | 3000 (internal) |
+| `patroni` | PostgreSQL 16 managed for high availability | built locally (based on `postgres:16`) | 5432 (internal) |
+| `etcd`    | Cluster coordination (primary election) | `quay.io/coreos/etcd` (official) | 2379 (internal) |
 
-> **Note — image etcd.** On utilise l'image **officielle** `quay.io/coreos/etcd`
-> (et non Bitnami, dont les tags gratuits ont été retirés en 2025). Elle est
-> *distroless* : pas de shell ni de `curl` à l'intérieur. Pour l'interroger,
-> passer par `etcdctl` (voir le runbook, §6).
+> **Note — etcd image.** The **official** `quay.io/coreos/etcd` image is used
+> (not Bitnami, whose free tags were withdrawn in 2025). It is *distroless*: it
+> contains no shell and no `curl`. Query it with `etcdctl` (see the runbook, §6).
 
-> **Note — pourquoi HAProxy même en standalone ?**
-> Pour que le passage standalone → HA ne change **rien** à la configuration de
-> l'app : elle parle toujours à `haproxy`, qui route vers la bonne base de données.
-> Un seul schéma, deux tailles.
+> **Note — why HAProxy even in standalone mode?**
+> So that moving from standalone to HA changes **nothing** in the application
+> configuration: it always talks to `haproxy`, which routes to the right database.
+> One design, two sizes.
 
-Deux modes, choisis uniquement par le `.env` :
+Two modes, selected by `.env` alone:
 
-| Mode | Condition dans `.env` | Pour quoi |
-|------|-----------------------|-----------|
-| **Standalone** (1 nœud) | `NODE2_IP` / `NODE3_IP` absents | Dev, test, petit site |
-| **HA** (3 nœuds) | `NODE2_IP` + `NODE3_IP` renseignés | Production, tolérance de panne |
+| Mode | Condition in `.env` | Intended for |
+|------|---------------------|--------------|
+| **Standalone** (1 node) | `NODE2_IP` / `NODE3_IP` absent | Development, testing, small site |
+| **HA** (3 nodes) | `NODE2_IP` + `NODE3_IP` set | Production, fault tolerance |
 
-> **Note — transfert vers les VM.**
-> Les VM sont sur un réseau séparé. Le projet se transfère via l'archive
-> `crispy-portal-X.Y.Z.tar.gz`, où `X.Y.Z` est le numéro de version (pas de
-> git). Sur chaque VM :
+> **Note — transfer to the VMs.**
+> The VMs are assumed to be on a separate network. The project is transferred as
+> the archive `crispy-portal-X.Y.Z.tar.gz`, where `X.Y.Z` is the version number
+> (git is not needed). On each VM:
 > ```bash
 > tar xzf crispy-portal-X.Y.Z.tar.gz
 > cd crispy
@@ -52,615 +51,618 @@ Deux modes, choisis uniquement par le `.env` :
 
 ---
 
-## 1. Déploiement standalone (1 nœud)
+## 1. Standalone deployment (1 node)
 
-Le plus simple — à faire en premier pour valider l'installation.
+The simplest option — do this first to validate the installation.
 
-### 1.1 Prérequis
+### 1.1 Prerequisites
 
 ```bash
 # Docker + Docker Compose v2
 curl -fsSL https://get.docker.com | sh
 ```
 
-> **Note — sécurité.** On n'ajoute **pas** l'utilisateur au groupe `docker` :
-> en faire partie équivaut à un accès root sur la machine. Les commandes Docker
-> sont donc préfixées par `sudo` dans tout ce guide.
+> **Note — security.** The user is **not** added to the `docker` group: being a
+> member is equivalent to having root access on the machine. Docker commands are
+> therefore prefixed with `sudo` throughout this guide.
 
-### 1.2 Installation (assistant, recommandé)
+### 1.2 Installation (assistant, recommended)
 
 ```bash
-sh ops/install.sh init     # répondre « 1 » au nombre de nœuds
-sh ops/install.sh start    # contrôle, démarre puis suit la mise en route
+sh ops/install.sh init     # answer "1" to the number of nodes
+sh ops/install.sh start    # checks, starts, then follows the startup
 ```
 
-`init` génère les secrets et les mots de passe, et écrit le `.env`. Les commandes
-Docker demandent une confirmation avant d'utiliser `sudo`.
+`init` generates the secrets and passwords and writes `.env`. Docker commands ask
+for confirmation before using `sudo`.
 
-L'application est ensuite accessible sur **`http://<IP-de-la-VM>`** (port 80).
+The application is then available at **`http://<VM-IP>`** (port 80).
 
-**Installation manuelle** (sans l'assistant) : `cp .env.example .env`, remplir les
-variables (section 1.3), `sh ops/check-env.sh .env`, puis
+**Manual installation** (without the assistant): `cp .env.example .env`, fill in
+the variables (section 1.3), run `sh ops/check-env.sh .env`, then
 `sudo docker compose up -d --build`.
 
-### 1.3 Variables `.env` à renseigner
+### 1.3 `.env` variables to fill in
 
-**Application** — obligatoires dans tous les modes :
+**Application** — required in every mode:
 
-| Variable | Rôle |
+| Variable | Role |
 |----------|------|
-| `SESSION_SECRET` | Signature des cookies de session (≥ 32 caractères aléatoires) |
-| `APP_SECRET_KEY` | Chiffrement AES-256 des secrets en base et des exports |
-| `ADMIN_BOOTSTRAP_EMAIL` | Email du compte admin de secours (avant SSO) |
-| `ADMIN_BOOTSTRAP_PASSWORD` | Mot de passe bootstrap (à retirer après config SSO) |
-| `NODE_ENV=production` | Active les contrôles de sécurité stricts |
-| `SECURE_COOKIES` | `false` en HTTP, `true` dès que l'accès est en HTTPS |
-| `APP_BASE_URL` | URL publique, nécessaire pour les callbacks SSO |
+| `SESSION_SECRET` | Signs session cookies (≥ 32 random characters) |
+| `APP_SECRET_KEY` | AES-256 encryption of the secrets in the database and of exports |
+| `ADMIN_BOOTSTRAP_EMAIL` | Email of the emergency admin account (before SSO) |
+| `ADMIN_BOOTSTRAP_PASSWORD` | Bootstrap password (remove after SSO setup) |
+| `NODE_ENV=production` | Enables the strict security checks |
+| `SECURE_COOKIES` | `false` over HTTP, `true` as soon as access uses HTTPS |
+| `APP_BASE_URL` | Public URL, required for SSO callbacks |
 
-**Base de données** — même en standalone, Patroni/etcd tournent (1 membre) :
+**Database** — Patroni and etcd run even in standalone mode (1 member):
 
-| Variable                      | Valeur standalone                              |
-| ----------------------------- | ---------------------------------------------- |
-| `NODE_NAME`                   | `pg-node1`                                     |
-| `NODE_IP`                     | IP de la VM (visible via `ip a`)               |
-| `NODE1_IP`                    | la même IP que `NODE_IP`                       |
-| `POSTGRES_PASSWORD`           | un mot de passe au choix                       |
-| `POSTGRES_REPL_PASSWORD`      | un mot de passe au choix                       |
-| `POSTGRES_SUPERUSER_PASSWORD` | un mot de passe au choix                       |
-| `ETCD_INITIAL_CLUSTER`        | `pg-node1=http://<IP>:2380` *(1 seule entrée)* |
-| `PATRONI_ETCD3_HOSTS`         | `<IP>:2379` *(1 seul hôte)*                    |
+| Variable                      | Standalone value                          |
+| ----------------------------- | ----------------------------------------- |
+| `NODE_NAME`                   | `pg-node1`                                |
+| `NODE_IP`                     | IP of the VM (shown by `ip a`)            |
+| `NODE1_IP`                    | same IP as `NODE_IP`                      |
+| `POSTGRES_PASSWORD`           | a password of your choice                 |
+| `POSTGRES_REPL_PASSWORD`      | a password of your choice                 |
+| `POSTGRES_SUPERUSER_PASSWORD` | a password of your choice                 |
+| `ETCD_INITIAL_CLUSTER`        | `pg-node1=http://<IP>:2380` *(1 entry)*   |
+| `PATRONI_ETCD3_HOSTS`         | `<IP>:2379` *(1 host)*                    |
 
-> **Note.** Laisser `NODE2_IP` et `NODE3_IP` **vides/commentés** suffit à rester
-> en standalone : l'entrypoint HAProxy retire automatiquement les backends absents.
+> **Note.** Leaving `NODE2_IP` and `NODE3_IP` **empty or commented out** is enough
+> to stay in standalone mode: the HAProxy entrypoint removes the missing backends
+> automatically.
 
-> **Attention — ne jamais changer après la mise en production :**
-> `SESSION_SECRET` (déconnecte tout le monde) et surtout `APP_SECRET_KEY`
-> (rend illisibles les exports de config et les secrets SSO déjà chiffrés).
+> **Warning — never change these once in production:**
+> `SESSION_SECRET` (logs everyone out) and above all `APP_SECRET_KEY`
+> (makes configuration exports and already encrypted SSO secrets unreadable).
 
-Générer des secrets robustes :
+Generate strong secrets:
 
 ```bash
-openssl rand -hex 32   # une valeur pour SESSION_SECRET, une autre pour APP_SECRET_KEY
+openssl rand -hex 32   # one value for SESSION_SECRET, another for APP_SECRET_KEY
 ```
 
-> ⚠ **En cas d'échec du déploiement**, effacez les données avant de relancer :
-> voir « En cas d'échec d'un premier déploiement » (section 2).
+> ⚠ **If the deployment fails**, erase the data before trying again: see
+> "If a first deployment fails" (section 2).
 
-### 1.4 Première connexion
+### 1.4 First login
 
-1. Ouvrir `http://<IP-de-la-VM>`
-2. Cliquer **« Configuration initiale (admin local) »**
-3. Se connecter avec `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD`
-4. Configurer le SSO (onglet **Authentification** — voir `ADMINISTRATION.md`)
-5. Une fois le SSO opérationnel : retirer `ADMIN_BOOTSTRAP_PASSWORD` du `.env`
-   puis `sudo docker compose up -d` pour recharger
+1. Open `http://<VM-IP>`
+2. Click **"Initial setup (local admin)"**
+3. Sign in with `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD`
+4. Configure SSO (**Authentication** tab — see `ADMINISTRATION.md`)
+5. Once SSO works: remove `ADMIN_BOOTSTRAP_PASSWORD` from `.env`, then run
+   `sudo docker compose up -d` to reload
 
 ---
 
-## 2. Déploiement HA — 3 nœuds (production)
+## 2. HA deployment — 3 nodes (production)
 
 ### 2.1 Architecture
 
 ```
-                   ┌─────────────────────────────────┐
-                   │   VIP : 192.168.1.10 (keepalived) │  ← point d'entrée unique
-                   └────────────────┬────────────────┘
-                                    │ :80
-                   ┌────────────────▼────────────────┐
-                   │   HAProxy du nœud actuellement    │
-                   │   porteur de la VIP               │
-                   └───┬──────────────┬───────────────┘
-                       │              │        (répartit sur les 3 app)
-        ┌──────────────▼──┐   ┌───────▼─────────┐   ┌─────────────────┐
-        │  Node1           │   │  Node2           │   │  Node3          │
-        │  192.168.1.11    │   │  192.168.1.12    │   │  192.168.1.13   │
-        │  app             │   │  app             │   │  app            │
-        │  Patroni replica │   │  Patroni PRIMARY │   │  Patroni replica│
-        │  etcd            │   │  etcd (leader)   │   │  etcd           │
-        └──────────────────┘   └──────────────────┘   └─────────────────┘
+                   ┌───────────────────────────────────┐
+                   │  VIP: 192.168.1.10 (keepalived)   │  ← single entry point
+                   └─────────────────┬─────────────────┘
+                                     │ :80
+                   ┌─────────────────▼─────────────────┐
+                   │  HAProxy of the node currently    │
+                   │  holding the VIP                  │
+                   └───┬───────────────┬───────────────┘
+                       │               │       (balances across the 3 apps)
+        ┌──────────────▼──┐   ┌────────▼────────┐   ┌─────────────────┐
+        │ Node1           │   │ Node2           │   │ Node3           │
+        │ 192.168.1.11    │   │ 192.168.1.12    │   │ 192.168.1.13    │
+        │ app             │   │ app             │   │ app             │
+        │ Patroni replica │   │ Patroni PRIMARY │   │ Patroni replica │
+        │ etcd            │   │ etcd (leader)   │   │ etcd            │
+        └─────────────────┘   └─────────────────┘   └─────────────────┘
 ```
 
-**Principe :**
+**Principle:**
 
-- `keepalived` fait flotter une IP virtuelle (**VIP**) sur un nœud sain → un seul
-  point d'entrée web, qui bascule tout seul si le nœud tombe.
-- HAProxy répartit les requêtes web sur les 3 conteneurs `app` (`leastconn`,
-  contrôle de santé sur `/healthz`).
-- L'app écrit toujours sur `haproxy:5432`, qui route **uniquement vers le primary**
-  Patroni (détecté via l'API REST `/primary` : 200 = primary, 503 = replica).
-- Patroni gère la réplication streaming et réélit un primary via etcd (quorum 2/3).
+- `keepalived` floats a virtual IP (**VIP**) to a healthy node → a single web
+  entry point, which moves by itself if the node fails.
+- HAProxy balances web requests across the 3 `app` containers (`leastconn`,
+  health check on `/healthz`).
+- The app always writes to `haproxy:5432`, which routes **to the Patroni primary
+  only** (detected through the `/primary` REST API: 200 = primary, 503 = replica).
+- Patroni handles streaming replication and elects a new primary through etcd
+  (quorum 2/3).
 
-### 2.2 Prérequis sur chaque nœud
+### 2.2 Prerequisites on each node
 
 ```bash
-# Docker + Docker Compose v2 (sans ajout au groupe docker — voir note §1.1)
+# Docker + Docker Compose v2 (without adding to the docker group — see note §1.1)
 curl -fsSL https://get.docker.com | sh
 
-# keepalived — installé sur l'hôte (pas dans Docker)
+# keepalived — installed on the host (not in Docker)
 sudo apt-get install -y keepalived curl
 
-# Vérifier que le port 80 est libre
-sudo ss -tlnp | grep ':80' || echo "port 80 libre"
+# Check that port 80 is free
+sudo ss -tlnp | grep ':80' || echo "port 80 is free"
 ```
 
-### 2.3 Ports à ouvrir entre les 3 nœuds (firewall)
+### 2.3 Ports to open between the 3 nodes (firewall)
 
-| Port | Protocole | Usage |
-|------|-----------|-------|
-| 80 | TCP | HAProxy — trafic web entrant (VIP) |
-| 3000 | TCP | App — répartition de charge inter-nœuds |
-| 5432 | TCP | PostgreSQL — réplication + contrôles HAProxy |
-| 8008 | TCP | Patroni REST API — contrôles de santé HAProxy |
+| Port | Protocol | Use |
+|------|----------|-----|
+| 80 | TCP | HAProxy — incoming web traffic (VIP) |
+| 3000 | TCP | App — load balancing between nodes |
+| 5432 | TCP | PostgreSQL — replication + HAProxy checks |
+| 8008 | TCP | Patroni REST API — HAProxy health checks |
 | 2379, 2380 | TCP | etcd — client / peer |
-| 112 | VRRP | keepalived (annonces de la VIP) |
+| 112 | VRRP | keepalived (VIP advertisements) |
 
-### 2.4 Créer la configuration (assistant)
+### 2.4 Create the configuration (assistant)
 
-Extraire l'archive sur les 3 nœuds (`cd crispy`).
+Extract the archive on the 3 nodes (`cd crispy`).
 
-**Sur le nœud 1 :**
+**On node 1:**
 
 ```bash
-sh ops/install.sh init     # répondre « 3 » au nombre de nœuds
-scp cluster.env <utilisateur>@<IP2>:<chemin>/crispy/
-scp cluster.env <utilisateur>@<IP3>:<chemin>/crispy/
+sh ops/install.sh init     # answer "3" to the number of nodes
+scp cluster.env <user>@<IP2>:<path>/crispy/
+scp cluster.env <user>@<IP3>:<path>/crispy/
 ```
 
-L'assistant demande une seule fois les noms, les adresses, le compte
-administrateur et le point d'entrée (IP virtuelle ou répartiteur externe). Il
-génère les secrets et construit les listes etcd.
+The assistant asks once for the names, the addresses, the administrator account
+and the entry point (virtual IP or external load balancer). It generates the
+secrets and builds the etcd lists.
 
-**Sur les nœuds 2 et 3 :**
+**On nodes 2 and 3:**
 
 ```bash
-sh ops/install.sh join cluster.env   # reconnaît le nœud à son adresse
+sh ops/install.sh join cluster.env   # recognises the node by its address
 ```
 
-> 🔒 `cluster.env` contient tous les secrets : transférez-le par un canal sûr, puis
-> **supprimez-le sur les 3 nœuds**. Chaque `.env` suffit ensuite.
+> 🔒 `cluster.env` contains every secret: transfer it over a secure channel, then
+> **delete it on the 3 nodes**. Each `.env` is then sufficient.
 
-**Configuration manuelle** : seules `NODE_NAME`, `NODE_IP`, `VRRP_PRIORITY`
-(101, 100, 99) et `VRRP_INTERFACE` changent d'un nœud à l'autre. Toutes les autres
-variables sont **identiques sur les 3 nœuds** (voir `.env.example`). Contrôler
-avec `sh ops/check-env.sh .env`.
+**Manual configuration**: only `NODE_NAME`, `NODE_IP`, `VRRP_PRIORITY`
+(101, 100, 99) and `VRRP_INTERFACE` differ from one node to another. All other
+variables are **identical on the 3 nodes** (see `.env.example`). Check with
+`sh ops/check-env.sh .env`.
 
-### 2.5 Démarrer le cluster
+### 2.5 Start the cluster
 
-> **Passage d'une installation standalone au cluster.** Le nœud existant garde un
-> etcd à un seul membre, et `ETCD_INITIAL_CLUSTER` est ignoré sur des données
-> existantes. S'il n'y a rien à conserver, effacez les volumes du nœud avant de
-> démarrer : `sudo docker compose down -v` (**efface la base** ; exportez d'abord
-> la configuration depuis le webui si besoin).
+> **Moving from a standalone installation to a cluster.** The existing node keeps
+> a single-member etcd, and `ETCD_INITIAL_CLUSTER` is ignored on existing data. If
+> there is nothing to keep, erase the node's volumes before starting:
+> `sudo docker compose down -v` (**erases the database**; export the configuration
+> from the web interface first if needed).
 
 ```bash
-# Sur chaque nœud, dans n'importe quel ordre
+# On each node, in any order
 sh ops/install.sh start
 ```
 
-Les nœuds peuvent être démarrés **à n'importe quel moment** : chaque service
-attend de lui-même les autres. Le cluster se forme dès que 2 nœuds sur 3 sont
-joignables (quorum) ; le 3ᵉ le rejoint ensuite.
+The nodes can be started **at any time**: each service waits for the others by
+itself. The cluster forms as soon as 2 nodes out of 3 are reachable (quorum); the
+third one then joins.
 
-`start` contrôle le nœud (ports, `.env`, réseau, données restantes), le démarre
-puis affiche ce qui manque pour chaque nœud. `Ctrl-C` n'arrête pas la stack ;
-`sh ops/install.sh status` redonne l'état à tout moment.
+`start` checks the node (ports, `.env`, network, leftover data), starts it, then
+shows what is missing for each node. `Ctrl-C` does not stop the stack;
+`sh ops/install.sh status` shows the state again at any time.
 
-Ce qui se passe tout seul :
+What happens automatically:
 
-1. `etcd` démarre et attend ses pairs → cluster formé au quorum (2/3)
-2. `patroni` attend etcd, initialise Postgres sur un nœud et élit un primary
-3. Les autres nœuds se synchronisent par réplication streaming
-4. `haproxy` route la base vers le primary et répartit le web sur les app
-5. `app` attend la base (message `waiting_for_database`), puis démarre
+1. `etcd` starts and waits for its peers → cluster formed at quorum (2/3)
+2. `patroni` waits for etcd, initialises Postgres on one node and elects a primary
+3. The other nodes synchronise through streaming replication
+4. `haproxy` routes the database to the primary and balances web traffic across
+   the apps
+5. `app` waits for the database (`waiting_for_database` message), then starts
 
-### En cas d'échec d'un premier déploiement
+### If a first deployment fails
 
-> ⚠ **Il est impératif d'effacer les données avant de relancer.** etcd et
-> PostgreSQL conservent ce qui a été créé pendant l'essai raté : **la nouvelle
-> configuration du `.env` peut alors être ignorée** (par exemple
-> `ETCD_INITIAL_CLUSTER` et les mots de passe PostgreSQL).
+> ⚠ **You must erase the data before trying again.** etcd and PostgreSQL keep what
+> was created during the failed attempt: **the new `.env` configuration may then
+> be ignored** (for example `ETCD_INITIAL_CLUSTER` and the PostgreSQL passwords).
 
-> ⚠ **En cluster, effacez les 3 nœuds AVANT d'en relancer un seul.** Un nœud
-> effacé et relancé pendant que les autres gardent leurs données est rejeté
-> (`member … has already been bootstrapped`), et des nœuds peuvent se retrouver
-> dans des clusters séparés, avec **chacun son propre leader**.
+> ⚠ **In a cluster, erase all 3 nodes BEFORE restarting any of them.** A node that
+> is erased and restarted while the others keep their data is rejected
+> (`member … has already been bootstrapped`), and nodes can end up in separate
+> clusters, **each with its own leader**.
 
-**Étape 1 — sur tous les nœuds** (un seul en standalone), depuis `crispy/` :
+**Step 1 — on every node** (only one in standalone mode), from `crispy/`:
 
 ```bash
-sudo docker compose down -v                 # arrêter la stack ET effacer les volumes
-sudo docker volume ls | grep -E '_(etcd|pg)_data'      # ne doit plus rien afficher
+sudo docker compose down -v                 # stop the stack AND erase the volumes
+sudo docker volume ls | grep -E '_(etcd|pg)_data'      # must show nothing
 ```
 
-**Étape 2 — sur tous les nœuds**, corriger puis contrôler le `.env` :
+**Step 2 — on every node**, fix and then check `.env`:
 
 ```bash
 nano .env
 sh ops/check-env.sh .env
 
-# En cluster : cette empreinte doit être IDENTIQUE sur les 3 nœuds
+# In a cluster: this fingerprint must be IDENTICAL on the 3 nodes
 grep -vE '^(NODE_NAME|NODE_IP|VRRP_PRIORITY|VRRP_INTERFACE)=|^[[:space:]]*(#|$)' .env | sort | sha256sum
 ```
 
-**Étape 3** — quand les étapes 1 et 2 sont terminées partout, relancer les nœuds
-(dans n'importe quel ordre) :
+**Step 3** — once steps 1 and 2 are done everywhere, restart the nodes (in any
+order):
 
 ```bash
 sudo docker compose up -d --build
 ```
 
-**Étape 4** — vérifier qu'il n'existe qu'un seul cluster :
+**Step 4** — check that only one cluster exists:
 
 ```bash
-sudo docker compose exec etcd etcdctl endpoint status --cluster -w table  # 3 lignes, 1 leader
+sudo docker compose exec etcd etcdctl endpoint status --cluster -w table  # 3 rows, 1 leader
 sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list      # 1 Leader + 2 Replica
 ```
 
-> 🛑 **Uniquement pour une installation qui ne contient encore aucune donnée.**
-> `down -v` **supprime définitivement la base** (vignettes, configuration SSO,
-> logos, audit). Ne l'utilisez jamais pour dépanner un cluster déjà en service :
-> dans ce cas, sauvegardez (`ops/backup.sh`) et suivez la section « Dépannage ».
+> 🛑 **Only for an installation that holds no data yet.**
+> `down -v` **permanently deletes the database** (tiles, SSO configuration, logos,
+> audit). Never use it to troubleshoot a cluster already in service: in that case,
+> back up (`ops/backup.sh`) and follow the "Troubleshooting" section.
 
-### 2.6 Vérifier le cluster
+### 2.6 Check the cluster
 
 ```bash
-# État des conteneurs
+# Container status
 sudo docker compose ps
 
-# Cluster Patroni — doit afficher 1 Leader + 2 Replica
+# Patroni cluster — must show 1 Leader + 2 Replica
 sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
 
-# L'application répond
+# The application answers
 curl http://<NODE_IP>/healthz
 ```
 
-L'onglet **Système** du webui affiche aussi l'état du cluster : mode, leader,
-quorum etcd, et l'état de l'application, d'etcd et de la base sur chaque nœud.
-L'IP virtuelle keepalived n'y est pas vérifiée.
+The **System** tab of the web interface also shows the cluster state: mode,
+leader, etcd quorum, and the state of the application, etcd and the database on
+each node. The keepalived virtual IP is not checked there.
 
-### 2.7 IP virtuelle (keepalived)
+### 2.7 Virtual IP (keepalived)
 
-Deux possibilités :
+Two options:
 
-- **Répartiteur de charge externe** (NSX-T, F5…) : il répartit sur le port 80 des
-  3 nœuds, contrôle `/healthz`, et **rien n'est installé sur les nœuds**.
-- **keepalived sur les nœuds**, configuré par l'assistant, sur chacun des 3 :
+- **External load balancer** (NSX-T, F5…): it balances across port 80 of the
+  3 nodes, checks `/healthz`, and **nothing is installed on the nodes**.
+- **keepalived on the nodes**, configured by the assistant, on each of the 3:
 
 ```bash
-sh ops/install.sh vip              # affiche la configuration et demande confirmation
-sh ops/install.sh vip --print-only # n'exécute rien : méthode manuelle
+sh ops/install.sh vip              # shows the configuration and asks for confirmation
+sh ops/install.sh vip --print-only # runs nothing: manual method
 ```
 
-Après confirmation seulement, avec `sudo`, l'assistant installe `keepalived` et
-`curl` si besoin, crée le compte sans privilège `keepalived_script`, écrit
-`/etc/keepalived/keepalived.conf` (l'ancien est conservé), contrôle la syntaxe
-puis redémarre le service. keepalived fonctionne en dehors de Docker ; le produit
-n'a **aucun conteneur à droits élevés pour l'IP virtuelle**.
+Only after confirmation, with `sudo`, the assistant installs `keepalived` and
+`curl` if needed, creates the unprivileged `keepalived_script` account, writes
+`/etc/keepalived/keepalived.conf` (the previous one is kept), checks the syntax,
+then restarts the service. keepalived runs outside Docker; the product has **no
+privileged container for the virtual IP**.
 
-> **`keepalived -t` affiche seulement `Terminated`** : défaut de certaines versions
-> (2.2.7 de Debian 12 par exemple) quand le script de contrôle tourne sous un compte
-> sans privilège. L'assistant contrôle donc une copie où ce script est attribué à
-> `root` (rien n'est exécuté) ; la configuration installée conserve
-> `keepalived_script`. Après une installation manuelle, vérifiez avec
+> **`keepalived -t` only prints `Terminated`**: a defect of some versions (2.2.7
+> on Debian 12, for example) when the check script runs under an unprivileged
+> account. The assistant therefore checks a copy in which that script is assigned
+> to `root` (nothing is executed); the installed configuration keeps
+> `keepalived_script`. After a manual installation, check with
 > `systemctl status keepalived`.
 
-Variables utilisées : `VIP_IP`, `VIP_PREFIX` (24 par défaut), `VRRP_ROUTER_ID`
-(51 par défaut), `VRRP_AUTH_PASS` (8 caractères, identique sur les 3 nœuds),
+Variables used: `VIP_IP`, `VIP_PREFIX` (24 by default), `VRRP_ROUTER_ID`
+(51 by default), `VRRP_AUTH_PASS` (8 characters, identical on the 3 nodes),
 `VRRP_PRIORITY`, `VRRP_INTERFACE`.
 
-> **Cluster configuré avant l'assistant** : ajoutez `VRRP_AUTH_PASS` (une seule
-> valeur, `openssl rand -hex 4`) au `.env` des 3 nœuds, puis lancez `vip` sur les
-> **trois** à la suite. La nouvelle configuration échange en unicast : tant que
-> les nœuds n'ont pas la même, plusieurs peuvent porter l'IP.
+> **Cluster configured before the assistant existed**: add `VRRP_AUTH_PASS` (a
+> single value, `openssl rand -hex 4`) to the `.env` of the 3 nodes, then run
+> `vip` on **all three** one after the other. The new configuration communicates in
+> unicast: as long as the nodes do not share the same one, several of them may hold
+> the IP.
 
 ```bash
-# Un seul nœud doit porter la VIP
+# Only one node must hold the VIP
 ip -br a show <interface>
 ```
 
-> #### ⚠️ VCD / NSX-T — autoriser la VIP
-> NSX-T bloque par défaut les IP non déclarées (anti-usurpation). Sur **chaque VM** :
-> 1. NSX-T Manager → **Networking** → **Segments** → port de la VM → **Edit**
-> 2. **Address Bindings** → **+ Add** → saisir `<VIP_IP>/32`
-> 3. Répéter sur les 3 VM (chacune doit pouvoir porter la VIP)
+> #### ⚠️ VCD / NSX-T — allow the VIP
+> By default, NSX-T blocks undeclared IPs (anti-spoofing). On **each VM**:
+> 1. NSX-T Manager → **Networking** → **Segments** → VM port → **Edit**
+> 2. **Address Bindings** → **+ Add** → enter `<VIP_IP>/32`
+> 3. Repeat on the 3 VMs (each one must be able to hold the VIP)
 >
-> Sans cela, la VIP ne répondra pas, même si keepalived la pose correctement.
+> Without this, the VIP does not answer, even if keepalived assigns it correctly.
 
 ---
 
 ## 3. TLS (HTTPS)
 
-| Mode | Quand l'utiliser | Comment |
-|------|------------------|---------|
-| **Reverse proxy** (recommandé) | Un NGINX / Traefik / F5 est déjà devant | Pointer le proxy sur `<VIP_IP>:80` (ou `<IP>:80` en standalone) et mettre `SECURE_COOKIES=true` dans tous les `.env`. Rien d'autre. |
-| **TLS natif HAProxy** | Pas de reverse proxy | Voir ci-dessous |
+| Mode | When to use it | How |
+|------|----------------|-----|
+| **Reverse proxy** (recommended) | An NGINX / Traefik / F5 is already in front | Point the proxy to `<VIP_IP>:80` (or `<IP>:80` in standalone mode) and set `SECURE_COOKIES=true` in every `.env`. Nothing else. |
+| **Native HAProxy TLS** | No reverse proxy | See below |
 
-**TLS natif :**
+**Native TLS:**
 
 ```bash
-# Concaténer certificat + clé privée
+# Concatenate certificate + private key
 cat certificate.crt private.key > ha/certs/dashboard.pem
 chmod 600 ha/certs/dashboard.pem
 ```
 
-Puis :
-1. `ha/haproxy.cfg` → décommenter le bloc `frontend https-front`
-2. `docker-compose.yml` → décommenter la ligne `- "443:443"` et le volume `./ha/certs`
-3. `sudo docker compose up -d` pour recharger
+Then:
+1. `ha/haproxy.cfg` → uncomment the `frontend https-front` block
+2. `docker-compose.yml` → uncomment the `- "443:443"` line and the `./ha/certs`
+   volume
+3. `sudo docker compose up -d` to reload
 
-> **Ne pas utiliser le mode `native` de l'onglet TLS avec cette stack Docker.**
-> Ce mode fait écouter l'application Node en HTTPS sur le port 3000, alors que
-> HAProxy et le healthcheck Docker l'interrogent en HTTP : l'application serait
-> déclarée indisponible au redémarrage. De plus, les certificats envoyés par cet
-> onglet (`/app/data/certs`) ne sont pas dans un volume et sont perdus à la
-> recréation du conteneur. Laisser le mode `proxy` et terminer TLS dans HAProxy
-> ou dans le reverse proxy. L'envoi d'un certificat dans l'onglet bascule
-> automatiquement en mode `native` : à éviter également.
+> **Do not use the `native` mode of the TLS tab with this Docker stack.**
+> That mode makes the Node application listen over HTTPS on port 3000, while
+> HAProxy and the Docker health check query it over HTTP: the application would be
+> reported unavailable after a restart. Moreover, certificates uploaded through
+> that tab (`/app/data/certs`) are not stored in a volume and are lost when the
+> container is recreated. Keep `proxy` mode and terminate TLS in HAProxy or in the
+> reverse proxy. Uploading a certificate in the tab switches to `native` mode
+> automatically: avoid that too.
 
 ---
 
-## 4. Exploitation
+## 4. Operation
 
 ```bash
-# Journaux (tous les services, ou un seul)
+# Logs (all services, or a single one)
 sudo docker compose logs -f
 sudo docker compose logs -f app
 
-# Mise à jour après modification du code
+# Update after changing the code
 sudo docker compose up -d --build
 
-# Arrêt (données conservées dans les volumes Docker)
+# Stop (data stays in the Docker volumes)
 sudo docker compose down
 ```
 
-### Mise à jour d'un cluster (un nœud à la fois)
+### Updating a cluster (one node at a time)
 
-> 🛑 **Ne jamais arrêter 2 nœuds en même temps.** Avec un seul nœud restant, etcd
-> perd le quorum : la base passe en lecture seule et l'application ne fonctionne
-> plus. **Ne jamais utiliser `down -v`** : il efface les données du nœud.
+> 🛑 **Never stop 2 nodes at the same time.** With a single node left, etcd loses
+> quorum: the database becomes read-only and the application stops working.
+> **Never use `down -v`**: it erases the node's data.
 
-**Ordre : les deux réplicas d'abord, le leader en dernier**, après avoir déplacé
-le rôle de leader. L'ordre dépend du rôle de la base, pas de la priorité VRRP ni
-de l'IP virtuelle. Prévoir une interruption des écritures de quelques secondes
-lors de ce transfert.
+**Order: both replicas first, the leader last**, after moving the leader role. The
+order depends on the database role, not on the VRRP priority or the virtual IP.
+Expect writes to be interrupted for a few seconds during the switchover.
 
-| Étape | Où l'exécuter |
+| Step | Where to run it |
 |---|---|
-| 1. Relever les rôles | un nœud au choix |
-| 2. Copier la nouvelle archive | **les 3 nœuds** |
-| 3. Sauvegarder | **le leader** |
-| 4. Mettre à jour | **réplica A**, puis contrôle |
-| 5. Mettre à jour | **réplica B**, puis contrôle |
-| 6. Transférer le rôle de leader | un nœud au choix |
-| 7. Mettre à jour | **l'ancien leader**, puis contrôle |
-| 8. Vérifier l'ensemble | un nœud au choix et le webui |
+| 1. Note the roles | any node |
+| 2. Copy the new archive | **all 3 nodes** |
+| 3. Back up | **the leader** |
+| 4. Update | **replica A**, then check |
+| 5. Update | **replica B**, then check |
+| 6. Switch the leader role | any node |
+| 7. Update | **the former leader**, then check |
+| 8. Check everything | any node and the web interface |
 
-> **Pendant la mise à jour**, tant que les nœuds n'ont pas tous la même version,
-> une page du webui peut s'afficher incomplète : le répartiteur mélange les
-> fichiers de l'ancienne et de la nouvelle interface. Recharger la page. Pour
-> contrôler un nœud précis, ouvrir `http://<NODE_IP>:3000`.
+> **During the update**, as long as the nodes do not all run the same version, a
+> page of the web interface may display incompletely: the load balancer mixes files
+> from the old and the new interface. Reload the page. To check one specific node,
+> open `http://<NODE_IP>:3000`.
 
-> Les commandes « depuis le dossier parent » partent du dossier qui **contient**
-> `crispy/` (par exemple `/home/exploit/SSODASHBOARD/`).
+> Commands run "from the parent folder" start from the folder that **contains**
+> `crispy/` (for example `/opt/portal/`).
 
-#### Étape 1 — Relever les rôles *(un nœud au choix, dans `crispy/`)*
+#### Step 1 — Note the roles *(any node, in `crispy/`)*
 
 ```bash
 sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
 ```
-Attendu : 1 `Leader` et 2 `Replica` `streaming`, retard nul. Sinon, ne pas
-commencer. **Noter quel nœud est le leader.**
+Expected: 1 `Leader` and 2 `Replica` `streaming`, zero lag. Otherwise, do not
+start. **Note which node is the leader.**
 
-#### Étape 2 — Copier la nouvelle archive *(les 3 nœuds)*
+#### Step 2 — Copy the new archive *(all 3 nodes)*
 
-Copier `crispy-portal-X.Y.Z.tar.gz` (version à installer) dans le dossier parent
-et comparer `sha256sum` avec l'empreinte fournie. Ne pas encore l'extraire.
-Conserver les archives des versions précédentes.
+Copy `crispy-portal-X.Y.Z.tar.gz` (the version to install) into the parent folder
+and compare its `sha256sum` with the fingerprint provided. Do not extract it yet.
+Keep the archives of previous versions.
 
-#### Étape 3 — Sauvegarder *(le leader, dans `crispy/`)*
+#### Step 3 — Back up *(the leader, in `crispy/`)*
 
 ```bash
 sh ops/backup.sh
 ```
-Exporter aussi la configuration depuis le webui (onglet Sauvegarde).
+Also export the configuration from the web interface (Backup tab).
 
 
-#### Étapes 4, 5 et 7 — Mettre à jour un nœud *(un seul à la fois)*
+#### Steps 4, 5 and 7 — Update a node *(one at a time)*
 
-**a. Point de retour** — depuis le dossier parent (l'archive contient des secrets) :
+**a. Restore point** — from the parent folder (the archive contains secrets):
 
 ```bash
-(umask 077; tar czf avant-maj.tar.gz crispy)
+(umask 077; tar czf before-update.tar.gz crispy)
 sudo docker tag crispy-portal:latest crispy-portal:previous
 sudo docker tag crispy-portal-patroni:latest crispy-portal-patroni:previous
 ```
 
-**b. Déployer le nouveau code** — depuis le dossier parent (`.env` et `backups/`
-sont conservés) :
+**b. Deploy the new code** — from the parent folder (`.env` and `backups/` are
+kept):
 
 ```bash
-tar xzf crispy-portal-X.Y.Z.tar.gz        # remplacer X.Y.Z
+tar xzf crispy-portal-X.Y.Z.tar.gz        # replace X.Y.Z
 cd crispy
 sh ops/check-env.sh .env
 sudo docker compose ps
 ```
 
-> 🛑 `docker compose ps` doit **lister les conteneurs en cours d'exécution**. Une
-> liste vide signifie que le nom de projet Docker a changé : ne pas continuer,
-> la stack démarrerait avec des volumes vides. Si le `.env` contient
-> `COMPOSE_PROJECT_NAME`, cette ligne doit être conservée : les volumes de
-> données portent ce nom.
+> 🛑 `docker compose ps` must **list the running containers**. An empty list means
+> the Docker project name has changed: do not continue, the stack would start with
+> empty volumes. If `.env` contains `COMPOSE_PROJECT_NAME`, that line must be
+> kept: the data volumes carry that name.
 
-**c. Construire puis redémarrer** — dans `crispy/` :
+**c. Build, then restart** — in `crispy/`:
 
 ```bash
-sudo docker compose build                # pendant que le nœud fonctionne encore
-sudo docker compose down                 # SANS -v
+sudo docker compose build                # while the node is still running
+sudo docker compose down                 # WITHOUT -v
 sudo docker compose up -d
 ```
 
-**d. Contrôler avant de passer au nœud suivant** — sur le nœud mis à jour :
+**d. Check before moving to the next node** — on the updated node:
 
 ```bash
 sh ops/install.sh status
 sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
 ```
-Attendu : les 3 nœuds prêts, 1 Leader et 2 Replica `streaming`. Sinon, ne pas
-continuer.
+Expected: all 3 nodes ready, 1 Leader and 2 Replica `streaming`. Otherwise, do not
+continue.
 
-#### Étape 6 — Transférer le rôle de leader *(un nœud au choix)*
+#### Step 6 — Switch the leader role *(any node)*
 
-À faire après les deux réplicas, avant de toucher à l'ancien leader.
+Do this after both replicas, before touching the former leader.
 
 ```bash
-# Choisir un nœud déjà mis à jour (questions interactives)
+# Choose a node that is already updated (interactive questions)
 sudo docker compose exec patroni patronictl -c /tmp/patroni.yml switchover
 ```
-Vérifier avec `list`, puis passer à l'étape 7 sur l'ancien leader.
+Check with `list`, then perform step 7 on the former leader.
 
-#### Étape 8 — Vérifier l'ensemble
+#### Step 8 — Check everything
 
-- `sh ops/smoke.sh http://<VIP_IP>` ;
-- carte **Cluster** du webui : « Opérationnel » ;
-- connexion, affichage et modification d'une vignette.
+- `sh ops/smoke.sh http://<VIP_IP>`;
+- **Cluster** card in the web interface: "Operational";
+- sign in, display and edit a tile.
 
-#### Retour arrière *(sur le nœud concerné)*
+#### Rollback *(on the affected node)*
 
 ```bash
-cd crispy && sudo docker compose down              # SANS -v
-cd .. && tar xzf avant-maj.tar.gz                  # restaure l'ancien dossier
+cd crispy && sudo docker compose down              # WITHOUT -v
+cd .. && tar xzf before-update.tar.gz              # restores the previous folder
 sudo docker tag crispy-portal:previous crispy-portal:latest
 sudo docker tag crispy-portal-patroni:previous crispy-portal-patroni:latest
-cd crispy && sudo docker compose up -d             # sans --build
+cd crispy && sudo docker compose up -d             # without --build
 ```
-> Si la nouvelle version a modifié le schéma de la base (message
-> `migration_applied` dans les logs de l'application), revenir au code précédent
-> ne suffit pas : il faut aussi restaurer la sauvegarde (section 5).
+> If the new version changed the database schema (`migration_applied` message in
+> the application logs), going back to the previous code is not enough: the backup
+> must be restored as well (section 5).
 
-#### Cas particulier : passage à la configuration keepalived de l'assistant
+#### Special case: moving to the assistant's keepalived configuration
 
-Uniquement pour un cluster dont keepalived a été configuré à la main. À faire une
-seule fois, **après** la mise à jour des 3 nœuds.
+Only for a cluster whose keepalived was configured by hand. Do it once, **after**
+the 3 nodes have been updated.
 
-1. Générer une valeur (`openssl rand -hex 4`) et ajouter la même ligne
-   `VRRP_AUTH_PASS=…` au `.env` des 3 nœuds.
-2. Sur les **deux nœuds qui ne portent pas** l'IP virtuelle :
+1. Generate a value (`openssl rand -hex 4`) and add the same
+   `VRRP_AUTH_PASS=…` line to the `.env` of the 3 nodes.
+2. On the **two nodes that do not hold** the virtual IP:
    `sudo systemctl stop keepalived`.
-3. Sur le nœud qui la porte : `sh ops/install.sh vip` (courte coupure de l'IP).
-4. Puis la même commande sur les deux autres.
-5. Vérifier qu'**un seul** nœud porte l'IP : `ip -br a show <interface>`.
+3. On the node that holds it: `sh ops/install.sh vip` (short interruption of the
+   IP).
+4. Then run the same command on the other two.
+5. Check that **only one** node holds the IP: `ip -br a show <interface>`.
 
-### Test de bascule (HA)
+### Failover test (HA)
 
 ```bash
-# Arrêter le primary (ex. node2)
-sudo docker compose stop patroni               # sur node2
+# Stop the primary (e.g. node2)
+sudo docker compose stop patroni               # on node2
 
-# Un autre nœud est promu en ~30 s
+# Another node is promoted within about 30 s
 sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
 
-# L'app continue de répondre via la VIP
+# The app keeps answering through the VIP
 curl http://<VIP_IP>/healthz
 
-# Remettre l'ancien primary en replica
-sudo docker compose start patroni              # sur node2
+# Bring the former primary back as a replica
+sudo docker compose start patroni              # on node2
 ```
 
 ---
 
-## 5. Sauvegarde et restauration
+## 5. Backup and restore
 
-**Export de configuration** (onglet Sauvegarde de l'interface) : produit un
-`.json.enc` chiffré avec `APP_SECRET_KEY` (vignettes, catégories, groupes,
-apparence, config SSO). La restauration exige **la même `APP_SECRET_KEY`**.
-Ne contient pas le journal d'audit.
+**Configuration export** (Backup tab of the interface): produces a `.json.enc`
+file encrypted with `APP_SECRET_KEY` (tiles, categories, groups, appearance, SSO
+configuration). Restoring it requires **the same `APP_SECRET_KEY`**. It does not
+contain the audit log.
 
-**Snapshot complet du volume PostgreSQL** (reprise après incident). PostgreSQL
-doit être **arrêté** pendant la copie : copier les fichiers d'une base en
-fonctionnement donne une archive potentiellement inutilisable.
+**Full snapshot of the PostgreSQL volume** (disaster recovery). PostgreSQL must be
+**stopped** during the copy: copying the files of a running database produces an
+archive that may be unusable.
 
-- **1 nœud** : le portail est indisponible le temps de la copie.
-- **3 nœuds** : lancez la procédure sur un **replica**, jamais sur le primary
-  (son arrêt provoquerait une bascule). Pour l'identifier :
+- **1 node**: the portal is unavailable during the copy.
+- **3 nodes**: run the procedure on a **replica**, never on the primary (stopping
+  it would trigger a failover). To identify it:
   `sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list`
 
-> **Vérifiez d'abord le nom du volume** avec `sudo docker volume ls`. Une
-> installation ancienne dont le `.env` contient `COMPOSE_PROJECT_NAME` a des
-> volumes nommés `<COMPOSE_PROJECT_NAME>_pg_data` : remplacez alors
-> `crispy_pg_data` ci-dessous. Avec un nom inexistant, Docker crée un volume vide
-> et l'archive ne contient aucune donnée, sans message d'erreur.
+> **Check the volume name first** with `sudo docker volume ls`. The Compose
+> project name is `crispy`, whatever the folder name, so the volume is called
+> `crispy_pg_data`. An older installation whose `.env` contains
+> `COMPOSE_PROJECT_NAME` has volumes named `<COMPOSE_PROJECT_NAME>_pg_data`: in
+> that case, replace `crispy_pg_data` below. With a name that does not exist,
+> Docker creates an empty volume and the archive contains no data, without any
+> error message.
 
-Depuis le dossier du projet :
+From the project folder:
 
 ```bash
 mkdir -p backups
-sudo docker compose stop -t 120 patroni      # arrêt propre de PostgreSQL
+sudo docker compose stop -t 120 patroni      # clean PostgreSQL shutdown
 sudo docker run --rm -v crispy_pg_data:/data:ro -v "$(pwd)/backups":/backup alpine \
   tar czf /backup/pg-backup-$(date +%F).tar.gz -C /data .
-sudo docker compose start patroni            # à lancer même si la copie a échoué
+sudo docker compose start patroni            # run this even if the copy failed
 ```
 
-L'archive contient toute la base : protégez-la comme le fichier `.env`. Pour une
-sauvegarde sans interruption, utilisez `ops/backup.sh` (voir `OPERATIONS.md`).
-
-> **Note.** Le nom de projet Compose est fixé à `crispy`, quel que soit le nom du
-> dossier : le volume s'appelle `crispy_pg_data`. Vérifiez avec
-> `sudo docker volume ls`.
+The archive contains the whole database: protect it like the `.env` file. For a
+backup without interruption, use `ops/backup.sh` (see `OPERATIONS.md`).
 
 ---
 
-## 6. Dépannage (runbook)
+## 6. Troubleshooting (runbook)
 
-**etcd ne forme pas le cluster**
+The volume names below assume the default project name `crispy` (see section 5).
+
+**etcd does not form the cluster**
 ```bash
-ping <NODE2_IP>                     # connectivité inter-nœuds depuis node1
+ping <NODE2_IP>                     # connectivity between nodes, from node1
 sudo docker compose logs etcd
 
-# Santé d'un membre (l'image est distroless → etcdctl, pas curl)
+# Health of a member (distroless image → etcdctl, not curl)
 sudo docker compose exec etcd etcdctl endpoint health
-sudo docker compose exec etcd etcdctl member list   # voir les membres connus
+sudo docker compose exec etcd etcdctl member list   # list the known members
 
-# Volumes corrompus → réinitialiser (Patroni recréera les données)
+# Corrupted volumes → reset (Patroni will recreate the data)
 sudo docker compose down
-sudo docker volume rm crispy_etcd_data   # sur les 3 nœuds
-# (ETCD_INITIAL_CLUSTER_STATE=new est la valeur par défaut)
+sudo docker volume rm crispy_etcd_data   # on the 3 nodes
+# (ETCD_INITIAL_CLUSTER_STATE=new is the default value)
 ```
 
-**Patroni refuse de démarrer**
+**Patroni refuses to start**
 ```bash
 sudo docker compose logs patroni
 curl http://<NODE_IP>:8008/health    # {"state":"running",...}
 curl http://<NODE_IP>:8008/primary   # 200 = primary, 503 = replica
 
-# Reste d'un ancien déploiement
-sudo docker volume rm crispy_pg_data   # sur le nœud concerné
+# Leftovers from a previous deployment
+sudo docker volume rm crispy_pg_data   # on the affected node
 ```
 
-**L'app ne peut pas écrire en base**
+**The app cannot write to the database**
 ```bash
-# Identifier le primary parmi les 3 nœuds
+# Find the primary among the 3 nodes
 for ip in <NODE1_IP> <NODE2_IP> <NODE3_IP>; do
   echo -n "$ip: "; curl -so /dev/null -w "%{http_code}\n" http://$ip:8008/primary
 done
-# Seul le primary renvoie 200
+# Only the primary returns 200
 ```
 
-**HAProxy ne démarre pas (« could not resolve address »)**
+**HAProxy does not start ("could not resolve address")**
 ```bash
 sudo docker compose logs haproxy
 ```
-HAProxy résout les noms de backend au démarrage. Le backend `app` utilise le DNS
-interne Docker via la section `resolvers docker` + `init-addr none` dans
-`ha/haproxy.cfg` : sans cela, HAProxy refuse de démarrer tant que le conteneur
-`app` n'est pas levé. Ne pas retirer ces directives.
+HAProxy resolves backend names at startup. The `app` backend uses Docker's
+internal DNS through the `resolvers docker` section + `init-addr none` in
+`ha/haproxy.cfg`: without them, HAProxy refuses to start until the `app` container
+is up. Do not remove these directives.
 
-**La VIP ne bascule pas**
+**The VIP does not move**
 ```bash
-journalctl -u keepalived -f          # sur le nœud concerné
-curl -sf http://localhost/healthz    # doit répondre 200
+journalctl -u keepalived -f          # on the affected node
+curl -sf http://localhost/healthz    # must answer 200
 ip addr show | grep <VIP_IP>
-# Si la VIP est posée mais injoignable → vérifier les Address Bindings NSX-T (§2.7)
+# If the VIP is assigned but unreachable → check the NSX-T Address Bindings (§2.7)
 ```
 
-**Problèmes applicatifs** (login SSO, groupes, cookies, uploads) : voir
-`ADMINISTRATION.md` § Dépannage courant.
+**Application problems** (SSO login, groups, cookies, uploads): see
+`ADMINISTRATION.md` § Common troubleshooting.

@@ -35,7 +35,7 @@ router.get('/version', (req, res) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// GET /api/system/health — admin uniquement (contient des infos internes)
+// GET /api/system/health — admin only (contains internal information)
 // ─────────────────────────────────────────────────────────────────────────────
 router.get('/health', requireAdmin, async (req, res) => {
   const result = {

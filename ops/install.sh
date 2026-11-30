@@ -377,7 +377,7 @@ cmd_check() {
     if [ -z "$RUNNING" ] && [ -n "$VOLUMES" ]; then
       warn "Data from a previous installation exists: $(echo $VOLUMES)"
       info "After a failed first deployment or a new configuration, see DEPLOYMENT.md"
-      info "(\"En cas d'échec d'un premier déploiement\") before starting."
+      info "(\"If a first deployment fails\") before starting."
     fi
   else
     fail "Docker or Compose v2 not usable"

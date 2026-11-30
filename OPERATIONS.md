@@ -1,127 +1,126 @@
-# Guide d'exploitation — Crispy Portal
+# Operations Guide — Crispy Portal
 
-Ce guide est orienté **tâches** : que faire face à une situation donnée, sans
-nécessiter de compétences de développeur. Pour l'installation initiale, voir
-`DEPLOYMENT.md`. Pour la configuration SSO/vignettes, voir `ADMINISTRATION.md`.
+This guide is organised by **task**: what to do in a given situation, without
+needing developer skills. For the initial installation, see `DEPLOYMENT.md`. For
+SSO and tile configuration, see `ADMINISTRATION.md`.
 
 ---
 
-## « Ça ne fonctionne plus » → diagnostic en 30 secondes
+## "It stopped working" → 30-second diagnosis
 
 ```bash
 sudo ops/doctor.sh
 ```
 
-Ce script vérifie tout (conteneurs, base de données, cluster Patroni, certificat
-TLS, espace disque, dernière sauvegarde) et affiche ✅/❌ avec, pour chaque
-problème, la commande exacte à exécuter.
+This script checks everything (containers, database, Patroni cluster, TLS
+certificate, disk space, last backup) and shows ✅/❌ with, for each problem, the
+exact command to run.
 
-Voir aussi le panneau **Système** dans l'interface d'administration.
+See also the **System** panel in the administration interface.
 
 ---
 
-## Mettre à jour l'application
+## Update the application
 
 ```bash
 sudo ops/update.sh
 ```
 
-Ce script :
-1. Valide le `.env`
-2. Lance un scan CVE (optionnel — peut être ignoré avec `--skip-scan`)
-3. **Sauvegarde** automatiquement la base avant tout
-4. Reconstruit et redéploie les conteneurs
-5. Vérifie que l'app répond après déploiement
-6. **Rollback automatique** si elle ne répond pas au bout de 5 min
+This script:
+1. Validates `.env`
+2. Runs a CVE scan (optional — can be skipped with `--skip-scan`)
+3. **Backs up** the database automatically before anything else
+4. Rebuilds and redeploys the containers
+5. Checks that the app answers after deployment
+6. **Rolls back automatically** if it does not answer within 5 minutes
 
-> **En mode HA (3 nœuds)**, ne pas utiliser `update.sh` : son contrôle passe par
-> le HAProxy local, qui peut répondre grâce à un autre nœud même si celui-ci est
-> en échec. Suivre `DEPLOYMENT.md`, « Mise à jour d'un cluster » : un nœud à la
-> fois, les réplicas d'abord, le leader en dernier.
+> **In HA mode (3 nodes)**, do not use `update.sh`: its check goes through the
+> local HAProxy, which can answer thanks to another node even if this one has
+> failed. Follow `DEPLOYMENT.md`, "Updating a cluster": one node at a time,
+> replicas first, leader last.
 
 ---
 
-## Sauvegardes
+## Backups
 
-### Lancer une sauvegarde manuelle
+### Run a manual backup
 
 ```bash
 ops/backup.sh
-# Les sauvegardes sont dans ./backups/ — rétention 30 jours par défaut
+# Backups are stored in ./backups/ — kept 30 days by default
 ```
 
-### Planifier la sauvegarde automatique (quotidienne à 2h du matin)
+### Schedule the automatic backup (daily at 2 a.m.)
 
 ```bash
 sudo ops/install-cron.sh
-# Logs : ./backups/backup-cron.log
+# Logs: ./backups/backup-cron.log
 ```
 
-### Restaurer depuis une sauvegarde
+### Restore from a backup
 
 ```bash
 ops/restore.sh backups/backup_dashboard_YYYYMMDD_HHMMSS.sql.gz
 ```
 
-> Le script fait une sauvegarde de sécurité avant de restaurer et demande
-> une confirmation explicite (`yes`).
+> The script takes a safety backup before restoring and asks for explicit
+> confirmation (`yes`).
 
-> **Note technique** — `ops/backup.sh` ne charge pas le fichier `.env`. La
-> raison est expliquée dans la référence du script, `ops/backup.sh`, plus bas.
+> **Technical note** — `ops/backup.sh` does not load the `.env` file. The reason
+> is explained in the `ops/backup.sh` script reference below.
 
 ---
 
-## Sécurité — CVE et mises à jour de dépendances
+## Security — CVEs and dependency updates
 
-### Scanner les vulnérabilités (images Docker + dépendances npm)
+### Scan for vulnerabilities (Docker images + npm dependencies)
 
 ```bash
 ops/scan.sh
-# Sortie : liste priorisée CVE HIGH/CRITICAL pour exactement ce qui est déployé
+# Output: prioritised list of HIGH/CRITICAL CVEs for exactly what is deployed
 ```
 
-Le scan utilise **Trivy** (installé automatiquement si absent) et `npm audit`.
-Il remplace le mapping manuel « vérifier les CVE à la main ».
+The scan uses **Trivy** (installed automatically if missing) and `npm audit`. It
+replaces checking CVEs by hand.
 
-### Que faire en cas de vulnérabilité HIGH/CRITICAL ?
+### What to do about a HIGH/CRITICAL vulnerability?
 
-> ⚠ **Vérifiez la compatibilité et testez le build avant toute mise à jour.** Une
-> version plus récente d'un paquet ou d'une image peut casser l'application, en
-> particulier lors d'un changement de version majeure. Sauvegardez d'abord
-> (`ops/backup.sh`).
+> ⚠ **Check compatibility and test the build before any update.** A newer version
+> of a package or image can break the application, especially across a major
+> version change. Back up first (`ops/backup.sh`).
 
-- **Dépendance npm** (backend ou frontend) : `npm update <paquet>` dans le
-  répertoire concerné, puis `ops/update.sh`.
-- **Image Docker** : bumper le tag + le digest dans `Dockerfile` ou
-  `docker-compose.yml` (chercher `@sha256:`), puis `ops/update.sh`.
-- Consulter https://nvd.nist.gov/vuln pour les détails de la CVE.
+- **npm dependency** (backend or frontend): `npm update <package>` in the relevant
+  directory, then `ops/update.sh`.
+- **Docker image**: bump the tag + the digest in `Dockerfile` or
+  `docker-compose.yml` (search for `@sha256:`), then `ops/update.sh`.
+- See https://nvd.nist.gov/vuln for the details of a CVE.
 
-> Si tu as mis le repo sur GitHub/GitLab : **Dependabot** (`.github/dependabot.yml`)
-> ouvre automatiquement des PRs de mise à jour des dépendances. La CI vérifie
-> que ça ne casse rien avant de fusionner.
+> If the repository is hosted on GitHub: **Dependabot** (`.github/dependabot.yml`)
+> automatically opens pull requests to update dependencies. Continuous integration
+> checks that nothing breaks before you merge.
 
 ---
 
-## Vérification de santé rapide
+## Quick health check
 
 ```bash
-# Tests de fumée (healthz, readyz, page login, auth API)
+# Smoke tests (healthz, readyz, login page, API authentication)
 ops/smoke.sh
 
-# Ou directement avec curl :
+# Or directly with curl:
 curl http://<IP>/healthz
 curl http://<IP>/readyz
 ```
 
 ---
 
-## Consulter les journaux
+## Read the logs
 
 ```bash
-# Tous les conteneurs
+# All containers
 sudo docker compose logs -f
 
-# Un seul service
+# A single service
 sudo docker compose logs -f app
 sudo docker compose logs -f patroni
 sudo docker compose logs -f haproxy
@@ -130,90 +129,89 @@ sudo docker compose logs -f etcd
 
 ---
 
-## Urgences
+## Emergencies
 
-### L'app répond 503 Service Unavailable
+### The app answers 503 Service Unavailable
 
 ```bash
-sudo docker compose ps              # voir quel conteneur est KO
-sudo docker compose logs haproxy    # HAProxy a-t-il un backend sain ?
-sudo docker compose logs app        # l'app a-t-elle démarré ?
+sudo docker compose ps              # find the failing container
+sudo docker compose logs haproxy    # does HAProxy have a healthy backend?
+sudo docker compose logs app        # did the app start?
 ```
 
-### La base de données n'est plus accessible
+### The database is no longer reachable
 
 ```bash
 sudo docker compose logs patroni
-# Vérifier qui est le primary :
+# Check which node is the primary:
 for ip in <IP1> <IP2> <IP3>; do
   echo -n "$ip: "; curl -s http://$ip:8008/primary -o /dev/null -w "%{http_code}\n"
 done
 ```
 
-### Plus d'espace disque
+### No disk space left
 
 ```bash
 df -h
-sudo docker system prune            # nettoie les images/volumes inutilisés
-sudo docker volume ls               # voir les volumes
+sudo docker system prune            # removes unused images and containers
+sudo docker volume ls               # list the volumes
 ```
 
-### Réinitialiser entièrement (perte de données !)
+### Full reset (data loss!)
 
 ```bash
-sudo docker compose down -v         # supprime conteneurs ET volumes
+sudo docker compose down -v         # removes containers AND volumes
 sudo docker compose up -d --build
 ```
 
-> Restaurer ensuite depuis une sauvegarde : `ops/restore.sh <fichier.sql.gz>`
+> Then restore from a backup: `ops/restore.sh <file.sql.gz>`
 
-### Un script `ops/` ne produit aucun output en CLI
+### An `ops/` script prints nothing
 
-Symptôme : `ops/backup.sh` ou `ops/scan.sh` se lance et revient au prompt
-sans afficher quoi que ce soit.
+Symptom: `ops/backup.sh` or `ops/scan.sh` starts and returns to the prompt without
+printing anything.
 
-Cause typique : un fichier sourcé (`.env`) contient un `exit` ou une commande
-qui échoue ; avec `set -eu`, le shell parent est tué avant le premier `echo`.
+Typical cause: a sourced file (`.env`) contains an `exit` or a failing command;
+with `set -eu`, the parent shell is killed before the first `echo`.
 
-Diagnostic :
+Diagnosis:
 ```bash
 sh -x ops/backup.sh 2>&1 | head -40
-# La trace s'arrête à la dernière ligne exécutée avant la mort du script
+# The trace stops at the last line executed before the script died
 ```
 
-Solution : la version actuelle de `backup.sh` ne charge plus `.env` —
-si le problème réapparaît après une mise à jour manuelle du script, vérifier
-qu'aucun `source .env` ou `. .env` sans `|| true` n'a été réintroduit.
+Solution: the current version of `backup.sh` no longer loads `.env` — if the
+problem comes back after editing the script by hand, check that no `source .env`
+or `. .env` without `|| true` has been reintroduced.
 
-### Login : « Unexpected token 'T', Too many requests is not valid JSON »
+### Login: "Unexpected token 'T', Too many requests is not valid JSON"
 
-Symptôme : après plusieurs tentatives de connexion, la page affiche
+Symptom: after several login attempts, the page shows
 `Unexpected token 'T', Too many r… is not valid JSON`.
 
-Cause : le limiteur de débit a atteint sa limite (10 tentatives / 15 min) et
-renvoyait un corps texte brut `Too many requests` au lieu de JSON.
+Cause: the rate limiter reached its limit (10 attempts / 15 min) and returned a
+plain text body `Too many requests` instead of JSON.
 
-Résolution immédiate (réinitialise tous les compteurs de tentatives) :
+Immediate fix (resets all attempt counters):
 ```bash
 sudo docker compose exec patroni psql -U postgres -d dashboard \
   -c "DELETE FROM rate_limit_hits;"
 ```
 
-> La version actuelle renvoie un JSON `{"error":"..."}` sur les 429, et
-> le formulaire de login affiche un message lisible. Ce contournement manuel
-> reste utile si les compteurs ne se réinitialisent pas après l'expiration
-> de la fenêtre de 15 min.
+> The current version returns a `{"error":"..."}` JSON on 429 responses, and the
+> login form shows a readable message. This manual workaround remains useful if the
+> counters do not reset after the 15-minute window expires.
 
-### Panneau Système : marqueur de scan ou de sauvegarde absent
+### System panel: scan or backup marker missing
 
-Symptôme : le panneau Système affiche « Aucune sauvegarde enregistrée » ou
-« Aucun scan CVE enregistré » alors que les scripts ont été exécutés.
+Symptom: the System panel shows "No backup recorded", or no CVE scan, although the
+scripts have been run.
 
-Causes possibles :
-- Le script a quitté en silence avant la section « Marqueur » (voir ci-dessus).
-- L'INSERT a échoué car le nœud courant est un **réplica** (lecture seule) —
-  relancer le script depuis le nœud **primary** Patroni.
-- La table `settings` n'existe pas (migration non appliquée) :
+Possible causes:
+- The script exited silently before the marker section (see above).
+- The INSERT failed because the current node is a **replica** (read-only) — run the
+  script again from the Patroni **primary** node.
+- The `settings` table does not exist (migration not applied):
   ```bash
   sudo docker compose exec patroni psql -U postgres -d dashboard \
     -c "SELECT key, value FROM settings;"
@@ -221,22 +219,22 @@ Causes possibles :
 
 ---
 
-## Mise à niveau etcd 3.5 → 3.6
+## Upgrading etcd 3.5 → 3.6
 
-À faire une seule fois, sur une installation qui tourne en 3.5 (**3.5.32 au
-minimum**, exigence d'etcd). Une fois **tous** les membres en 3.6, revenir en
-arrière impose de restaurer la copie faite avant la mise à niveau.
+Do this once, on an installation running 3.5 (**3.5.32 at least**, an etcd
+requirement). Once **all** members run 3.6, going back requires restoring the copy
+taken before the upgrade.
 
-### Standalone (1 nœud)
+### Standalone (1 node)
 
-Prévoir une courte interruption : sans etcd, Patroni passe la base en lecture
-seule.
+Expect a short interruption: without etcd, Patroni switches the database to
+read-only.
 
 ```bash
 sh ops/backup.sh
 sudo docker compose pull etcd
 
-# Copie à froid des données etcd
+# Cold copy of the etcd data
 sudo docker compose stop etcd
 sudo docker run --rm --volumes-from "$(sudo docker compose ps -aq etcd)" \
   -v "$PWD/backups:/b" alpine:3 tar czf /b/etcd-pre-3.6.tar.gz -C /etcd-data .
@@ -247,8 +245,8 @@ sudo docker compose up -d --build
 sh ops/smoke.sh http://localhost
 ```
 
-**Retour arrière** : remettre l'ancienne ligne `image:` d'etcd dans
-`docker-compose.yml`, puis :
+**Rollback**: restore the previous etcd `image:` line in `docker-compose.yml`,
+then:
 
 ```bash
 sudo docker compose stop etcd
@@ -258,261 +256,259 @@ sudo docker run --rm --volumes-from "$(sudo docker compose ps -aq etcd)" \
 sudo docker compose up -d etcd
 ```
 
-### Haute disponibilité (3 nœuds)
+### High availability (3 nodes)
 
-1. Vérifier que les 3 membres sont sains.
-2. Sauvegarder un instantané sur le leader :
-   `etcdctl snapshot save /etcd-data/pre-3.6.db`, puis le copier hors du
-   conteneur avec `docker compose cp`.
-3. **Un nœud à la fois** : `sudo docker compose up -d etcd`, puis attendre que
-   les 3 membres soient sains avant de passer au suivant.
+1. Check that all 3 members are healthy.
+2. Save a snapshot on the leader:
+   `etcdctl snapshot save /etcd-data/pre-3.6.db`, then copy it out of the
+   container with `docker compose cp`.
+3. **One node at a time**: `sudo docker compose up -d etcd`, then wait until all
+   3 members are healthy before moving to the next one.
 
-Tant qu'un membre reste en 3.5, le cluster fonctionne en 3.5 et le retour à
-l'ancienne image reste possible.
-
----
-
-## Référence des scripts `ops/`
-
-Tous les scripts se lancent depuis le répertoire racine du projet
-(là où se trouve `docker-compose.yml`). Ils produisent une sortie colorée
-avec ✅ / ✘ et retournent 0 (OK) ou 1 (erreur).
+As long as one member remains on 3.5, the cluster runs as 3.5 and returning to the
+previous image remains possible.
 
 ---
 
-### `ops/doctor.sh` — Diagnostic complet
+## `ops/` script reference
 
-**Quand l'utiliser :** première chose à faire face à un problème inconnu.
+All scripts are run from the project root directory (where `docker-compose.yml`
+is). They print coloured output with ✅ / ✘ and return 0 (OK) or 1 (error).
+
+---
+
+### `ops/doctor.sh` — Full diagnosis
+
+**When to use it:** the first thing to do when facing an unknown problem.
 
 ```bash
 ops/doctor.sh
 ```
 
-Vérifie dans l'ordre :
-1. Pré-requis système (Docker, Docker Compose v2)
-2. Validité du `.env` (appelle `check-env.sh`)
-3. État de chaque conteneur (`etcd`, `patroni`, `haproxy`, `app`)
-4. Cluster etcd : endpoint sain, nombre de membres
-5. Cluster Patroni : présence d'un Leader, réplicas
-6. Base `dashboard` présente
-7. Endpoints `/healthz` et `/readyz` de l'app
-8. Espace disque (alerte à 75 %, critique à 90 %)
-9. Validité du certificat TLS (alerte < 30 jours, critique < 14 jours)
-10. Date de la dernière sauvegarde enregistrée
+Checks, in order:
+1. System prerequisites (Docker, Docker Compose v2)
+2. Validity of `.env` (calls `check-env.sh`)
+3. State of each container (`etcd`, `patroni`, `haproxy`, `app`)
+4. etcd cluster: healthy endpoint, number of members
+5. Patroni cluster: presence of a Leader, replicas
+6. `dashboard` database present
+7. Application endpoints `/healthz` and `/readyz`
+8. Disk space (warning at 75%, critical at 90%)
+9. TLS certificate validity (warning < 30 days, critical < 14 days)
+10. Date of the last recorded backup
 
-Affiche un encadré de synthèse (`N erreur(s) · N avertissement(s)`) à la fin.
-Retourne 1 si au moins une erreur est détectée.
+Prints a summary box (`N error(s) · N warning(s)`) at the end. Returns 1 if at
+least one error is detected.
 
 ---
 
-### `ops/check-env.sh` — Validation du fichier `.env`
+### `ops/check-env.sh` — `.env` file validation
 
-**Quand l'utiliser :** avant le premier `docker compose up`, ou après toute
-modification du `.env`.
+**When to use it:** before the first `docker compose up`, or after any change to
+`.env`.
 
 ```bash
-ops/check-env.sh          # vérifie .env dans le répertoire courant
-ops/check-env.sh /chemin/.env   # vérifie un fichier spécifique
+ops/check-env.sh                  # checks .env in the current directory
+ops/check-env.sh /path/to/.env    # checks a specific file
 ```
 
-Contrôles effectués :
-- Lignes malformées (ni commentaire `#` ni format `CLEF=valeur`)
-- Clés dupliquées
-- Valeurs placeholder non remplacées (`CHANGE_ME`, `your-secret`…)
-- `SESSION_SECRET` et `APP_SECRET_KEY` : présents, ≥ 32 chars, différents l'un de l'autre
-- `ADMIN_BOOTSTRAP_EMAIL` : format email valide
-- `NODE_IP`, `NODE_NAME`, `ETCD_INITIAL_CLUSTER`, `PATRONI_ETCD3_HOSTS` : présents
-- Mots de passe Postgres : présents, ≥ 12 chars
+Checks performed:
+- Malformed lines (neither a `#` comment nor `KEY=value`)
+- Duplicate keys
+- Placeholder values left unchanged (`CHANGE_ME`, `your-secret`…)
+- `SESSION_SECRET` and `APP_SECRET_KEY`: present, ≥ 32 characters, different from
+  each other
+- `ADMIN_BOOTSTRAP_EMAIL`: valid email format
+- `NODE_IP`, `NODE_NAME`, `ETCD_INITIAL_CLUSTER`, `PATRONI_ETCD3_HOSTS`: present
+- Postgres passwords: present, ≥ 12 characters
 
-Retourne 0 même avec des avertissements, 1 s'il y a des erreurs bloquantes.
+Returns 0 even with warnings, 1 if there are blocking errors.
 
 ---
 
-### `ops/backup.sh` — Sauvegarde de la base de données
+### `ops/backup.sh` — Database backup
 
-**Quand l'utiliser :** manuellement avant une opération risquée, ou planifié
-via `install-cron.sh`.
+**When to use it:** manually before a risky operation, or scheduled through
+`install-cron.sh`.
 
 ```bash
-ops/backup.sh                        # dump dans ./backups/, rétention 30 jours
-ops/backup.sh /mnt/nas/backups 60    # destination et rétention personnalisées
+ops/backup.sh                        # dump into ./backups/, kept 30 days
+ops/backup.sh /mnt/nas/backups 60    # custom destination and retention
 ```
 
-Ce que fait le script :
-1. Vérifie que le conteneur `patroni` est joignable
-2. Crée le répertoire de destination si absent
-3. Exécute `pg_dump` via `docker compose exec`, compresse en `.sql.gz`
-4. Supprime les sauvegardes plus vieilles que la rétention configurée
-5. Écrit la date en base (`settings.last_backup_at`) → affiché dans le panneau Système
+What the script does:
+1. Checks that the `patroni` container is reachable
+2. Creates the destination directory if missing
+3. Runs `pg_dump` through `docker compose exec` and compresses to `.sql.gz`
+4. Deletes backups older than the configured retention
+5. Writes the date to the database (`settings.last_backup_at`) → shown in the
+   System panel
 
-Format du fichier produit : `backup_dashboard_YYYYMMDD_HHMMSS.sql.gz`
+Name of the produced file: `backup_dashboard_YYYYMMDD_HHMMSS.sql.gz`
 
-> **Note :** le script utilise directement `DB=dashboard` et `PGUSER=postgres`
-> sans charger `.env`. Raison : en `sh`, `. .env` cherche le fichier dans le
-> `PATH` et non dans le dossier courant, ce qui arrête le script ; de plus, le
-> shell interpréterait les valeurs du fichier.
+> **Note:** the script uses `DB=dashboard` and `PGUSER=postgres` directly without
+> loading `.env`. Reason: in `sh`, `. .env` looks for the file in the `PATH` and
+> not in the current folder, which stops the script; in addition, the shell would
+> interpret the values in the file.
 
 ---
 
-### `ops/restore.sh` — Restauration depuis une sauvegarde
+### `ops/restore.sh` — Restore from a backup
 
-**Quand l'utiliser :** après une perte de données ou pour rapatrier un dump
-sur un autre nœud.
+**When to use it:** after data loss, or to bring a dump over to another node.
 
 ```bash
 ops/restore.sh backups/backup_dashboard_20261128_020000.sql.gz
 ```
 
-> ⚠ **Opération destructive** — écrase toutes les données actuelles de la base.
+> ⚠ **Destructive operation** — overwrites all current data in the database.
 
-Déroulement :
-1. Affiche un encadré rouge d'avertissement avec le nom du dump
-2. Demande la confirmation explicite `yes` (tout autre saisie annule)
-3. Fait une sauvegarde de sécurité dans `backups/pre-restore/`
-4. Arrête le conteneur `app` pour libérer les connexions
-5. Drop et recrée la base `dashboard`
-6. Restaure le dump via `psql`
-7. Redémarre le conteneur `app`
-8. Vérifie que `/readyz` répond 200
-
----
-
-### `ops/scan.sh` — Scan CVE
-
-**Quand l'utiliser :** avant une mise en production, ou périodiquement pour
-surveiller l'apparition de nouvelles CVE.
-
-```bash
-ops/scan.sh                 # scan + rapport, retourne 0 même si CVE trouvées
-ops/scan.sh --fail-on-high  # retourne 1 si HIGH/CRITICAL (utilisé par update.sh)
-# Dans les deux cas : retourne 2 si le scan est incomplet
-```
-
-Ce que fait le script :
-1. Installe **Trivy** s'il est absent (script officiel, dans `/usr/local/bin` si
-   accessible en écriture, sinon `~/.local/bin`)
-2. Scanne les 4 images Docker déployées (`crispy-portal`, `crispy-portal-patroni`,
-   `haproxy`, `etcd`) : références lues dans `docker-compose.yml`, exportées par
-   `sudo docker save`, puis analysées par `trivy image --severity HIGH,CRITICAL`
-3. Exécute `npm audit --omit=dev` sur `backend/` et `frontend/`
-4. Affiche pour chaque cible : nombre de CRITICAL/HIGH et les paquets concernés
-5. Écrit en base `settings.last_scan_at` et `settings.last_scan_result`
-   (JSON : totaux, compteurs `nofix_critical` / `nofix_high` et détail par
-   composant) → affiché dans le panneau Système avec badges rouges si des
-   vulnérabilités existent. Les failles **sans correctif publié** apparaissent
-   dans un encadré orange, avec les composants et les paquets concernés. Le
-   tableau « Détail des vulnérabilités » donne chaque identifiant (CVE ou
-   GHSA), le composant, le paquet, la version affectée et la version corrigée
-
-> **Scan incomplet** (Trivy indisponible, image inaccessible, échec de
-> `npm audit`) : le script le signale, retourne 2 et n'enregistre rien en base.
-> Un scan incomplet ne signifie pas « aucune vulnérabilité ».
-
-En cas de CVE HIGH/CRITICAL sur une dépendance npm :
-
-> ⚠ **Vérifiez la compatibilité et testez le build avant toute mise à jour.** Une
-> version plus récente d'un paquet ou d'une image peut casser l'application, en
-> particulier lors d'un changement de version majeure. Sauvegardez d'abord
-> (`ops/backup.sh`).
-
-```bash
-cd backend && npm update <paquet>
-sudo docker compose build app       # vérifier le build avant de déployer
-```
+Sequence:
+1. Shows a red warning box with the name of the dump
+2. Asks for the explicit confirmation `yes` (any other input cancels)
+3. Takes a safety backup in `backups/pre-restore/`
+4. Stops the `app` container to release the connections
+5. Drops and recreates the `dashboard` database
+6. Restores the dump through `psql`
+7. Restarts the `app` container
+8. Checks that `/readyz` answers 200
 
 ---
 
-### `ops/update.sh` — Mise à jour sûre avec rollback automatique
+### `ops/scan.sh` — CVE scan
 
-**Quand l'utiliser :** pour déployer une nouvelle version ou mettre à jour
-les images de base.
+**When to use it:** before going to production, or periodically to watch for new
+CVEs.
 
 ```bash
-ops/update.sh               # pipeline complet avec confirmation interactive
-ops/update.sh --skip-scan   # ignore le scan CVE (plus rapide)
-ops/update.sh --yes         # non-interactif (CI/CD), continue même si CVE
+ops/scan.sh                 # scan + report, returns 0 even if CVEs are found
+ops/scan.sh --fail-on-high  # returns 1 on HIGH/CRITICAL (used by update.sh)
+# In both cases: returns 2 if the scan is incomplete
 ```
 
-Pipeline exécuté :
-1. **Validation `.env`** via `check-env.sh` — arrêt si erreur
-2. **Scan CVE** via `scan.sh --fail-on-high` — demande confirmation si HIGH/CRITICAL
-3. **Sauvegarde** dans `backups/pre-update/` — arrêt si la sauvegarde échoue
-4. **Tag de rollback** : l'image actuelle est taguée `crispy-portal:rollback`
-5. **Build et déploiement** : `docker compose up -d --build`
-6. **Healthcheck** : attend `/readyz` → 200 pendant 5 min (60 tentatives × 5 s)
-   - Si OK : tests de fumée (`smoke.sh`), suppression du tag rollback
-   - Si KO : **rollback automatique** vers `crispy-portal:rollback`, puis vérification
+What the script does:
+1. Installs **Trivy** if missing (official script, into `/usr/local/bin` if
+   writable, otherwise `~/.local/bin`)
+2. Scans the 4 deployed Docker images (`crispy-portal`, `crispy-portal-patroni`,
+   `haproxy`, `etcd`): references read from `docker-compose.yml`, exported with
+   `sudo docker save`, then analysed with `trivy image --severity HIGH,CRITICAL`
+3. Runs `npm audit --omit=dev` on `backend/` and `frontend/`
+4. Shows for each target: the number of CRITICAL/HIGH and the affected packages
+5. Writes `settings.last_scan_at` and `settings.last_scan_result` to the database
+   (JSON: totals, `nofix_critical` / `nofix_high` counters and details per
+   component) → shown in the System panel with red badges if vulnerabilities
+   exist. Vulnerabilities **with no published fix** appear in an orange box, with
+   the affected components and packages. The vulnerability details table gives
+   each identifier (CVE or GHSA), the component, the package, the affected version
+   and the fixed version
 
-> **En mode HA**, suivre plutôt `DEPLOYMENT.md`, « Mise à jour d'un cluster ».
+> **Incomplete scan** (Trivy unavailable, image not accessible, `npm audit`
+> failure): the script reports it, returns 2 and records nothing in the database.
+> An incomplete scan does not mean "no vulnerability".
+
+For a HIGH/CRITICAL CVE in an npm dependency:
+
+> ⚠ **Check compatibility and test the build before any update.** A newer version
+> of a package or image can break the application, especially across a major
+> version change. Back up first (`ops/backup.sh`).
+
+```bash
+cd backend && npm update <package>
+sudo docker compose build app       # check the build before deploying
+```
 
 ---
 
-### `ops/smoke.sh` — Tests de fumée
+### `ops/update.sh` — Safe update with automatic rollback
 
-**Quand l'utiliser :** pour vérifier rapidement qu'un stack fraîchement
-démarré répond correctement. Appelé automatiquement par `update.sh`.
+**When to use it:** to deploy a new version or update the base images.
 
 ```bash
-ops/smoke.sh                        # teste http://localhost
-ops/smoke.sh http://10.0.1.12       # teste un hôte spécifique
+ops/update.sh               # full pipeline with interactive confirmation
+ops/update.sh --skip-scan   # skips the CVE scan (faster)
+ops/update.sh --yes         # non-interactive (CI/CD), continues even with CVEs
 ```
 
-Tests effectués :
+Pipeline:
+1. **`.env` validation** with `check-env.sh` — stops on error
+2. **CVE scan** with `scan.sh --fail-on-high` — asks for confirmation on
+   HIGH/CRITICAL
+3. **Backup** into `backups/pre-update/` — stops if the backup fails
+4. **Rollback tag**: the current image is tagged `crispy-portal:rollback`
+5. **Build and deploy**: `docker compose up -d --build`
+6. **Health check**: waits for `/readyz` → 200 for 5 minutes (60 attempts × 5 s)
+   - If OK: smoke tests (`smoke.sh`), rollback tag removed
+   - If not: **automatic rollback** to `crispy-portal:rollback`, then a check
+
+> **In HA mode**, follow `DEPLOYMENT.md`, "Updating a cluster", instead.
+
+---
+
+### `ops/smoke.sh` — Smoke tests
+
+**When to use it:** to check quickly that a freshly started stack answers
+correctly. Called automatically by `update.sh`.
+
+```bash
+ops/smoke.sh                        # tests http://localhost
+ops/smoke.sh http://10.0.1.12       # tests a specific host
+```
+
+Tests performed:
 - `/healthz` → 200
-- `/readyz` → 200 (confirme que la base est joignable)
-- `/version` → 302 (redirection ; 200 est aussi accepté)
-- `/` → HTML servi (page de login), sans code d'erreur
-- `/api/apps` sans authentification → 401
+- `/readyz` → 200 (confirms that the database is reachable)
+- `/version` → 302 (redirect; 200 is also accepted)
+- `/` → HTML served (login page), with no error code
+- `/api/apps` without authentication → 401
 
-Retourne 0 si tous les tests passent, 1 sinon.
-
----
-
-### `ops/install.sh` — Assistant d'installation
-
-```bash
-ops/install.sh init               # nœud 1 : questions, secrets, .env (+ cluster.env)
-ops/install.sh join cluster.env   # nœuds 2 et 3 : crée leur .env
-ops/install.sh check              # contrôle avant démarrage
-ops/install.sh start              # démarre et suit la mise en route
-ops/install.sh status             # état de chaque nœud
-ops/install.sh vip [--print-only] # IP virtuelle (keepalived), après confirmation
-```
-
-`check` vérifie le `.env`, Docker, les ports, la joignabilité des autres nœuds,
-l'IP virtuelle, l'espace disque et signale les données d'une installation
-précédente. Il ne supprime ni n'arrête rien. Détails : `DEPLOYMENT.md`.
+Returns 0 if all tests pass, 1 otherwise.
 
 ---
 
-### `ops/install-cron.sh` — Planification de la sauvegarde automatique
-
-**Quand l'utiliser :** une seule fois, après l'installation, pour automatiser
-les sauvegardes quotidiennes.
+### `ops/install.sh` — Installation assistant
 
 ```bash
-sudo ops/install-cron.sh         # sauvegarde à 02h00 chaque nuit
-sudo ops/install-cron.sh 03 30   # sauvegarde à 03h30
+ops/install.sh init               # node 1: questions, secrets, .env (+ cluster.env)
+ops/install.sh join cluster.env   # nodes 2 and 3: creates their .env
+ops/install.sh check              # pre-start checks
+ops/install.sh start              # starts and follows the startup
+ops/install.sh status             # state of each node
+ops/install.sh vip [--print-only] # virtual IP (keepalived), after confirmation
 ```
 
-Installe une entrée dans le crontab de **root** (pas de dépendance au groupe
-docker pour l'exécution cron). Les logs sont dans `backups/backup-cron.log`.
+`check` verifies `.env`, Docker, the ports, the reachability of the other nodes,
+the virtual IP and disk space, and reports data left by a previous installation. It
+deletes and stops nothing. Details: `DEPLOYMENT.md`.
+
+---
+
+### `ops/install-cron.sh` — Schedule the automatic backup
+
+**When to use it:** once, after installation, to automate daily backups.
 
 ```bash
-crontab -l | grep backup          # vérifier l'entrée installée
-crontab -l | grep -v 'ops/backup.sh' | crontab -   # désinstaller
+sudo ops/install-cron.sh         # backup at 02:00 every night
+sudo ops/install-cron.sh 03 30   # backup at 03:30
+```
+
+Installs an entry in **root**'s crontab (cron execution does not depend on the
+docker group). Logs are in `backups/backup-cron.log`.
+
+```bash
+crontab -l | grep backup          # check the installed entry
+crontab -l | grep -v 'ops/backup.sh' | crontab -   # uninstall
 ```
 
 ---
 
-## Références
+## References
 
-| Besoin | Fichier |
-|--------|---------|
-| Installation / déploiement | `DEPLOYMENT.md` |
-| Configuration SSO, vignettes, apparence | `ADMINISTRATION.md` |
-| Diagnostic interactif | `ops/doctor.sh` |
-| Mise à jour sûre | `ops/update.sh` |
-| Scan CVE | `ops/scan.sh` |
-| Sauvegarde / restauration | `ops/backup.sh` · `ops/restore.sh` |
-| Validation `.env` | `ops/check-env.sh` |
+| Need | File |
+|------|------|
+| Installation / deployment | `DEPLOYMENT.md` |
+| SSO, tile and appearance configuration | `ADMINISTRATION.md` |
+| Interactive diagnosis | `ops/doctor.sh` |
+| Safe update | `ops/update.sh` |
+| CVE scan | `ops/scan.sh` |
+| Backup / restore | `ops/backup.sh` · `ops/restore.sh` |
+| `.env` validation | `ops/check-env.sh` |

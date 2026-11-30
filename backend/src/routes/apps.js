@@ -127,7 +127,7 @@ router.put('/bulk', requireAdmin, async (req, res) => {
       if ('groups' in set) {
         const mode = set.groups_mode || 'replace';
         if (mode === 'replace') {
-          // Efface tous les groupes existants et les remplace
+          // Clear all existing groups and replace them
           for (const id of ids) {
             await client.query('DELETE FROM app_visibility WHERE app_id = $1', [id]);
             for (const g of set.groups) {
@@ -135,7 +135,7 @@ router.put('/bulk', requireAdmin, async (req, res) => {
             }
           }
         } else if (mode === 'add') {
-          // Ajoute les groupes sans toucher aux existants
+          // Add the groups without touching existing ones
           for (const id of ids) {
             for (const g of set.groups) {
               await client.query(

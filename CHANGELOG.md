@@ -12,6 +12,17 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.1.1 — 2026-11-30
+
+### Changed
+- Documentation (`DEPLOYMENT.md`, `OPERATIONS.md`, `ADMINISTRATION.md`),
+  `.env.example` and the remaining code comments are now in English.
+- No change to the application behaviour: nothing to redeploy.
+
+### Fixed
+- Documentation: `docker system prune` does not remove volumes; the reference to a
+  debug tab showing SSO claims is removed.
+
 ## 1.1.0 — 2026-11-30
 
 ### Security

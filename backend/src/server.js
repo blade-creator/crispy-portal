@@ -2,7 +2,7 @@
 
 // ── Startup validation ────────────────────────────────────────────────────────
 const { validateConfig } = require('./lib/validate-config');
-validateConfig();   // fail-fast : exit(1) si .env invalide, avec message clair
+validateConfig();   // fail-fast: exit(1) with a clear message if .env is invalid
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -115,7 +115,7 @@ app.use('/api/tls', require('./routes/tls'));
 app.use('/api/backup', require('./routes/backup'));
 app.use('/api/audit', require('./routes/audit'));
 app.use('/api/system', require('./routes/system'));
-// /version — alias public (sans /api/ pour les checks externes simples)
+// /version — public alias (no /api/ prefix, for simple external checks)
 app.get('/version', (req, res) => res.redirect('/api/system/version'));
 
 // ── Frontend SPA ──────────────────────────────────────────────────────────────

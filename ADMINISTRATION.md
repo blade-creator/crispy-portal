@@ -1,138 +1,136 @@
-# Guide d'administration — Crispy Portal
+# Administration Guide — Crispy Portal
 
-Ce guide couvre l'usage quotidien via l'interface web. Pour l'installation et
-l'exploitation serveur, voir `DEPLOYMENT.md`.
+This guide covers day-to-day use of the web interface. For server installation and
+operations, see `DEPLOYMENT.md`.
 
-L'accès admin est réservé aux utilisateurs dont les groupes SSO intersectent les
-**groupes admin** configurés, ou à l'email `ADMIN_BOOTSTRAP_EMAIL`. Le panneau
-d'administration est accessible via l'icône dédiée de la barre supérieure
-(route `/admin`).
+Admin access is reserved for users whose SSO groups include one of the configured
+**admin groups**, or for the `ADMIN_BOOTSTRAP_EMAIL` account. The administration
+panel opens from its icon in the top bar (route `/admin`).
 
 ---
 
-## 1. Authentification (SSO)
+## 1. Authentication (SSO)
 
-Onglet **Authentification**. Choisir le mode **OIDC** ou **SAML**.
+**Authentication** tab. Choose **OIDC** or **SAML** mode.
 
 ### OIDC (Keycloak, Azure AD, Okta…)
 
-| Champ | Description |
+| Field | Description |
 |-------|-------------|
-| Issuer | URL de base du realm (ex. `https://kc.exemple.com/realms/entreprise`). Le bouton de découverte lit automatiquement `/.well-known/openid-configuration`. |
-| Client ID | Identifiant du client créé dans l'IdP. |
-| Client secret | Secret du client (**chiffré au repos** en base). |
-| Claim des groupes | Nom du claim contenant les groupes (défaut `groups`). |
-| Scopes additionnels | Scopes en plus de `openid email profile` (ex. `groups`). |
+| Issuer | Base URL of the realm (e.g. `https://kc.example.com/realms/company`). The discovery button automatically reads `/.well-known/openid-configuration`. |
+| Client ID | Identifier of the client created in the IdP. |
+| Client secret | Client secret (**encrypted at rest** in the database). |
+| Groups claim | Name of the claim containing the groups (default `groups`). |
+| Additional scopes | Scopes on top of `openid email profile` (e.g. `groups`). |
 
-Côté IdP, déclarer l'URL de redirection :
-`https://<votre-domaine>/auth/oidc/callback`.
+On the IdP side, declare the redirect URL:
+`https://<your-domain>/auth/oidc/callback`.
 
 ### SAML 2.0
 
-| Champ | Description |
+| Field | Description |
 |-------|-------------|
-| Entry point | URL SSO de l'IdP (destination des `AuthnRequest`). |
-| Issuer (SP) | Identifiant de ce service (entityID), ex. `crispy-portal`. |
-| Certificat IdP | Certificat public X.509 de l'IdP (vérification de signature). |
-| Attribut des groupes | Attribut SAML portant les groupes (défaut `groups`). |
-| Exiger la signature des assertions | **Coché par défaut (recommandé).** Décocher uniquement si l'IdP ne signe pas — un avertissement s'affiche alors. |
+| Entry point | SSO URL of the IdP (destination of the `AuthnRequest` messages). |
+| Issuer (SP) | Identifier of this service (entityID), e.g. `crispy-portal`. |
+| IdP certificate | Public X.509 certificate of the IdP (signature verification). |
+| Groups attribute | SAML attribute carrying the groups (default `groups`). |
+| Require SAML assertion signing | **Checked by default (recommended).** Uncheck only if the IdP does not sign — a warning is then displayed. |
 
-URL de callback (ACS) à déclarer côté IdP :
-`https://<votre-domaine>/auth/saml/callback`.
+Callback (ACS) URL to declare on the IdP side:
+`https://<your-domain>/auth/saml/callback`.
 
-> **Sécurité :** laissez « Exiger la signature » activé. Désactivée, les assertions
-> ne sont plus vérifiées cryptographiquement. Dans ce cas, le certificat IdP peut
-> être laissé vide.
+> **Security:** keep "Require SAML assertion signing" enabled. When it is
+> disabled, assertions are no longer verified cryptographically. In that case the
+> IdP certificate can be left empty.
 
-### Groupes administrateurs
+### Admin groups
 
-Liste des groupes dont les membres obtiennent les droits admin. Un utilisateur
-est admin si l'un de ses groupes SSO figure dans cette liste.
+List of the groups whose members get admin rights. A user is an admin if one of
+their SSO groups appears in this list.
 
-> Vérifiez d'abord quels groupes votre IdP renvoie réellement : l'onglet de debug
-> (ou `OIDC_DEBUG_CLAIMS=1` temporairement) affiche les claims reçus.
-
----
-
-## 2. Vignettes (raccourcis)
-
-Onglet **Vignettes**.
-
-- **Ajouter / modifier** : nom, URL, description, logo (URL **ou** fichier
-  uploadé ≤ 5 Mo), ouverture dans un nouvel onglet, catégorie.
-- **Visibilité par groupe** : si aucun groupe n'est associé → visible par **tous**
-  les utilisateurs authentifiés. Avec un ou plusieurs groupes → visible seulement
-  par leurs membres. Le filtrage est fait **côté serveur** : une vignette interdite
-  n'apparaît jamais dans la réponse réseau.
-- **Réorganisation** : glisser-déposer (l'ordre est persisté).
-
-Les administrateurs voient **toutes** les vignettes, règles de groupe ignorées.
+> First check which groups your IdP actually returns: setting
+> `OIDC_DEBUG_CLAIMS=1` temporarily shows the received claims.
 
 ---
 
-## 3. Catégories
+## 2. Tiles (shortcuts)
 
-Onglet **Catégories** (ou depuis l'édition d'une vignette). Chaque catégorie a un
-nom, une couleur et un ordre. Les vignettes sans catégorie sont regroupées sous
-« Général ». Supprimer une catégorie ne supprime pas ses vignettes (elles
-repassent en « Général »).
+**Tiles** tab.
 
----
+- **Add / edit**: name, URL, description, logo (URL **or** uploaded file ≤ 5 MB),
+  open in a new tab, category.
+- **Visibility by group**: with no group assigned → visible to **all**
+  authenticated users. With one or more groups → visible to their members only.
+  Filtering is done **on the server**: a forbidden tile never appears in the
+  network response.
+- **Reordering**: drag and drop (the order is saved).
 
-## 4. Apparence
-
-Onglet **Apparence** — prévisualisation en direct :
-
-- **Site** : titre, logo (≤ 5 Mo), fond (couleur unie ou image ≤ 25 Mo), couleur
-  d'accent.
-- **Page de connexion** : couleur et opacité du fond de la carte, couleur de
-  bordure, couleur du titre, couleur et libellé du bouton SSO.
-- **Vignettes / barre** : couleurs et opacités des tuiles et de la barre supérieure.
+Administrators see **all** tiles, regardless of group rules.
 
 ---
 
-## 5. Sauvegarde
+## 3. Categories
 
-Onglet **Sauvegarde** :
+**Categories** tab (or while editing a tile). Each category has a name, a colour
+and a position. Tiles without a category are grouped under "General". Deleting a
+category does not delete its tiles (they move back to "General").
 
-- **Exporter** : télécharge la configuration chiffrée (`.json.enc`).
-- **Importer** : remplace toute la configuration actuelle. Nécessite la même
-  `APP_SECRET_KEY` pour déchiffrer les secrets SSO.
+---
 
-Voir `DEPLOYMENT.md`, section « Sauvegarde et restauration », pour la stratégie complète.
+## 4. Appearance
+
+**Appearance** tab — live preview:
+
+- **Site**: title, logo (≤ 5 MB), background (plain colour or image ≤ 25 MB),
+  accent colour.
+- **Login page**: card background colour and opacity, border colour, title colour,
+  colour and label of the SSO button.
+- **Tiles / bar**: colours and opacity of the tiles and of the top bar.
+
+---
+
+## 5. Backup
+
+**Backup** tab:
+
+- **Export**: downloads the encrypted configuration (`.json.enc`).
+- **Import**: replaces the whole current configuration. The same `APP_SECRET_KEY`
+  is required to decrypt the SSO secrets.
+
+See `DEPLOYMENT.md`, section "Backup and restore", for the complete strategy.
 
 ---
 
 ## 6. TLS
 
-Onglet **TLS** : bascule entre mode `proxy` et `native`, upload du couple
-`cert.pem` / `key.pem` (mode natif).
+**TLS / Certificate** tab: switches between `proxy` and `native` mode, and uploads
+the `cert.pem` / `key.pem` pair (native mode).
 
-> **Avec le déploiement Docker, rester en mode `proxy`** et ne pas envoyer de
-> certificat ici (l'envoi active le mode `native`, incompatible avec HAProxy et
-> le healthcheck). Le HTTPS se configure dans HAProxy ou un reverse proxy : voir
-> `DEPLOYMENT.md`, section « TLS (HTTPS) ».
+> **With the Docker deployment, stay in `proxy` mode** and do not upload a
+> certificate here (uploading enables `native` mode, which is incompatible with
+> HAProxy and the health check). HTTPS is configured in HAProxy or in a reverse
+> proxy: see `DEPLOYMENT.md`, section "TLS (HTTPS)".
 
 ---
 
 ## 7. Audit
 
-Onglet **Audit** : 100 dernières actions administratives (qui / quoi / quand).
-Les mêmes événements sont émis en JSON sur la sortie standard du conteneur et
-peuvent être transférés vers un collecteur **syslog** (hôte, port, UDP/TCP).
+**Audit** tab: the last 100 administrative actions (who / what / when). The same
+events are written as JSON to the container's standard output and can be forwarded
+to a **syslog** collector (host, port, UDP/TCP).
 
-Actions tracées : création/modification/suppression de vignettes et catégories,
-mise à jour des paramètres, upload de certificat, changement de mode TLS,
-export/import de configuration, connexions et déconnexions.
+Recorded actions: creation, change and deletion of tiles and categories, settings
+updates, certificate upload, TLS mode change, configuration export and import,
+logins and logouts.
 
 ---
 
-## 8. Dépannage courant
+## 8. Common troubleshooting
 
-| Symptôme | Piste |
-|----------|-------|
-| « Accès refusé » après login SSO | L'utilisateur n'est dans aucun groupe admin. Vérifier les groupes renvoyés par l'IdP et la liste des groupes admin. |
-| Les groupes ne remontent pas | Mauvais nom de claim/attribut. Activer `OIDC_DEBUG_CLAIMS=1` pour voir les claims reçus, ou vérifier le mapper côté IdP. |
-| Déconnexion immédiate / boucle de login | En HTTPS, `SECURE_COOKIES` doit valoir `true` ; en HTTP, `false`. |
-| Callback SSO en erreur (URL invalide) | Renseigner `APP_BASE_URL` et déclarer l'URL de callback exacte côté IdP. |
-| « Fichier trop volumineux » à l'upload | Limites : logos 5 Mo, fond 25 Mo, certificats 64 Ko. |
+| Symptom | What to check |
+|---------|---------------|
+| "Access denied" after SSO login | The user belongs to no admin group. Check the groups returned by the IdP and the list of admin groups. |
+| Groups are not received | Wrong claim or attribute name. Set `OIDC_DEBUG_CLAIMS=1` to see the received claims, or check the mapper on the IdP side. |
+| Immediate logout / login loop | Over HTTPS, `SECURE_COOKIES` must be `true`; over HTTP, `false`. |
+| SSO callback error (invalid URL) | Set `APP_BASE_URL` and declare the exact callback URL on the IdP side. |
+| "File too large" on upload | Limits: logos 5 MB, background 25 MB, certificates 64 KB. |

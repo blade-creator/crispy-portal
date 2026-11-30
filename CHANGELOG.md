@@ -12,6 +12,14 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.0.8 — 2026-11-30
+
+### Fixed
+- Continuous integration: the smoke tests wait until `/readyz` answers through
+  HAProxy, instead of failing with 503 when the application is slow to start.
+- `ops/smoke.sh` no longer accepts an HTML error page on `/`.
+- No change to the application: nothing to rebuild.
+
 ## 1.0.7 — 2026-11-30
 
 ### Fixed

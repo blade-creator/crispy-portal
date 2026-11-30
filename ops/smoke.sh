@@ -29,7 +29,8 @@ CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "${BASE}/version" 2>/
 [ "$CODE" = "200" ] || [ "$CODE" = "302" ] && pass "/version → ${CODE}" || fail "/version → ${CODE}"
 
 # Login page served (HTML)
-BODY=$(curl -s --max-time 5 "${BASE}/" 2>/dev/null)
+# (-f: an HTML error page, such as a 503 from HAProxy, does not count)
+BODY=$(curl -sf --max-time 5 "${BASE}/" 2>/dev/null)
 echo "$BODY" | grep -qi 'html' && pass "/ → HTML served" || fail "/ → HTML not received"
 
 # /api/* without auth → 401

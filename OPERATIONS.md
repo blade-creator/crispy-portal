@@ -461,7 +461,7 @@ Tests effectués :
 - `/healthz` → 200
 - `/readyz` → 200 (confirme que la base est joignable)
 - `/version` → 302 (redirection ; 200 est aussi accepté)
-- `/` → HTML servi (page de login)
+- `/` → HTML servi (page de login), sans code d'erreur
 - `/api/apps` sans authentification → 401
 
 Retourne 0 si tous les tests passent, 1 sinon.

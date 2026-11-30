@@ -579,13 +579,14 @@ Ne contient pas le journal d'audit.
 
 ```bash
 sudo docker compose stop app
-sudo docker run --rm -v dashboard_pg_data:/data -v $(pwd):/backup alpine \
+sudo docker run --rm -v crispy_pg_data:/data -v $(pwd):/backup alpine \
   tar czf /backup/pg-backup-$(date +%F).tar.gz -C /data .
 sudo docker compose start app
 ```
 
-> **Note.** Le nom du volume dépend du dossier du projet (`<dossier>_pg_data`).
-> Vérifiez avec `sudo docker volume ls`.
+> **Note.** Le nom de projet Compose est fixé à `crispy`, quel que soit le nom du
+> dossier : le volume s'appelle `crispy_pg_data`. Vérifiez avec
+> `sudo docker volume ls`.
 
 ---
 
@@ -602,7 +603,7 @@ sudo docker compose exec etcd etcdctl member list   # voir les membres connus
 
 # Volumes corrompus → réinitialiser (Patroni recréera les données)
 sudo docker compose down
-sudo docker volume rm <dossier>_etcd_data   # sur les 3 nœuds
+sudo docker volume rm crispy_etcd_data   # sur les 3 nœuds
 # (ETCD_INITIAL_CLUSTER_STATE=new est la valeur par défaut)
 ```
 
@@ -613,7 +614,7 @@ curl http://<NODE_IP>:8008/health    # {"state":"running",...}
 curl http://<NODE_IP>:8008/primary   # 200 = primary, 503 = replica
 
 # Reste d'un ancien déploiement
-sudo docker volume rm <dossier>_pg_data   # sur le nœud concerné
+sudo docker volume rm crispy_pg_data   # sur le nœud concerné
 ```
 
 **L'app ne peut pas écrire en base**

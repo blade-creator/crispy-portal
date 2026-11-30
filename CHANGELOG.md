@@ -12,6 +12,15 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.0.6 — 2026-11-30
+
+### Fixed
+- Documentation: the volume names are `crispy_pg_data` and `crispy_etcd_data`,
+  as set by the fixed project name; the snapshot command used the former name.
+- Documentation: `ops/smoke.sh` expects a redirect (302) on `/version`.
+- Documentation: a single explanation of why `ops/backup.sh` does not load `.env`.
+- No change to the application: nothing to redeploy.
+
 ## 1.0.5 — 2026-11-30
 
 ### Changed

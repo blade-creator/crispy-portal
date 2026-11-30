@@ -66,11 +66,8 @@ ops/restore.sh backups/backup_dashboard_YYYYMMDD_HHMMSS.sql.gz
 > Le script fait une sauvegarde de sécurité avant de restaurer et demande
 > une confirmation explicite (`yes`).
 
-> **Note technique** — `ops/backup.sh` n'utilise pas le fichier `.env` pour
-> se connecter à la base. Il utilise directement les valeurs par défaut
-> `DB=dashboard` et `PGUSER=postgres`. Raison : un `exit` ou une commande
-> échouant dans `.env` sous `set -eu` tue le shell parent en silence, ce qui
-> rendait le script muet dès le démarrage.
+> **Note technique** — `ops/backup.sh` ne charge pas le fichier `.env`. La
+> raison est expliquée dans la référence du script, `ops/backup.sh`, plus bas.
 
 ---
 
@@ -352,7 +349,8 @@ Format du fichier produit : `backup_dashboard_YYYYMMDD_HHMMSS.sql.gz`
 
 > **Note :** le script utilise directement `DB=dashboard` et `PGUSER=postgres`
 > sans charger `.env`. Raison : en `sh`, `. .env` cherche le fichier dans le
-> `PATH` et non dans le dossier courant, ce qui arrête le script en silence.
+> `PATH` et non dans le dossier courant, ce qui arrête le script ; de plus, le
+> shell interpréterait les valeurs du fichier.
 
 ---
 
@@ -462,7 +460,7 @@ ops/smoke.sh http://10.0.1.12       # teste un hôte spécifique
 Tests effectués :
 - `/healthz` → 200
 - `/readyz` → 200 (confirme que la base est joignable)
-- `/version` → 200
+- `/version` → 302 (redirection ; 200 est aussi accepté)
 - `/` → HTML servi (page de login)
 - `/api/apps` sans authentification → 401
 

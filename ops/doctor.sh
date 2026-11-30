@@ -1,0 +1,178 @@
+#!/bin/sh
+# ops/doctor.sh — Full stack diagnostic for Crispy Portal.
+# Displays ✅/❌ for each check + resolution hint.
+# Usage: ops/doctor.sh [project directory] (default: current directory)
+# Returns 0 if everything is OK, 1 if problems are detected.
+set -u
+
+PROJECT_DIR="${1:-$(pwd)}"
+ERRORS=0; WARNINGS=0
+
+GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; CYAN='\033[0;36m'; NC='\033[0m'
+ok()      { printf "${GREEN}  ✅ %s${NC}\n" "$1"; }
+warn()    { printf "${YELLOW}  ⚠  %s${NC}\n" "$1"; WARNINGS=$((WARNINGS+1)); }
+err()     { printf "${RED}  ✘  %s${NC}\n" "$1"; ERRORS=$((ERRORS+1)); }
+hint()    { printf "${CYAN}     → %s${NC}\n" "$1"; }
+section() { printf "\n${CYAN}── %s ──────────────────────────────${NC}\n" "$1"; }
+
+cd "$PROJECT_DIR" || { echo "Directory not found: $PROJECT_DIR"; exit 1; }
+
+echo ""
+echo "╔══════════════════════════════════════════════╗"
+echo "║   Crispy Portal — Diagnostic report         ║"
+printf "║   %-44s ║\n" "$(date '+%Y-%m-%d %H:%M:%S')"
+echo "╚══════════════════════════════════════════════╝"
+
+# ── Prerequisites ──────────────────────────────────────────────────────────────
+section "Prerequisites"
+command -v docker >/dev/null 2>&1 && ok "Docker available" || { err "Docker not found"; hint "curl -fsSL https://get.docker.com | sh"; }
+docker compose version >/dev/null 2>&1 && ok "Docker Compose v2 available" || { err "docker compose (v2) not found"; }
+
+# ── .env file ─────────────────────────────────────────────────────────────────
+section ".env file"
+if [ -f .env ]; then
+  ok ".env present"
+  if sh ops/check-env.sh .env 2>&1 | grep -q '✘'; then
+    err "Errors in .env — see below:"
+    sh ops/check-env.sh .env 2>&1 | grep '✘' | while IFS= read -r line; do hint "$line"; done
+  else
+    ok ".env valid"
+  fi
+else
+  err ".env missing"
+  hint "cp .env.example .env && nano .env"
+fi
+
+# ── Docker containers ─────────────────────────────────────────────────────────
+section "Docker containers"
+for SVC in etcd patroni haproxy app; do
+  STATUS=$(sudo docker compose ps --format json "$SVC" 2>/dev/null | python3 -c "
+import sys,json
+lines = [l.strip() for l in sys.stdin if l.strip()]
+if not lines: print('absent'); raise SystemExit
+try:
+    d = json.loads(lines[0])
+    print(d.get('Health', d.get('State','?')))
+except: print('absent')
+" 2>/dev/null || echo "absent")
+  case "$STATUS" in
+    healthy)       ok "${SVC} — healthy" ;;
+    running)       warn "${SVC} — running (no healthcheck)" ;;
+    absent|"")     err "${SVC} — not started"; hint "sudo docker compose up -d --build" ;;
+    *)             err "${SVC} — ${STATUS}"; hint "sudo docker compose logs ${SVC}" ;;
+  esac
+done
+
+# ── etcd cluster ──────────────────────────────────────────────────────────────
+section "etcd cluster"
+if sudo docker compose exec -T etcd etcdctl endpoint health >/dev/null 2>&1; then
+  ok "etcd endpoint healthy"
+  MEMBERS=$(sudo docker compose exec -T etcd etcdctl member list 2>/dev/null | wc -l | tr -d ' ')
+  ok "${MEMBERS} member(s) in the etcd cluster"
+else
+  err "etcd not responding"
+  hint "sudo docker compose logs etcd"
+  hint "sudo docker compose exec etcd etcdctl endpoint health"
+fi
+
+# ── Patroni / PostgreSQL ──────────────────────────────────────────────────────
+section "Patroni cluster"
+PATRONI_OUT=$(sudo docker compose exec -T patroni patronictl -c /tmp/patroni.yml list 2>/dev/null || true)
+if echo "$PATRONI_OUT" | grep -q 'Leader'; then
+  ok "Patroni: Leader found"
+  LEADER=$(echo "$PATRONI_OUT" | grep 'Leader' | awk '{print $2}')
+  ok "Current leader: ${LEADER}"
+  REPLICAS=$(echo "$PATRONI_OUT" | grep -c 'Replica' || true)
+  [ "$REPLICAS" -gt 0 ] && ok "${REPLICAS} replica(s)" || warn "No replica (normal in standalone mode)"
+else
+  err "Patroni: no leader detected"
+  hint "sudo docker compose logs patroni"
+  hint "curl http://\${NODE_IP}:8008/health"
+fi
+# Check database exists
+DB_OK=$(sudo docker compose exec -T patroni psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='dashboard'" 2>/dev/null | tr -d '[:space:]')
+[ "$DB_OK" = "1" ] && ok "Database 'dashboard' present" || { err "Database 'dashboard' missing"; hint "sudo docker compose exec patroni psql -U postgres -c \"CREATE DATABASE dashboard OWNER dashboard;\""; }
+
+# ── Application ───────────────────────────────────────────────────────────────
+section "Application"
+NODE_IP=$(grep -v '^#' .env 2>/dev/null | grep '^NODE_IP=' | cut -d= -f2 | tr -d ' ' || echo "localhost")
+[ -z "$NODE_IP" ] && NODE_IP="localhost"
+HEALTH=$(curl -s --max-time 5 "http://${NODE_IP}/healthz" 2>/dev/null)
+echo "$HEALTH" | grep -q '"ok":true' && ok "/healthz → OK" || { err "/healthz → KO"; hint "sudo docker compose logs app"; }
+
+READYZ=$(curl -s --max-time 5 "http://${NODE_IP}/readyz" 2>/dev/null)
+echo "$READYZ" | grep -q '"ok":true' && ok "/readyz → DB reachable" || { err "/readyz → DB unreachable"; hint "sudo docker compose logs app | grep -i 'database\|error'"; }
+
+VER=$(curl -s --max-time 5 "http://${NODE_IP}/version" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('version','?'))" 2>/dev/null || echo "?")
+ok "App version: ${VER}"
+
+# ── Disk space ────────────────────────────────────────────────────────────────
+section "Disk space"
+DISK_USAGE=$(df -h . | awk 'NR==2{print $5}' | tr -d '%')
+if [ -n "$DISK_USAGE" ]; then
+  if [ "$DISK_USAGE" -ge 90 ]; then
+    err "Disk ${DISK_USAGE}% full — risk of DB crash"
+    hint "sudo docker system prune && sudo docker volume ls"
+  elif [ "$DISK_USAGE" -ge 75 ]; then
+    warn "Disk at ${DISK_USAGE}% — monitor"
+  else
+    ok "Disk at ${DISK_USAGE}%"
+  fi
+fi
+
+# pg_data volume
+VOL=$(sudo docker volume inspect "$(sudo docker compose ps -q patroni 2>/dev/null | head -1 | xargs sudo docker inspect --format '{{range .Mounts}}{{if eq .Destination \"/var/lib/postgresql/data\"}}{{.Name}}{{end}}{{end}}' 2>/dev/null)" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['Mountpoint'])" 2>/dev/null || true)
+if [ -n "$VOL" ]; then
+  PG_SIZE=$(du -sh "$VOL" 2>/dev/null | cut -f1)
+  ok "pg_data volume: ${PG_SIZE} (${VOL})"
+fi
+
+# ── TLS certificate (if native mode) ──────────────────────────────────────────
+section "TLS"
+CERT_PATH="data/certs/server.crt"
+if [ -f "$CERT_PATH" ]; then
+  EXP=$(openssl x509 -enddate -noout -in "$CERT_PATH" 2>/dev/null | cut -d= -f2)
+  EXP_TS=$(date -d "$EXP" +%s 2>/dev/null || date -j -f "%b %e %H:%M:%S %Y %Z" "$EXP" +%s 2>/dev/null || echo 0)
+  NOW=$(date +%s)
+  DAYS=$(( (EXP_TS - NOW) / 86400 ))
+  if [ "$DAYS" -lt 14 ]; then
+    err "TLS certificate expires in ${DAYS} day(s) (${EXP})"
+    hint "Renew the certificate via the TLS tab in the admin panel"
+  elif [ "$DAYS" -lt 30 ]; then
+    warn "TLS certificate expires in ${DAYS} day(s) — renew soon"
+  else
+    ok "TLS certificate valid (expires in ${DAYS} days)"
+  fi
+else
+  ok "Proxy mode (no local cert — normal if behind external reverse proxy)"
+fi
+
+# ── Last backup ───────────────────────────────────────────────────────────────
+section "Backups"
+LAST_BACKUP=$(curl -s --max-time 5 "http://${NODE_IP}/api/system/health" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('lastBackup') or 'never')" 2>/dev/null || echo "unknown")
+if [ "$LAST_BACKUP" = "never" ] || [ "$LAST_BACKUP" = "unknown" ] || [ -z "$LAST_BACKUP" ]; then
+  warn "No backup recorded"
+  hint "ops/backup.sh  (then schedule with ops/install-cron.sh)"
+else
+  ok "Last backup: ${LAST_BACKUP}"
+fi
+
+# ── Summary ───────────────────────────────────────────────────────────────────
+echo ""
+echo "╔══════════════════════════════════════════════╗"
+if [ "$ERRORS" -gt 0 ]; then
+  printf "${RED}║  ✘  %d error(s)  ·  %d warning(s)           ║${NC}\n" "$ERRORS" "$WARNINGS"
+  echo "╚══════════════════════════════════════════════╝"
+  echo ""
+  exit 1
+elif [ "$WARNINGS" -gt 0 ]; then
+  printf "${YELLOW}║  ⚠  0 errors  ·  %d warning(s)              ║${NC}\n" "$WARNINGS"
+  echo "╚══════════════════════════════════════════════╝"
+  echo ""
+  exit 0
+else
+  printf "${GREEN}║  ✅  All checks passed                        ║${NC}\n"
+  echo "╚══════════════════════════════════════════════╝"
+  echo ""
+  exit 0
+fi

@@ -1,0 +1,85 @@
+# Contributing to Crispy Portal
+
+Thank you for your interest in contributing.
+
+## Contributor Licence Agreement (CLA)
+
+**By submitting a pull request or any other contribution to this repository,
+you agree to the following:**
+
+1. You grant the copyright holder (blade-creator) a perpetual, worldwide,
+   non-exclusive, royalty-free licence to use, reproduce, modify, distribute,
+   sublicence, and otherwise exploit your contribution under any licence,
+   including proprietary and commercial licences.
+2. You confirm that you have the right to grant this licence (i.e. you are the
+   original author or have the necessary permissions).
+3. Your contribution remains available to all users under the AGPL-3.0 licence
+   of the Community Edition.
+
+This CLA is necessary to preserve the dual-licence model (AGPL community +
+commercial enterprise) and to allow the project to continue being developed
+sustainably.
+
+---
+
+## How to contribute
+
+### Reporting a bug
+
+Open an issue with:
+- The exact error message or screenshot
+- Steps to reproduce
+- Your environment (Docker version, OS, node count)
+
+### Submitting a patch
+
+1. Fork the repository
+2. Create a branch: `git checkout -b fix/describe-the-fix`
+3. Make your changes
+4. Run the smoke tests: `ops/smoke.sh http://localhost` (requires a running stack)
+5. Open a pull request with a clear description
+
+### Running locally (dev mode)
+
+```bash
+# Terminal 1 — backend (requires a running Postgres)
+cd backend
+npm install
+DATABASE_URL=postgresql://dashboard:password@localhost:5432/dashboard \
+  SESSION_SECRET=dev-secret-32-chars-min-xxxxxxxx \
+  APP_SECRET_KEY=dev-key-32-chars-min-xxxxxxxxxx \
+  npm run dev
+
+# Terminal 2 — frontend
+cd frontend
+npm install
+npm run dev
+# Open http://localhost:5173
+```
+
+### Project layout
+
+| Directory | Contents |
+|-----------|----------|
+| `backend/src/routes/` | Express route handlers |
+| `backend/src/auth/` | OIDC and SAML providers |
+| `backend/src/lib/` | Crypto, audit, rate-limit store |
+| `frontend/src/pages/` | Login, Dashboard, Admin, DebugAdmin |
+| `frontend/src/components/` | Reusable UI components |
+| `frontend/src/locales/` | i18n catalogs (en.json, fr.json) |
+| `ops/` | Shell scripts for backup, scan, update, doctor |
+| `ha/` | Patroni / HAProxy / keepalived config templates |
+
+### Adding a translation string
+
+1. Add the key and English value to `frontend/src/locales/en.json`
+2. Add the French translation to `frontend/src/locales/fr.json`
+3. Use `t('your.key')` in the component (`useTranslation()` hook)
+
+---
+
+## Code style
+
+- No TypeScript (plain JavaScript + JSDoc comments where needed)
+- No unnecessary abstractions — keep components flat and readable
+- No i18n library on the backend — API error messages are English-only strings

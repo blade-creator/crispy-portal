@@ -1,0 +1,161 @@
+'use strict';
+
+const express = require('express');
+const { z } = require('zod');
+const { pool, getSetting, setSetting, withTransaction } = require('../db');
+const { requireAdmin } = require('../auth/middleware');
+const { encrypt, decrypt } = require('../lib/crypto');
+const { log } = require('../lib/audit');
+
+const router = express.Router();
+
+const SENSITIVE_KEYS = new Set(['oidc_client_secret']);
+
+// GET /api/backup/export
+router.get('/export', requireAdmin, async (req, res) => {
+  try {
+    const { rows: cats } = await pool.query(
+      'SELECT id, name, sort_order, color FROM categories ORDER BY sort_order'
+    );
+
+    const { rows: apps } = await pool.query('SELECT * FROM apps ORDER BY sort_order');
+    const { rows: visRows } = await pool.query('SELECT app_id, group_name FROM app_visibility');
+    const groupsByApp = new Map();
+    for (const { app_id, group_name } of visRows) {
+      if (!groupsByApp.has(app_id)) groupsByApp.set(app_id, []);
+      groupsByApp.get(app_id).push(group_name);
+    }
+    const appsWithGroups = apps.map((app) => ({ ...app, groups: groupsByApp.get(app.id) || [] }));
+
+    // Uploads stored as base64 (logos, backgrounds) — restores /uploads/<id> references intact
+    const { rows: uploadRows } = await pool.query(
+      "SELECT id, mime, encode(bytes, 'base64') AS data FROM uploads"
+    );
+
+    const { rows: settingsRows } = await pool.query('SELECT key, value FROM settings');
+    const settings = Object.fromEntries(settingsRows.map(({ key, value }) => [key, value]));
+
+    const payload = JSON.stringify({
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      categories: cats,
+      apps: appsWithGroups,
+      uploads: uploadRows,
+      settings,
+    });
+    const encrypted = encrypt(payload);
+
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="dashboard-backup-${Date.now()}.json.enc"`);
+    log(req.session.user, 'backup.export');
+    res.send(encrypted);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/backup/import
+router.post('/import', requireAdmin, express.text({ type: '*/*', limit: '50mb' }), async (req, res) => {
+  let payload;
+  try {
+    payload = JSON.parse(decrypt(req.body));
+  } catch {
+    return res.status(400).json({ error: 'Invalid backup file or wrong APP_SECRET_KEY' });
+  }
+
+  const schema = z.object({
+    version: z.union([z.literal(1), z.literal(2)]),
+    categories: z.array(z.object({
+      // BIGINT is serialized as string by pg → coerce to number
+      id: z.coerce.number(),
+      name: z.string(),
+      sort_order: z.coerce.number().optional(),
+      color: z.string().optional(),
+    })).optional().default([]),
+    apps: z.array(z.object({
+      name: z.string(), url: z.string(), description: z.string().optional(),
+      logo_url: z.string().optional(), open_new_tab: z.coerce.number().optional(),
+      sort_order: z.coerce.number().optional(),
+      category_id: z.coerce.number().nullable().optional(),
+      groups: z.array(z.string()).optional(),
+    })),
+    uploads: z.array(z.object({
+      id: z.string(),
+      mime: z.string(),
+      data: z.string(),
+    })).optional().default([]),
+    settings: z.record(z.string(), z.string()),
+  });
+
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.format() });
+
+  const { categories, apps, uploads, settings } = parsed.data;
+
+  try {
+    await withTransaction(async (client) => {
+      // 1 — Clear tables in order (cascades handle app_visibility + user_favorites)
+      await client.query('DELETE FROM uploads');
+      await client.query('DELETE FROM apps');      // cascade → app_visibility, user_favorites
+      await client.query('DELETE FROM categories');
+
+      // 2 — Restore uploads (same IDs → settings refs to /uploads/<id> remain valid)
+      for (const up of uploads) {
+        const buf = Buffer.from(up.data, 'base64');
+        await client.query(
+          'INSERT INTO uploads (id, mime, bytes) VALUES ($1, $2, $3) ON CONFLICT (id) DO UPDATE SET mime=EXCLUDED.mime, bytes=EXCLUDED.bytes',
+          [up.id, up.mime, buf]
+        );
+      }
+
+      // 3 — Restore categories, build old_id → new_id mapping table
+      const catIdMap = new Map(); // old numeric id → new id
+      for (const cat of categories) {
+        const { rows } = await client.query(
+          'INSERT INTO categories (name, sort_order, color) VALUES ($1, $2, $3) RETURNING id',
+          [cat.name, cat.sort_order ?? 0, cat.color ?? '#6366f1']
+        );
+        catIdMap.set(cat.id, rows[0].id);
+      }
+
+      // 4 — Restore apps (remap category_id via catIdMap)
+      for (const app of apps) {
+        const newCatId = app.category_id != null ? (catIdMap.get(Number(app.category_id)) ?? null) : null;
+        const { rows } = await client.query(
+          `INSERT INTO apps (name, url, description, logo_url, open_new_tab, sort_order, category_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+          [
+            app.name, app.url, app.description || '', app.logo_url || '',
+            app.open_new_tab ?? 1, app.sort_order ?? 0, newCatId,
+          ]
+        );
+        const appId = rows[0].id;
+        for (const g of app.groups || []) {
+          await client.query(
+            'INSERT INTO app_visibility (app_id, group_name) VALUES ($1, $2)',
+            [appId, g]
+          );
+        }
+      }
+
+      // 5 — Restore settings
+      for (const [k, v] of Object.entries(settings)) {
+        await client.query(
+          'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
+          [k, v]
+        );
+      }
+    });
+
+    log(req.session.user, 'backup.import', {
+      appsCount: apps.length,
+      categoriesCount: categories.length,
+      uploadsCount: uploads.length,
+    });
+    res.json({ ok: true, appsImported: apps.length, categoriesImported: categories.length, uploadsImported: uploads.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+module.exports = router;

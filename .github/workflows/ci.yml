@@ -1,0 +1,111 @@
+name: CI — Audit · Build · Scan · Smoke Tests
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+jobs:
+  audit:
+    name: npm dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Audit backend
+        working-directory: backend
+        run: npm ci && npm audit --omit=dev --audit-level=high
+
+      - name: Audit frontend
+        working-directory: frontend
+        run: npm ci && npm audit --omit=dev --audit-level=high
+
+  build-and-scan:
+    name: Build + Trivy scan
+    runs-on: ubuntu-latest
+    needs: audit
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Trivy
+        run: |
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+
+      - name: Build images
+        env:
+          BUILD_DATE: ${{ github.event.repository.updated_at }}
+          BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          sudo docker compose build app patroni
+
+      - name: Trivy scan — crispy-portal
+        run: |
+          trivy image --exit-code 1 --severity CRITICAL --no-progress crispy-portal:latest
+
+      - name: Trivy scan — crispy-portal-patroni
+        run: |
+          trivy image --exit-code 1 --severity CRITICAL --no-progress crispy-portal-patroni:latest
+
+      - name: Full HIGH+CRITICAL report (informational)
+        run: |
+          trivy image --severity HIGH,CRITICAL --no-progress crispy-portal:latest || true
+          trivy image --severity HIGH,CRITICAL --no-progress crispy-portal-patroni:latest || true
+
+  smoke:
+    name: Smoke tests
+    runs-on: ubuntu-latest
+    needs: build-and-scan
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare test .env
+        run: |
+          cp .env.example .env
+          # Override secrets and required variables for the CI test
+          # A real address of the runner: 127.0.0.1 would mean "itself" inside containers
+          IP=$(hostname -I | awk '{print $1}')
+          # Unquoted EOF: the passwords are generated here
+          cat >> .env << EOF
+          NODE_NAME=pg-node1
+          NODE_IP=$IP
+          NODE1_IP=$IP
+          ETCD_INITIAL_CLUSTER=pg-node1=http://$IP:2380
+          PATRONI_ETCD3_HOSTS=$IP:2379
+          POSTGRES_PASSWORD=ci-test-pg-pass-$(openssl rand -hex 8)
+          POSTGRES_REPL_PASSWORD=ci-test-repl-$(openssl rand -hex 8)
+          POSTGRES_SUPERUSER_PASSWORD=ci-test-su-$(openssl rand -hex 8)
+          EOF
+          # Strong secrets (generated dynamically for CI)
+          echo "SESSION_SECRET=$(openssl rand -hex 32)" >> .env
+          echo "APP_SECRET_KEY=$(openssl rand -hex 32)" >> .env
+
+      - name: Start the stack
+        run: |
+          sudo docker compose up -d --build
+          # "up" does not wait for health: wait for the app here (max 5 min)
+          for i in $(seq 1 60); do
+            STATUS=$(sudo docker compose ps --format json app 2>/dev/null | python3 -c "import sys,json; lines=[l for l in sys.stdin if l.strip()]; print(json.loads(lines[0]).get('Health','?') if lines else 'absent')" 2>/dev/null || echo "absent")
+            [ "$STATUS" = "healthy" ] && break
+            echo "Waiting for app ($i/60)… status=$STATUS"
+            sleep 5
+          done
+
+      - name: Smoke tests
+        run: sh ops/smoke.sh http://127.0.0.1
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          sudo docker compose ps
+          sudo docker compose logs --tail=50
+
+      - name: Stop the stack
+        if: always()
+        run: sudo docker compose down -v

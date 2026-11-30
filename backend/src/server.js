@@ -1,0 +1,170 @@
+'use strict';
+
+// ── Startup validation ────────────────────────────────────────────────────────
+const { validateConfig } = require('./lib/validate-config');
+validateConfig();   // fail-fast : exit(1) si .env invalide, avec message clair
+
+const isProduction = process.env.NODE_ENV === 'production';
+
+const express = require('express');
+const session = require('express-session');
+const ConnectPgSimple = require('connect-pg-simple')(session);
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const compression = require('compression');
+const path = require('node:path');
+const http = require('node:http');
+const { pool, migrate, waitForDatabase, getSetting } = require('./db');
+const { PgRateLimitStore } = require('./lib/rate-limit-pg-store');
+const { startHttps } = require('./https');
+
+const app = express();
+
+app.set('trust proxy', 2);
+
+app.use(compression());
+
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      scriptSrcElem: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      styleSrcElem: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https:', 'http:'],
+      connectSrc: ["'self'"],
+      fontSrc: ["'self'", 'data:'],
+      frameSrc: ["'none'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+    },
+  },
+  crossOriginEmbedderPolicy: false,
+  hsts: isProduction ? { maxAge: 31536000, includeSubDomains: true } : false,
+}));
+
+// ── Rate limiting — shared store (PostgreSQL) ─────────────────────────────────
+const authStore = new PgRateLimitStore(pool);
+const apiStore  = new PgRateLimitStore(pool);
+const localStore = new PgRateLimitStore(pool);
+
+app.use('/auth', rateLimit({ windowMs: 60_000, max: 20, standardHeaders: true, legacyHeaders: false, store: authStore, message: { error: 'Too many requests, please wait before retrying.' } }));
+app.use('/auth/local/login', rateLimit({ windowMs: 15 * 60_000, max: 10, standardHeaders: true, legacyHeaders: false, store: localStore, message: { error: 'Too many login attempts. Please wait before retrying.' } }));
+app.use('/api', rateLimit({ windowMs: 60_000, max: 200, standardHeaders: true, legacyHeaders: false, store: apiStore, message: { error: 'Too many requests, please wait before retrying.' } }));
+
+// ── Session ───────────────────────────────────────────────────────────────────
+const SESSION_MAX_AGE = parseInt(process.env.SESSION_MAX_AGE_HOURS || '8', 10) * 3600_000;
+
+app.use(session({
+  store: new ConnectPgSimple({
+    pool,
+    tableName: 'session',
+    createTableIfMissing: false,
+    pruneSessionInterval: 15 * 60,
+  }),
+  secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
+  name: 'sso.sid',
+  resave: false,
+  saveUninitialized: false,
+  rolling: true,
+  cookie: {
+    httpOnly: true,
+    secure: process.env.SECURE_COOKIES === 'true',
+    sameSite: 'lax',
+    maxAge: SESSION_MAX_AGE,
+  },
+}));
+
+// ── Body parsers ──────────────────────────────────────────────────────────────
+app.use(express.json({ limit: '1mb' }));
+
+// ── Upload service (logos, backgrounds stored in DB as BYTEA) ─────────────────
+app.get('/uploads/:id', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT mime, bytes FROM uploads WHERE id = $1', [req.params.id]);
+    if (!rows.length) return res.status(404).end();
+    res.setHeader('Content-Type', rows[0].mime);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(rows[0].bytes);
+  } catch (err) {
+    res.status(500).end();
+  }
+});
+
+// ── Health endpoints ──────────────────────────────────────────────────────────
+app.get('/healthz', (_req, res) => res.json({ ok: true }));
+app.get('/readyz', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ ok: true });
+  } catch {
+    res.status(503).json({ ok: false, error: 'database unavailable' });
+  }
+});
+
+// ── API routes ────────────────────────────────────────────────────────────────
+app.use('/auth', require('./routes/auth'));
+app.use('/api/apps', require('./routes/apps'));
+app.use('/api/categories', require('./routes/categories'));
+app.use('/api/favorites', require('./routes/favorites'));
+app.use('/api/settings', require('./routes/settings'));
+app.use('/api/tls', require('./routes/tls'));
+app.use('/api/backup', require('./routes/backup'));
+app.use('/api/audit', require('./routes/audit'));
+app.use('/api/system', require('./routes/system'));
+// /version — alias public (sans /api/ pour les checks externes simples)
+app.get('/version', (req, res) => res.redirect('/api/system/version'));
+
+// ── Frontend SPA ──────────────────────────────────────────────────────────────
+const PUBLIC_DIR = path.join(__dirname, '../public');
+app.use(express.static(PUBLIC_DIR, {
+  etag: true,
+  setHeaders: (res, filePath) => {
+    if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  },
+}));
+app.use(['/api', '/auth'], (_req, res) => res.status(404).json({ error: 'Not found' }));
+app.get('*', (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'index.html')));
+
+// ── Error handler ─────────────────────────────────────────────────────────────
+app.use((err, req, res, _next) => {
+  if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'File too large' });
+  console.error(JSON.stringify({ ts: new Date().toISOString(), error: err.message, path: req.path }));
+  res.status(500).json({ error: 'Internal error' });
+});
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+const PORT = parseInt(process.env.PORT || '3000', 10);
+
+async function boot() {
+  await waitForDatabase();
+  await migrate();
+
+  const tlsMode = (await getSetting('tls_mode')) || 'proxy';
+
+  if (tlsMode === 'native') {
+    try {
+      const srv = await startHttps(app, PORT);
+      srv.__meta = { app, port: PORT };
+      console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'start', mode: 'https', port: PORT }));
+    } catch (err) {
+      console.error(`HTTPS failed (${err.message}), falling back to HTTP`);
+      http.createServer(app).listen(PORT, () =>
+        console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'start', mode: 'http-fallback', port: PORT }))
+      );
+    }
+  } else {
+    http.createServer(app).listen(PORT, () =>
+      console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'start', mode: 'http', port: PORT }))
+    );
+  }
+}
+
+boot().catch((err) => { console.error(err); process.exit(1); });

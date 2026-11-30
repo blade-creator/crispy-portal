@@ -1,0 +1,67 @@
+# Patroni configuration — dynamic variables injected via Docker env vars
+# PATRONI_SCOPE, PATRONI_NAME, PATRONI_RESTAPI_*, PATRONI_ETCD3_HOSTS,
+# PATRONI_POSTGRESQL_*, PATRONI_SUPERUSER_*, PATRONI_REPLICATION_*, PATRONI_REWIND_*
+# → all natively supported by Patroni (no sed substitution required).
+# Only POSTGRES_PASSWORD and POSTGRES_REPL_PASSWORD (bootstrap.users) are substituted
+# at startup by patroni-entrypoint.sh.
+
+scope: crispy-portal-cluster
+namespace: /service/
+
+bootstrap:
+  dcs:
+    ttl: 30
+    loop_wait: 10
+    retry_timeout: 30
+    maximum_lag_on_failover: 1048576  # 1 MB — replica eligible for promotion
+    postgresql:
+      use_pg_rewind: true
+      use_slots: true
+      parameters:
+        max_connections: 100
+        shared_buffers: 256MB
+        wal_level: replica
+        hot_standby: "on"
+        wal_keep_size: 128MB
+        max_wal_senders: 10
+        max_replication_slots: 10
+        archive_mode: "off"
+
+  initdb:
+    - encoding: UTF8
+    - data-checksums
+
+  pg_hba:
+    - local   all          all                            trust
+    - host    replication  replicator  0.0.0.0/0          md5
+    - host    all          dashboard   0.0.0.0/0          md5
+    - host    all          postgres    0.0.0.0/0          md5
+
+  # Created only during initdb (first startup of the primary)
+  users:
+    dashboard:
+      password: ${POSTGRES_PASSWORD}
+      options:
+        - createdb
+    replicator:
+      password: ${POSTGRES_REPL_PASSWORD}
+      options:
+        - replication
+
+  # After initdb: creates the application database (initdb only creates "postgres").
+  # Runs once, on the bootstrapping node; replicas receive the database via replication.
+  post_init: /etc/patroni/post-init.sh
+
+postgresql:
+  pgpass: /tmp/pgpass
+  bin_dir: /usr/lib/postgresql/16/bin
+  parameters:
+    unix_socket_directories: '/var/run/postgresql'
+
+watchdog:
+  mode: off
+
+tags:
+  nofailover:  false
+  noloadbalance: false
+  nosync:      false

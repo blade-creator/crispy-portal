@@ -1,0 +1,83 @@
+const BASE = ''
+
+async function request(method, path, body, isText = false) {
+  const opts = {
+    method,
+    credentials: 'same-origin',
+    headers: {},
+  }
+  if (body && !(body instanceof FormData)) {
+    opts.headers['Content-Type'] = isText ? 'text/plain' : 'application/json'
+    opts.body = isText ? body : JSON.stringify(body)
+  } else if (body instanceof FormData) {
+    opts.body = body
+  }
+  const res = await fetch(BASE + path, opts)
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: res.statusText }))
+    throw new Error(err.error || res.statusText)
+  }
+  if (res.status === 204) return null
+  return res.json()
+}
+
+export const api = {
+  me: () => request('GET', '/auth/me'),
+  getPublicSettings: () => request('GET', '/api/settings/public'),
+
+  getApps: () => request('GET', '/api/apps'),
+  createApp: (fd) => request('POST', '/api/apps', fd),
+  updateApp: (id, fd) => request('PUT', `/api/apps/${id}`, fd),
+  deleteApp: (id) => request('DELETE', `/api/apps/${id}`),
+  reorderApps: (items) => request('PUT', '/api/apps/reorder', items),
+  logAppAccess: (id) => fetch(`/api/apps/${id}/access`, { method: 'POST', credentials: 'same-origin' }).catch(() => {}),
+  uploadAppLogo: (fd) => request('POST', '/api/apps/upload-logo', fd),
+  bulkUpdateApps: (payload) => request('PUT', '/api/apps/bulk', payload),
+  importAppsCsv: (fd) => request('POST', '/api/apps/import-csv', fd),
+  downloadCsvTemplate: async () => {
+    const res = await fetch('/api/apps/csv-template', { credentials: 'same-origin' })
+    if (!res.ok) throw new Error('Template download error')
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url; a.download = 'dashboard-apps-template.csv'; a.click()
+    URL.revokeObjectURL(url)
+  },
+
+  getSettings: () => request('GET', '/api/settings'),
+  updateSettings: (data) => request('PUT', '/api/settings', data),
+  uploadLogo: (fd) => request('POST', '/api/settings/logo', fd),
+  uploadBackground: (fd) => request('POST', '/api/settings/background', fd),
+
+  getTls: () => request('GET', '/api/tls'),
+  setTlsMode: (mode) => request('PUT', '/api/tls/mode', { mode }),
+  uploadCert: (fd) => request('POST', '/api/tls/cert', fd),
+
+  exportBackup: async () => {
+    const res = await fetch('/api/backup/export', { credentials: 'same-origin' })
+    if (!res.ok) throw new Error('Export failed')
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `dashboard-backup-${Date.now()}.json.enc`
+    a.click()
+    URL.revokeObjectURL(url)
+  },
+  importBackup: (text) => request('POST', '/api/backup/import', text, true),
+
+  getAudit: (limit = 100) => request('GET', `/api/audit?limit=${limit}`),
+
+  getSystemHealth: () => request('GET', '/api/system/health'),
+  getSystemCluster: () => request('GET', '/api/system/cluster'),
+  getVersion: () => request('GET', '/api/system/version'),
+
+  getCategories: () => request('GET', '/api/categories'),
+  createCategory: (data) => request('POST', '/api/categories', data),
+  updateCategory: (id, data) => request('PUT', `/api/categories/${id}`, data),
+  deleteCategory: (id) => request('DELETE', `/api/categories/${id}`),
+  reorderCategories: (items) => request('PUT', '/api/categories/reorder', items),
+
+  getFavorites: () => request('GET', '/api/favorites'),
+  toggleFavorite: (id) => request('POST', `/api/favorites/${id}`),
+}

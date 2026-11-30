@@ -1,0 +1,52 @@
+# Changelog
+
+Version numbers follow `MAJOR.MINOR.PATCH`:
+
+| Change | Part raised | Example |
+|---|---|---|
+| Small: fix, wording, minor adjustment | patch | 1.0.0 → 1.0.1 |
+| Medium: new feature, notable change | minor | 1.0.1 → 1.1.0 |
+| Major: redesign, incompatible change | major | 1.1.0 → 2.0.0 |
+
+The version shown by the application comes from `backend/package.json`
+(`frontend/package.json` carries the same number). Each release is delivered as
+`crispy-portal-<version>.tar.gz`.
+
+## 1.0.4 — 2026-11-30
+
+### Changed
+- First version under git. Release archives are produced from the version tag.
+- Editions named: Crispy Portal Original (community) and Crispy Portal Extra
+  (enterprise).
+- Commercial contact: contact@crispyportal.com.
+- No change to the application: nothing to redeploy.
+
+## 1.0.3 — 2026-11-30
+
+### Changed
+- Documentation: the `/version` command-line checks are removed. No change to the
+  application: nothing to redeploy.
+
+## 1.0.2 — 2026-11-30
+
+### Changed
+- Documentation: the update procedure no longer covers the folder renaming made
+  in 1.0.1. No change to the application: nothing to redeploy.
+
+## 1.0.1 — 2026-11-30
+
+### Changed
+- Cluster card: "this node" is now "answered this request", with an explanation
+  on hover; shown in cluster mode only.
+- The project folder is named `crispy` and the Docker Compose project name is
+  fixed to `crispy`, whatever the folder name.
+- The application displays its version number instead of `dev`.
+- The release archive is named after the version: `crispy-portal-1.0.1.tar.gz`.
+- Cluster update procedure: each step states on which node to run it.
+
+### Fixed
+- `ops/install.sh vip` no longer fails on keepalived 2.2.x (`Terminated`).
+
+## 1.0.0 — 2026-11-30
+
+First version: standalone and 3-node installation.

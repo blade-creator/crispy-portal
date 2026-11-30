@@ -1,0 +1,25 @@
+# Dépendances (recompilées/installées dans l'image)
+**/node_modules
+
+# Données runtime et secrets — ne jamais mettre dans l'image
+data/
+backend/data/
+.env
+.env.bak.*
+cluster.env
+
+# Artefacts de build
+backend/public/
+frontend/dist/
+.vite/
+.claude/
+graphify-out/
+
+# Divers
+*.log
+.git/
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
+**/.DS_Store

@@ -1,0 +1,19 @@
+# Digest-pinned image — update digest + tag together on version bumps.
+FROM postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+
+# Apply pending Debian security fixes, then install Patroni with etcd3 support.
+# gosu (Go binary used only by the stock postgres entrypoint, replaced here) is
+# removed together with its CVEs.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
+        python3 python3-pip python3-psycopg2 curl \
+    && pip3 install --break-system-packages 'patroni[etcd3]>=3.3,<4.0' \
+    && rm -f /usr/local/bin/gosu \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+COPY ha/patroni.yml.template /etc/patroni/patroni.yml.template
+COPY ha/patroni-entrypoint.sh /patroni-entrypoint.sh
+COPY ha/patroni-post-init.sh /etc/patroni/post-init.sh
+RUN chmod +x /patroni-entrypoint.sh /etc/patroni/post-init.sh
+
+USER postgres
+ENTRYPOINT ["/patroni-entrypoint.sh"]

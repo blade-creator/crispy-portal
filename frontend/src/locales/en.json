@@ -1,0 +1,418 @@
+{
+  "common": {
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "add": "+ Add",
+    "create": "Create",
+    "update": "Update",
+    "back": "← Back",
+    "loading": "Loading…",
+    "apply": "Apply",
+    "filter": "Filter…",
+    "preview": "Preview",
+    "general": "General",
+    "logout": "Log out",
+    "admin": "Administration",
+    "access_denied": "Access denied",
+    "back_to_dashboard": "← Back to dashboard",
+    "error_prefix": "Error: {{msg}}"
+  },
+  "navbar": {
+    "logout_title": "Log out"
+  },
+  "lang": {
+    "switch_fr": "FR",
+    "switch_en": "EN"
+  },
+  "login": {
+    "sso_btn_default": "Sign in with SSO",
+    "subtitle_default": "Sign in via your organisation",
+    "initial_setup": "Initial setup (local admin)",
+    "password": "Password",
+    "sign_in": "Sign in",
+    "signing_in": "Signing in…",
+    "back_to_sso": "← Back to SSO",
+    "rate_limit_error": "Too many login attempts. Please wait a few minutes before trying again.",
+    "generic_error": "Error"
+  },
+  "debug": {
+    "title": "Administrator login",
+    "warning_title": "Emergency access",
+    "warning_desc": "Reserved for emergencies. All logins are recorded in the audit log.",
+    "password": "Password",
+    "submit": "Emergency access",
+    "submitting": "Signing in…",
+    "back_to_login": "← Back to login page",
+    "rate_limit_error": "Too many login attempts. Please wait a few minutes before trying again.",
+    "wrong_credentials": "Incorrect credentials"
+  },
+  "dashboard": {
+    "loading": "Loading…",
+    "tabs": {
+      "all": "All",
+      "favorites": "Favorites"
+    },
+    "no_apps": "No shortcuts available. An administrator can add some via the administration panel.",
+    "no_favorites": "No favorites — hover a tile and click the star.",
+    "fav_add": "Add to favorites",
+    "fav_remove": "Remove from favorites"
+  },
+  "admin": {
+    "tabs": {
+      "apps": "Tiles",
+      "categories": "Categories",
+      "appearance": "Appearance",
+      "auth": "Authentication",
+      "tls": "TLS / Certificate",
+      "backup": "Backup",
+      "audit": "Audit",
+      "system": "System"
+    },
+    "render_error": "Render error"
+  },
+  "apps": {
+    "count_one": "{{count}} tile",
+    "count_other": "{{count}} tiles",
+    "csv_template": "⬇ CSV Template",
+    "csv_import": "⬆ Import CSV",
+    "no_tiles": "No tiles",
+    "no_tiles_hint": "Add your first shortcuts or import a CSV.",
+    "delete_confirm": "Delete \"{{name}}\"?",
+    "all_authenticated": "All",
+    "bulk": {
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "category": "Category",
+      "groups": "Groups",
+      "logo": "Logo",
+      "delete": "Delete",
+      "apply": "Apply",
+      "delete_confirm": "Delete {{count}} selected tile(s)?",
+      "category_updated": "Category updated on {{count}} tile(s).",
+      "groups_updated": "Groups ({{mode}}) applied to {{count}} tile(s).",
+      "logo_updated": "Logo updated on {{count}} tile(s).",
+      "deleted": "{{count}} tile(s) deleted."
+    },
+    "csv_imported": "{{count}} tile(s) imported.",
+    "csv_errors": " {{count}} error(s): ",
+    "group_modes": {
+      "replace": "Replace",
+      "replace_hint": "Clears existing groups and replaces them with these.",
+      "add": "Add",
+      "add_hint": "Adds the groups without touching existing ones.",
+      "remove": "Remove",
+      "remove_hint": "Removes only these groups from selected tiles."
+    },
+    "col": {
+      "name": "Name",
+      "url": "URL",
+      "category": "Category",
+      "groups": "Groups"
+    },
+    "filter": {
+      "all_categories": "All",
+      "no_category": "No category"
+    },
+    "form": {
+      "name": "Name *",
+      "url": "URL *",
+      "description": "Description",
+      "logo": "Logo",
+      "logo_placeholder": "https://… (URL) or choose a file below",
+      "logo_preview": "Preview",
+      "category": "Category",
+      "no_category": "— No category —",
+      "open_new_tab": "Open in new tab",
+      "allowed_groups": "Allowed groups",
+      "saving": "Saving…"
+    }
+  },
+  "categories": {
+    "count_one": "{{count}} category",
+    "count_other": "{{count}} categories",
+    "tile_count": "{{count}} tile(s)",
+    "no_categories": "No categories",
+    "no_categories_hint": "Create categories to organise your tiles.",
+    "delete_confirm": "Delete \"{{name}}\"? Assigned tiles will be moved to \"General\".",
+    "form": {
+      "name": "Name *",
+      "accent_color": "Accent colour"
+    }
+  },
+  "appearance": {
+    "site_title": "Site title",
+    "site_logo": "Site logo",
+    "bg": {
+      "label": "Background",
+      "color": "Solid colour",
+      "image": "Image"
+    },
+    "accent_color": "Accent colour",
+    "navbar": {
+      "label": "Top bar",
+      "opacity": "Opacity"
+    },
+    "login_page": {
+      "label": "Login page",
+      "card_bg": "Card background",
+      "card_border": "Card border",
+      "bg_opacity": "Background opacity",
+      "title_color": "Title colour",
+      "btn_color": "Button colour",
+      "btn_text": "SSO button text",
+      "btn_placeholder": "Sign in with SSO",
+      "subtitle": "Card subtitle",
+      "subtitle_placeholder": "Sign in via your organisation",
+      "subtitle_hint": "Leave empty to hide the subtitle."
+    },
+    "tiles": {
+      "label": "Tile appearance",
+      "bg_color": "Background colour",
+      "border_color": "Border colour",
+      "bg_opacity": "Background opacity",
+      "border_opacity": "Border opacity",
+      "logo_size": "Logo size"
+    }
+  },
+  "auth": {
+    "mode_label": "Authentication mode",
+    "keycloak": {
+      "title": "Keycloak — client Settings tab",
+      "groups_title": "Groups — two possible methods",
+      "method_a": "Method A — Direct mapper on the client",
+      "method_a_recommended": "(recommended)",
+      "method_a_steps": "Client → Mappers → Add Mapper → by configuration:",
+      "method_a_note": "→ No additional scope required.",
+      "method_b": "Method B — Dedicated Client Scope",
+      "method_b_desc": "Create a \"groups\" Client Scope with a Group Membership mapper, assign it to the client, then fill in <span class=\"text-slate-200\">groups</span> in the \"Additional scopes\" field below."
+    },
+    "copy_title": "Copy",
+    "discover": "🔍 Discover",
+    "discovering": "…",
+    "discover_success": "✓ Discovery succeeded — {{issuer}}",
+    "discover_error_empty": "Please fill in the Issuer URL first.",
+    "additional_scopes_label": "Additional scopes",
+    "additional_scopes_hint": "Extra scopes added to openid email profile. Leave empty if using Method A (direct mapper).",
+    "groups_claim_label": "Groups claim",
+    "groups_claim_available": "✓ \"groups\" claim available",
+    "groups_claim_hint": "Name of the JWT claim containing the list of groups (must match the \"Token Claim Name\" in the Keycloak mapper).",
+    "admin_groups_label": "Admin groups (one per line)",
+    "saml": {
+      "sign_label": "Require SAML assertion signing",
+      "sign_warning": "⚠️ Signature verification is disabled. Use only with a trusted IdP that does not sign assertions."
+    },
+    "breakglass_title": "Emergency access (breakglass)",
+    "breakglass_desc": "If SSO is unavailable, local admin login remains available at /debug-admin. Note this in your runbook.",
+    "saving": "Saving…",
+    "saved": "Saved."
+  },
+  "backup": {
+    "export_title": "Export configuration",
+    "export_desc": "Tiles, groups, appearance and SSO settings. Secrets are encrypted with your APP_SECRET_KEY. TLS certificates excluded (host-specific).",
+    "export_btn": "Download config",
+    "import_title": "Import a configuration",
+    "import_desc": "Replaces all tiles and settings. The same APP_SECRET_KEY is required to decrypt secrets.",
+    "export_ok": "Export downloaded.",
+    "export_error": "Export failed",
+    "csv_template_error": "Template download error",
+    "import_ok_prefix": "Import successful — ",
+    "import_ok_suffix": " restored. Reloading…",
+    "parts": {
+      "tiles": "{{count}} tile(s)",
+      "categories": "{{count}} category(ies)",
+      "images": "{{count}} image(s)"
+    }
+  },
+  "tls": {
+    "mode_label": "TLS mode",
+    "proxy": "Behind reverse proxy (internal HTTP)",
+    "native": "Native HTTPS (Node)",
+    "proxy_hint": "TLS is managed by your Traefik/Nginx/ingress. No certificate needed here.",
+    "current_cert": "Current certificate",
+    "expires": "Expires:",
+    "cert_label": "Certificate (cert.pem)",
+    "key_label": "Private key (key.pem)",
+    "cert_key_required": "cert.pem and key.pem are required",
+    "apply_btn": "Apply certificate",
+    "applying": "Applying…"
+  },
+  "audit": {
+    "syslog_title": "Syslog forwarding",
+    "syslog_enabled": "Enabled",
+    "syslog_disabled": "Disabled",
+    "host": "Host",
+    "port": "Port",
+    "protocol": "Protocol",
+    "search_placeholder": "Search (user, action, detail…)",
+    "entries": "{{filtered}} / {{total}} entry(ies)",
+    "no_results": "No results for this search",
+    "no_entries": "No entries",
+    "saved": "✓ Saved",
+    "col": {
+      "timestamp": "Timestamp",
+      "user": "User",
+      "action": "Action",
+      "detail": "Detail"
+    },
+    "actions": {
+      "app_access": "Access",
+      "app_create": "Create",
+      "app_update": "Update",
+      "app_delete": "Delete",
+      "app_bulk_update": "Bulk update",
+      "app_import_csv": "CSV import",
+      "backup_export": "Config export",
+      "backup_import": "Config import",
+      "settings_update": "Settings",
+      "settings_logo_upload": "Site logo",
+      "settings_background_upload": "Site background",
+      "auth_oidc_login": "OIDC login",
+      "auth_saml_login": "SAML login",
+      "auth_local_login": "Local login",
+      "auth_logout": "Logout"
+    },
+    "detail": {
+      "bulk_update": "{{count}} tile(s) — {{fields}}",
+      "import_csv": "{{count}} imported",
+      "import_csv_errors": ", {{count}} error(s)",
+      "parts": {
+        "tiles": "{{count}} tile(s)",
+        "categories": "{{count}} category(ies)",
+        "images": "{{count}} image(s)"
+      }
+    }
+  },
+  "system": {
+    "load_error": "Unable to load system information",
+    "retry": "Retry",
+    "status_ok": "System operational",
+    "status_error": "Issue detected",
+    "uptime": "Uptime: {{h}}h {{m}}m",
+    "refresh": "↻ Refresh",
+    "refreshing": "Refreshing…",
+    "card": {
+      "application": "Application",
+      "database": "Database",
+      "backups": "Backups",
+      "security": "Security / CVE",
+      "images": "Deployed images"
+    },
+    "db": {
+      "reachable": "Reachable",
+      "offline": "Offline",
+      "primary": "Primary (write OK)",
+      "replica": "Replica (read-only)",
+      "migrations": "Applied migrations",
+      "error_hint": "Check: sudo docker compose logs patroni"
+    },
+    "backup": {
+      "ok": "Backup recorded",
+      "none": "No backup recorded",
+      "last": "Last backup",
+      "run_hint": "Run: ops/backup.sh",
+      "schedule_hint": "Schedule: sudo ops/install-cron.sh"
+    },
+    "cve": {
+      "none_critical": "No HIGH/CRITICAL",
+      "recorded": "Scan recorded",
+      "none": "No CVE scan recorded",
+      "last": "Last scan",
+      "sources": "Sources",
+      "run_hint": "Run: ops/scan.sh",
+      "scan_desc": "The scan compares deployed images against known CVEs (Trivy + npm audit).",
+      "nofix_title": "No fix available yet: {{critical}} CRITICAL · {{high}} HIGH",
+      "nofix_desc": "No fixed version is published for these vulnerabilities. Assess your exposure and run the scan again regularly to catch vendor updates.",
+      "nofix_count": "No fix: {{critical}} of {{totalCritical}} CRITICAL · {{high}} of {{totalHigh}} HIGH",
+      "list_title": "Vulnerability details",
+      "list_missing": "No detail in this result: run ops/scan.sh again.",
+      "search": "Search: CVE, component, package…",
+      "nofix_only": "Without fix only",
+      "shown": "{{shown}} of {{total}} entries",
+      "col_id": "Identifier",
+      "col_severity": "Severity",
+      "col_component": "Component",
+      "col_package": "Package",
+      "col_installed": "Affected version",
+      "col_fixed": "Fixed in",
+      "no_fix": "No fix",
+      "truncated": "List limited to 300 entries per component.",
+      "actual_version": "Actual version: {{version}}",
+      "actual_hint": "Debian \"+really\" suffix: this is the version of the code actually installed. Compare it with the range given in the advisory."
+    },
+    "images": {
+      "update_hint": "To update: ops/update.sh"
+    },
+    "row": {
+      "version": "Version",
+      "build_date": "Build date",
+      "commit": "Commit",
+      "node": "Node.js"
+    },
+    "cluster": {
+      "title": "Cluster",
+      "mode_standalone": "Standalone (1 node)",
+      "mode_cluster": "High availability ({{nodes}} nodes)",
+      "status_operational": "Operational",
+      "status_degraded": "Degraded: the service runs, but something needs attention",
+      "status_down": "Down: the database cannot accept writes reliably",
+      "status_unknown": "Unknown: Patroni cannot be reached",
+      "standalone_hint": "No redundancy: if this node stops, the service stops.",
+      "leader": "Database leader",
+      "etcd_summary": "etcd: {{healthy}}/{{total}} (quorum {{quorum}})",
+      "db_summary": "Database members: {{up}}/{{total}}",
+      "app_summary": "Application instances: {{up}}/{{total}}",
+      "col_node": "Node",
+      "col_app": "Application",
+      "col_etcd": "etcd",
+      "col_role": "Database role",
+      "col_state": "Database state",
+      "col_lag": "Replication lag",
+      "up": "OK",
+      "down": "Unreachable",
+      "served_by": "answered this request",
+      "served_by_hint": "Application instance that served this page. Requests are balanced across the nodes: it can change on refresh, and it indicates neither the node holding the virtual IP nor the database leader.",
+      "lag_bytes": "{{bytes}} bytes",
+      "lag_unknown": "unknown",
+      "load_error": "Unable to load the cluster status",
+      "vip_note": "The keepalived virtual IP runs on the hosts and is not checked here.",
+      "role_name": {
+        "leader": "Leader",
+        "standby_leader": "Standby leader",
+        "replica": "Replica",
+        "sync_standby": "Synchronous replica"
+      },
+      "state": {
+        "running": "running",
+        "streaming": "streaming",
+        "stopped": "stopped",
+        "starting": "starting",
+        "creating_replica": "creating replica",
+        "start_failed": "start failed",
+        "crashed": "crashed"
+      },
+      "problem": {
+        "node_ip_mismatch": "NODE_IP matches none of NODE1_IP … NODE3_IP: check .env",
+        "patroni_unreachable": "Patroni API unreachable",
+        "no_leader": "No database leader",
+        "etcd_no_quorum": "etcd quorum lost ({{healthy}}/{{total}} healthy)",
+        "etcd_member_count": "etcd cluster has {{found}} member(s), {{expected}} expected",
+        "paused": "Patroni is paused: no automatic failover",
+        "no_fault_tolerance": "With 2 nodes, losing one stops etcd: use 3 nodes",
+        "etcd_down": "{{node}}: etcd unreachable",
+        "app_down": "{{node}}: application unreachable",
+        "db_missing": "{{node}}: not a database cluster member",
+        "db_state": "{{node}}: database state \"{{state}}\"",
+        "db_lag": "{{node}}: replication is lagging ({{lag}})"
+      }
+    }
+  },
+  "groups": {
+    "placeholder": "SSO group name…",
+    "add": "Add",
+    "no_groups": "No group → visible to all authenticated users"
+  }
+}

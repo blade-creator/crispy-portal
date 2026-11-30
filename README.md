@@ -1,0 +1,118 @@
+# Crispy Portal
+
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+[![CI](https://github.com/blade-creator/crispy-portal/actions/workflows/ci.yml/badge.svg)](https://github.com/blade-creator/crispy-portal/actions)
+
+A self-hosted application portal with SSO authentication (OIDC/SAML), tile management, and a PostgreSQL HA backend via Patroni. Designed for internal platform teams who need a central app launcher secured by their existing identity provider.
+
+---
+
+## Features
+
+- **SSO authentication** — OIDC (Keycloak, Authentik, Entra ID…) and SAML 2.0
+- **Tile management** — add, reorder, categorise shortcuts with logos and group-based access control
+- **Bilingual UI** — English/French language switcher (EN by default)
+- **High availability** — 3-node Patroni/etcd cluster + keepalived VIP (optional)
+- **TLS** — terminated by an external reverse proxy (Traefik, Nginx…) or by the bundled HAProxy
+- **Ops tooling** — `ops/doctor.sh`, `ops/backup.sh`, `ops/scan.sh` (Trivy + npm audit), `ops/update.sh` with automatic rollback
+- **Audit log** — every login, tile access, and admin action is recorded; optional Syslog forwarding
+- **Config backup/restore** — encrypted JSON export/import (AES-256 via `APP_SECRET_KEY`)
+
+---
+
+## Quick start (standalone, single node)
+
+### Prerequisites
+
+- Docker Engine + Docker Compose v2
+- `curl` and `iproute2` on the host (used by `ops/install.sh`)
+
+### 1. Configure
+
+```bash
+sh ops/install.sh init    # asks a few questions, generates secrets, writes .env
+```
+
+### 2. Start
+
+```bash
+sh ops/install.sh start   # checks the node, starts the stack and follows progress
+```
+
+For a 3-node cluster, answer `3`, copy the generated `cluster.env` to the other
+nodes and run `sh ops/install.sh join cluster.env` there. Nodes can be started in
+any order. See [DEPLOYMENT.md](DEPLOYMENT.md).
+
+### 3. Access
+
+Open `http://<NODE_IP>` in your browser.
+
+On first access, if no SSO is configured, use the emergency local login:
+`http://<NODE_IP>/debug-admin`
+
+Credentials are `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` from `.env`.
+
+---
+
+## Versions
+
+`MAJOR.MINOR.PATCH`: small change → patch (1.0.1), medium change → minor (1.1.0),
+major change → major (2.0.0). History and upgrade notes: [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Documentation
+
+| Guide | Description |
+|-------|-------------|
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Full install guide: standalone + 3-node HA, `.env` reference, TLS, NSX-T |
+| [OPERATIONS.md](OPERATIONS.md) | Day-to-day operations: backups, CVE scanning, updates, troubleshooting |
+| [ADMINISTRATION.md](ADMINISTRATION.md) | Web UI guide: SSO config, tiles, appearance, audit |
+
+---
+
+## Project structure
+
+```
+.
+├── backend/          Node.js / Express API
+├── frontend/         React 18 / Vite / Tailwind CSS v4
+├── ha/               Patroni, HAProxy, keepalived config templates
+├── ops/              Shell scripts (backup, restore, scan, update, doctor…)
+├── docker-compose.yml
+├── Dockerfile
+└── .env.example
+```
+
+---
+
+## Editions
+
+| Edition | Availability |
+|---|---|
+| **Crispy Portal Original** | Community edition, free — this repository (AGPL-3.0) |
+| **Crispy Portal Extra** — *Extra Crispy* | Enterprise edition, commercial licence |
+
+The feature split between the two editions is not defined yet.
+Website: [crispyportal.com](https://crispyportal.com)
+
+---
+
+## Licence — open-core model
+
+**Crispy Portal Original** (this repository) is licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0).
+
+This means:
+- You can use, modify, and self-host the software freely.
+- If you deploy a **modified** version as a network service, you must publish the modified source code under the same licence.
+- Competitors cannot fork this code and distribute it as a closed-source SaaS without complying with AGPL.
+
+### Commercial / Enterprise licence
+
+If you need to integrate Crispy Portal into a proprietary product, embed it in a SaaS offering, or use it without the AGPL source-publication obligations, a **commercial licence** is available.
+
+Contact: [contact@crispyportal.com](mailto:contact@crispyportal.com)
+
+### Contributor Licence Agreement (CLA)
+
+By submitting a pull request you agree that your contribution is made under the same licence terms and that the copyright holder retains the right to distribute the work under any licence (including a commercial one). See [CONTRIBUTING.md](CONTRIBUTING.md) for details.

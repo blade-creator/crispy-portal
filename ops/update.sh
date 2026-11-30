@@ -1,0 +1,122 @@
+#!/bin/sh
+# ops/update.sh — Safe update of Crispy Portal with automatic rollback.
+# Flow: check-env → backup → build → up → wait for readyz → rollback if KO
+# Standalone only. For a cluster, follow DEPLOYMENT.md (one node at a time,
+# replicas first, leader last).
+# Usage: ops/update.sh [--skip-scan] [--yes]
+set -u
+
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$PROJECT_DIR"
+
+SKIP_SCAN=0; AUTO_YES=0
+for arg in "$@"; do
+  [ "$arg" = "--skip-scan" ] && SKIP_SCAN=1
+  [ "$arg" = "--yes" ] && AUTO_YES=1
+done
+
+GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[0;33m'; CYAN='\033[0;36m'; NC='\033[0m'
+ok()      { printf "${GREEN}✅ %s${NC}\n" "$1"; }
+err()     { printf "${RED}✘  %s${NC}\n" "$1"; }
+warn()    { printf "${YELLOW}⚠  %s${NC}\n" "$1"; }
+info()    { printf "${CYAN}   %s${NC}\n" "$1"; }
+section() { printf "\n${CYAN}── %s ──────────────────────────────${NC}\n" "$1"; }
+die()     { err "$1"; exit 1; }
+
+echo ""
+echo "╔══════════════════════════════════════════════╗"
+echo "║   Crispy Portal — Update                    ║"
+printf "║   %-44s ║\n" "$(date '+%Y-%m-%d %H:%M:%S')"
+echo "╚══════════════════════════════════════════════╝"
+
+# ── 1/6 Validate .env ─────────────────────────────────────────────────────────
+section "1/6 Validate .env"
+sh ops/check-env.sh .env || die ".env invalid — fix before continuing"
+ok ".env valid"
+
+# ── 2/6 CVE scan (optional) ───────────────────────────────────────────────────
+section "2/6 CVE scan"
+if [ "$SKIP_SCAN" -eq 1 ]; then
+  warn "CVE scan skipped (--skip-scan)"
+else
+  if sh ops/scan.sh --fail-on-high; then
+    ok "No HIGH/CRITICAL"
+  else
+    warn "HIGH/CRITICAL vulnerabilities detected, or scan incomplete (see above)"
+    if [ "$AUTO_YES" -eq 0 ]; then
+      printf "Continue anyway? [yes/NO]: "
+      read -r CONFIRM
+      [ "$CONFIRM" = "yes" ] || { echo "Cancelled."; exit 0; }
+    fi
+  fi
+fi
+
+# ── 3/6 Pre-update backup ─────────────────────────────────────────────────────
+section "3/6 Pre-update backup"
+sh ops/backup.sh backups/pre-update || die "Backup failed — aborting (no data lost)"
+ok "Pre-update backup done"
+
+# ── 4/6 Tag current image for rollback ───────────────────────────────────────
+section "4/6 Prepare rollback"
+PREV_ID=$(sudo docker inspect --format='{{.Id}}' crispy-portal:latest 2>/dev/null || true)
+if [ -n "$PREV_ID" ]; then
+  sudo docker tag crispy-portal:latest crispy-portal:rollback 2>/dev/null || true
+  ok "Current image tagged: crispy-portal:rollback"
+fi
+
+# ── 5/6 Build + deploy ────────────────────────────────────────────────────────
+section "5/6 Build and deploy"
+
+BUILD_VERSION=$(grep '"version"' backend/package.json | head -1 | sed 's/.*"version": *"\([^"]*\)".*/\1/')
+BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+BUILD_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+
+export BUILD_VERSION BUILD_DATE BUILD_COMMIT
+info "Version: ${BUILD_VERSION} · Commit: ${BUILD_COMMIT} · Date: ${BUILD_DATE}"
+
+if sudo docker compose up -d --build; then
+  ok "Deploy started"
+else
+  die "Build failed — rollback not needed (old container still running)"
+fi
+
+# ── 6/6 Wait for app to be healthy ───────────────────────────────────────────
+section "6/6 Health check"
+info "Waiting for /readyz (max 5 min)…"
+HEALTHY=0
+for i in $(seq 1 60); do
+  CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost/readyz" 2>/dev/null)
+  if [ "$CODE" = "200" ]; then
+    HEALTHY=1; break
+  fi
+  printf "  Attempt %d/60 (status=%s)…\r" "$i" "$CODE"
+  sleep 5
+done
+echo ""
+
+if [ "$HEALTHY" -eq 1 ]; then
+  ok "/readyz → 200 — application operational"
+  sh ops/smoke.sh http://localhost
+  ok "Update complete"
+  sudo docker rmi crispy-portal:rollback 2>/dev/null || true
+else
+  # ── AUTOMATIC ROLLBACK ────────────────────────────────────────────────────
+  err "/readyz KO after 5 min — AUTOMATIC ROLLBACK"
+  if sudo docker inspect crispy-portal:rollback >/dev/null 2>&1; then
+    sudo docker tag crispy-portal:rollback crispy-portal:latest
+    sudo docker compose up -d app
+    sleep 10
+    CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost/readyz" 2>/dev/null)
+    if [ "$CODE" = "200" ]; then
+      ok "Rollback successful — previous version restored"
+    else
+      err "Rollback failed — manual intervention required"
+      err "  sudo docker compose logs app"
+      err "  ops/restore.sh backups/pre-update/<latest dump>"
+    fi
+  else
+    warn "No rollback image available"
+    err "  Check: sudo docker compose logs app"
+  fi
+  exit 1
+fi

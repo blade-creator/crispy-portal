@@ -1,0 +1,163 @@
+# ─── Crispy Portal — unified compose ─────────────────────────────────────────
+# Standalone (1 node): set NODE_IP, NODE_NAME, NODE1_IP,
+#                      ETCD_INITIAL_CLUSTER and PATRONI_ETCD3_HOSTS (1 member)
+# HA        (3 nodes): add NODE2_IP, NODE3_IP in .env,
+#                      and list them in ETCD_INITIAL_CLUSTER / PATRONI_ETCD3_HOSTS
+#
+# Command: docker compose up -d --build
+# See DEPLOYMENT.md for .env values per mode.
+
+# Startup order only: no service waits for another to be "healthy". In a cluster,
+# health depends on the other nodes, which may start much later; every service
+# retries on its own (healthchecks only report the state).
+
+# Fixed project name: data volumes do not depend on the folder name.
+# COMPOSE_PROJECT_NAME in .env takes precedence: never change it once data exists.
+name: crispy
+
+services:
+
+  # ── etcd ── consensus DCS (1 member standalone, 3 members HA) ─────────────
+  # Official etcd-io image (maintained, security updates).
+  # ETCD_* variables are read natively by etcd.
+  # Digest-pinned — bump: change tag+digest together (see ops/scan.sh for CVEs).
+  etcd:
+    image: quay.io/coreos/etcd:v3.6.17@sha256:316f5d367455f75a327f9dc72f669cbf645651859fa2e272f692a1f2dee6f5c9
+    restart: unless-stopped
+    environment:
+      - ETCD_NAME=${NODE_NAME}
+      - ETCD_DATA_DIR=/etcd-data
+      - ETCD_INITIAL_ADVERTISE_PEER_URLS=http://${NODE_IP}:2380
+      - ETCD_LISTEN_PEER_URLS=http://0.0.0.0:2380
+      - ETCD_ADVERTISE_CLIENT_URLS=http://${NODE_IP}:2379
+      - ETCD_LISTEN_CLIENT_URLS=http://0.0.0.0:2379
+      # Set in .env — 1 entry (standalone) or 3 entries (HA)
+      - ETCD_INITIAL_CLUSTER=${ETCD_INITIAL_CLUSTER}
+      - ETCD_INITIAL_CLUSTER_STATE=${ETCD_INITIAL_CLUSTER_STATE:-new}
+      - ETCD_INITIAL_CLUSTER_TOKEN=crispy-portal-etcd-cluster
+    ports:
+      - "${NODE_IP}:2379:2379"
+      - "${NODE_IP}:2380:2380"
+    volumes:
+      - etcd_data:/etcd-data
+    networks:
+      - net
+    # Official image is distroless (no shell or curl) → etcdctl via exec form.
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── Patroni ── PostgreSQL 16 HA (leader election via etcd) ────────────────
+  patroni:
+    build:
+      context: .
+      dockerfile: ha/Dockerfile.patroni
+    image: crispy-portal-patroni:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PATRONI_SCOPE=${PATRONI_SCOPE:-crispy-portal-cluster}
+      - PATRONI_NAME=${NODE_NAME}
+      - PATRONI_RESTAPI_LISTEN=0.0.0.0:8008
+      - PATRONI_RESTAPI_CONNECT_ADDRESS=${NODE_IP}:8008
+      # Set in .env — 1 host (standalone) or 3 hosts (HA)
+      - PATRONI_ETCD3_HOSTS=${PATRONI_ETCD3_HOSTS}
+      - PATRONI_POSTGRESQL_LISTEN=0.0.0.0:5432
+      - PATRONI_POSTGRESQL_CONNECT_ADDRESS=${NODE_IP}:5432
+      - PATRONI_POSTGRESQL_DATA_DIR=/var/lib/postgresql/data/patroni
+      - PATRONI_SUPERUSER_USERNAME=${PATRONI_SUPERUSER_USERNAME:-postgres}
+      - PATRONI_SUPERUSER_PASSWORD=${PATRONI_SUPERUSER_PASSWORD:-${POSTGRES_SUPERUSER_PASSWORD}}
+      - PATRONI_REPLICATION_USERNAME=${PATRONI_REPLICATION_USERNAME:-replicator}
+      - PATRONI_REPLICATION_PASSWORD=${PATRONI_REPLICATION_PASSWORD:-${POSTGRES_REPL_PASSWORD}}
+    ports:
+      # Exposed on NODE_IP: inter-node replication + remote HAProxy health checks
+      - "${NODE_IP}:5432:5432"
+      - "${NODE_IP}:8008:8008"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - net
+    depends_on:
+      etcd:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8008/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+
+  # ── HAProxy ── HTTP load balancer + DB proxy (internal only) ───────────────
+  # Digest-pinned — bump: change tag+digest together (see ops/scan.sh for CVEs).
+  haproxy:
+    image: haproxy:3.2-alpine@sha256:7816a9801a6846b912bc37e48529808e2fa87c3c47992441940f68e393ebcfeb
+    restart: unless-stopped
+    # The image runs as non-root "haproxy" by default, which cannot write to
+    # /var/run (admin socket) or open the privileged port 80.
+    # Forcing root: standard practice for a front-facing reverse proxy on :80.
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/haproxy-entrypoint.sh"]
+    env_file: .env
+    ports:
+      - "80:80"
+      # - "443:443"   # Native TLS — uncomment + enable frontend https-front
+    volumes:
+      - ./ha/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg.template:ro
+      - ./ha/haproxy-entrypoint.sh:/haproxy-entrypoint.sh:ro
+      # - ./ha/certs:/etc/haproxy/certs:ro
+    networks:
+      - net
+    depends_on:
+      patroni:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 80 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  # ── App ── Crispy Portal (1 instance per node) ───────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # Injected automatically by ops/update.sh; can also be set manually
+        BUILD_VERSION: ${BUILD_VERSION:-}
+        BUILD_DATE: ${BUILD_DATE:-unknown}
+        BUILD_COMMIT: ${BUILD_COMMIT:-unknown}
+    image: crispy-portal:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # DB connection via local HAProxy → Patroni primary
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-dashboard}:${POSTGRES_PASSWORD}@haproxy:5432/${POSTGRES_DB:-dashboard}
+      - PGSSLMODE=disable
+      - PORT=3000
+      - NODE_ENV=production
+    ports:
+      # Exposed on NODE_IP for inter-node load balancing (HA)
+      - "${NODE_IP}:3000:3000"
+    networks:
+      - net
+    depends_on:
+      haproxy:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+networks:
+  net:
+    driver: bridge
+
+volumes:
+  etcd_data:
+  pg_data:

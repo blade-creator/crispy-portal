@@ -1,0 +1,337 @@
+'use strict';
+
+const express = require('express');
+const { z } = require('zod');
+const { pool, withTransaction } = require('../db');
+const { requireAuth, requireAdmin } = require('../auth/middleware');
+const { log } = require('../lib/audit');
+const { logoUpload } = require('../lib/upload');
+const multer = require('multer');
+
+const router = express.Router();
+
+const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024 } });
+
+const AppSchema = z.object({
+  name: z.string().min(1).max(100),
+  url: z.string().url(),
+  description: z.string().max(300).optional().default(''),
+  logo_url: z.string().max(500).optional().default(''),
+  open_new_tab: z.coerce.number().int().min(0).max(1).optional().default(1),
+  sort_order: z.coerce.number().int().optional().default(0),
+  category_id: z.coerce.number().int().nullable().optional().default(null),
+  groups: z.array(z.string()).optional().default([]),
+});
+
+// GET /api/apps — filtered by user groups (server-side)
+router.get('/', requireAuth, async (req, res) => {
+  try {
+    const user = req.session.user;
+    const { rows: apps } = await pool.query('SELECT * FROM apps ORDER BY sort_order ASC, id ASC');
+    const { rows: visRows } = await pool.query('SELECT app_id, group_name FROM app_visibility');
+
+    const rulesByApp = new Map();
+    for (const { app_id, group_name } of visRows) {
+      if (!rulesByApp.has(app_id)) rulesByApp.set(app_id, []);
+      rulesByApp.get(app_id).push(group_name);
+    }
+    const withVis = apps.map((app) => ({ ...app, groups: rulesByApp.get(app.id) || [] }));
+
+    if (user.isAdmin) return res.json(withVis);
+
+    const visible = withVis.filter((app) => {
+      if (app.groups.length === 0) return true;
+      return (user.groups || []).some((g) => app.groups.includes(g));
+    });
+    res.json(visible);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/apps
+router.post('/', requireAdmin, logoUpload.single('logo'), async (req, res) => {
+  const parsed = AppSchema.safeParse({ ...req.body, groups: parseGroups(req.body.groups) });
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.format() });
+
+  try {
+    const { groups, ...data } = parsed.data;
+    if (req.file) data.logo_url = await saveUpload(req.file);
+
+    const { rows } = await pool.query(
+      `INSERT INTO apps (name, url, description, logo_url, open_new_tab, sort_order, category_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      [data.name, data.url, data.description, data.logo_url, data.open_new_tab, data.sort_order, data.category_id ?? null]
+    );
+    const appId = rows[0].id;
+    await setGroups(appId, groups);
+    log(req.session.user, 'app.create', { appId, name: data.name });
+    res.status(201).json({ id: appId, ...data, groups });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/apps/reorder — must be before /:id
+router.put('/reorder', requireAdmin, async (req, res) => {
+  const schema = z.array(z.object({ id: z.number(), sort_order: z.number() }));
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.format() });
+
+  try {
+    await withTransaction(async (client) => {
+      for (const { id, sort_order } of parsed.data) {
+        await client.query('UPDATE apps SET sort_order = $1 WHERE id = $2', [sort_order, id]);
+      }
+    });
+    res.status(204).end();
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/apps/upload-logo — upload a logo file, returns { url } (used by bulk logo assignment)
+router.post('/upload-logo', requireAdmin, logoUpload.single('logo'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Missing file' });
+  try {
+    const url = await saveUpload(req.file);
+    res.json({ url });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/apps/bulk — bulk update category_id, groups and/or logo_url on multiple apps
+router.put('/bulk', requireAdmin, async (req, res) => {
+  const schema = z.object({
+    ids: z.array(z.coerce.number().int()).min(1),
+    set: z.object({
+      category_id: z.coerce.number().int().nullable().optional(),
+      groups: z.array(z.string()).optional(),
+      groups_mode: z.enum(['replace', 'add', 'remove']).optional().default('replace'),
+      logo_url: z.string().max(500).optional(),
+    }).refine((s) => 'category_id' in s || 'groups' in s || 'logo_url' in s, { message: 'At least one field must be modified' }),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.format() });
+
+  const { ids, set } = parsed.data;
+  try {
+    await withTransaction(async (client) => {
+      if ('category_id' in set) {
+        await client.query('UPDATE apps SET category_id = $1 WHERE id = ANY($2)', [set.category_id ?? null, ids]);
+      }
+      if ('logo_url' in set) {
+        await client.query('UPDATE apps SET logo_url = $1 WHERE id = ANY($2)', [set.logo_url, ids]);
+      }
+      if ('groups' in set) {
+        const mode = set.groups_mode || 'replace';
+        if (mode === 'replace') {
+          // Efface tous les groupes existants et les remplace
+          for (const id of ids) {
+            await client.query('DELETE FROM app_visibility WHERE app_id = $1', [id]);
+            for (const g of set.groups) {
+              await client.query('INSERT INTO app_visibility (app_id, group_name) VALUES ($1, $2)', [id, g]);
+            }
+          }
+        } else if (mode === 'add') {
+          // Ajoute les groupes sans toucher aux existants
+          for (const id of ids) {
+            for (const g of set.groups) {
+              await client.query(
+                'INSERT INTO app_visibility (app_id, group_name) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+                [id, g]
+              );
+            }
+          }
+        } else if (mode === 'remove') {
+          // Remove only the specified groups
+          if (set.groups.length) {
+            await client.query(
+              'DELETE FROM app_visibility WHERE app_id = ANY($1) AND group_name = ANY($2)',
+              [ids, set.groups]
+            );
+          }
+        }
+      }
+    });
+    log(req.session.user, 'app.bulk_update', { count: ids.length, fields: Object.keys(set) });
+    res.json({ ok: true, updated: ids.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/apps/csv-template — download a CSV template for bulk import
+router.get('/csv-template', requireAdmin, (req, res) => {
+  const header = 'name,url,description,logo_url,open_new_tab,category_name,groups';
+  const ex1 = 'Jira,https://jira.example.com,Issue tracking,,1,Development,dev-team|admin';
+  const ex2 = 'GitLab,https://gitlab.example.com,Code repositories,,1,,dev-team';
+  const csv = [header, ex1, ex2].join('\r\n');
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="dashboard-apps-template.csv"');
+  res.send(csv);
+});
+
+// POST /api/apps/import-csv — bulk create apps from a CSV file
+router.post('/import-csv', requireAdmin, csvUpload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Missing file' });
+
+  const text = req.file.buffer.toString('utf-8');
+  const rows = parseCSV(text);
+  if (rows.length === 0) return res.status(400).json({ error: 'Empty CSV or header-only' });
+
+  const { rows: catRows } = await pool.query('SELECT id, name FROM categories');
+  const catByName = new Map(catRows.map((c) => [c.name.toLowerCase(), c.id]));
+
+  let imported = 0;
+  const errors = [];
+
+  for (const row of rows) {
+    const rowNum = row._row;
+    try {
+      const catName = (row.category_name || '').trim();
+      const categoryId = catName ? (catByName.get(catName.toLowerCase()) ?? null) : null;
+      const groups = row.groups ? row.groups.split('|').map((g) => g.trim()).filter(Boolean) : [];
+
+      const parsed = AppSchema.safeParse({
+        name: row.name,
+        url: row.url,
+        description: row.description || '',
+        logo_url: row.logo_url || '',
+        open_new_tab: row.open_new_tab !== undefined ? row.open_new_tab : 1,
+        category_id: categoryId,
+        groups,
+      });
+      if (!parsed.success) {
+        const msg = Object.values(parsed.error.flatten().fieldErrors).flat().join(', ');
+        errors.push({ row: rowNum, message: msg });
+        continue;
+      }
+
+      const { rows: inserted } = await pool.query(
+        `INSERT INTO apps (name, url, description, logo_url, open_new_tab, sort_order, category_id)
+         VALUES ($1,$2,$3,$4,$5,(SELECT COALESCE(MAX(sort_order),0)+1 FROM apps),$6) RETURNING id`,
+        [parsed.data.name, parsed.data.url, parsed.data.description, parsed.data.logo_url,
+          parsed.data.open_new_tab, parsed.data.category_id ?? null]
+      );
+      await setGroups(inserted[0].id, parsed.data.groups);
+      imported++;
+    } catch (err) {
+      errors.push({ row: rowNum, message: err.message });
+    }
+  }
+
+  log(req.session.user, 'app.import_csv', { count: imported, errors: errors.length });
+  res.json({ imported, errors });
+});
+
+// POST /api/apps/:id/access — fire-and-forget audit when user opens an app
+router.post('/:id/access', requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  try {
+    const { rows } = await pool.query('SELECT name, url FROM apps WHERE id = $1', [id]);
+    if (rows.length) log(req.session.user, 'app.access', { appId: id, name: rows[0].name, url: rows[0].url });
+  } catch (_) {}
+  res.status(204).end();
+});
+
+// PUT /api/apps/:id
+router.put('/:id', requireAdmin, logoUpload.single('logo'), async (req, res) => {
+  const id = Number(req.params.id);
+  try {
+    const { rows: ex } = await pool.query('SELECT * FROM apps WHERE id = $1', [id]);
+    if (!ex.length) return res.status(404).json({ error: 'Introuvable' });
+
+    const parsed = AppSchema.safeParse({ ...req.body, groups: parseGroups(req.body.groups) });
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.format() });
+
+    const { groups, ...data } = parsed.data;
+    if (req.file) data.logo_url = await saveUpload(req.file);
+
+    await pool.query(
+      `UPDATE apps SET name=$1, url=$2, description=$3, logo_url=$4,
+       open_new_tab=$5, sort_order=$6, category_id=$7 WHERE id=$8`,
+      [data.name, data.url, data.description, data.logo_url, data.open_new_tab, data.sort_order, data.category_id ?? null, id]
+    );
+    await setGroups(id, groups);
+    log(req.session.user, 'app.update', { appId: id, name: data.name });
+    res.json({ id, ...data, groups });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/apps/:id
+router.delete('/:id', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  try {
+    const { rows } = await pool.query('SELECT name FROM apps WHERE id = $1', [id]);
+    if (!rows.length) return res.status(404).json({ error: 'Introuvable' });
+    await pool.query('DELETE FROM apps WHERE id = $1', [id]);
+    log(req.session.user, 'app.delete', { appId: id, name: rows[0].name });
+    res.status(204).end();
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+async function setGroups(appId, groups) {
+  await pool.query('DELETE FROM app_visibility WHERE app_id = $1', [appId]);
+  for (const g of groups) {
+    await pool.query('INSERT INTO app_visibility (app_id, group_name) VALUES ($1, $2)', [appId, g]);
+  }
+}
+
+async function saveUpload(file) {
+  const crypto = require('node:crypto');
+  const id = crypto.randomBytes(16).toString('hex');
+  await pool.query(
+    'INSERT INTO uploads (id, mime, bytes) VALUES ($1, $2, $3)',
+    [id, file.mimetype, file.buffer]
+  );
+  return `/uploads/${id}`;
+}
+
+function parseGroups(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try { return JSON.parse(raw); } catch { return raw.split(',').map((s) => s.trim()).filter(Boolean); }
+  }
+  return [];
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const headers = splitCsvLine(lines[0]);
+  return lines.slice(1)
+    .filter((l) => l.trim())
+    .map((line, i) => {
+      const values = splitCsvLine(line);
+      const obj = { _row: i + 2 };
+      headers.forEach((h, j) => { obj[h.trim()] = (values[j] || '').trim(); });
+      return obj;
+    });
+}
+
+function splitCsvLine(line) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
+      else inQuotes = !inQuotes;
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current); current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current);
+  return result;
+}
+
+module.exports = router;

@@ -1,0 +1,418 @@
+{
+  "common": {
+    "save": "Enregistrer",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré.",
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "add": "+ Ajouter",
+    "create": "Créer",
+    "update": "Mettre à jour",
+    "back": "← Retour",
+    "loading": "Chargement…",
+    "apply": "Appliquer",
+    "filter": "Filtrer…",
+    "preview": "Aperçu",
+    "general": "Général",
+    "logout": "Déconnexion",
+    "admin": "Administration",
+    "access_denied": "Accès refusé",
+    "back_to_dashboard": "← Retour au dashboard",
+    "error_prefix": "Erreur : {{msg}}"
+  },
+  "navbar": {
+    "logout_title": "Déconnexion"
+  },
+  "lang": {
+    "switch_fr": "FR",
+    "switch_en": "EN"
+  },
+  "login": {
+    "sso_btn_default": "Se connecter avec SSO",
+    "subtitle_default": "Connectez-vous via votre organisation",
+    "initial_setup": "Configuration initiale (admin local)",
+    "password": "Mot de passe",
+    "sign_in": "Se connecter",
+    "signing_in": "Connexion…",
+    "back_to_sso": "← Retour au SSO",
+    "rate_limit_error": "Trop de tentatives de connexion. Patientez quelques minutes avant de réessayer.",
+    "generic_error": "Erreur"
+  },
+  "debug": {
+    "title": "Connexion administrateur",
+    "warning_title": "Accès de secours",
+    "warning_desc": "Réservé aux urgences. Toute connexion est enregistrée dans l'audit.",
+    "password": "Mot de passe",
+    "submit": "Accès de secours",
+    "submitting": "Connexion…",
+    "back_to_login": "← Retour à la page de connexion",
+    "rate_limit_error": "Trop de tentatives de connexion. Patientez quelques minutes avant de réessayer.",
+    "wrong_credentials": "Identifiants incorrects"
+  },
+  "dashboard": {
+    "loading": "Chargement…",
+    "tabs": {
+      "all": "Toutes",
+      "favorites": "Favoris"
+    },
+    "no_apps": "Aucun raccourci disponible. Un administrateur peut en ajouter via le panneau d'administration.",
+    "no_favorites": "Aucun favori — survolez une vignette et cliquez sur l'étoile.",
+    "fav_add": "Ajouter aux favoris",
+    "fav_remove": "Retirer des favoris"
+  },
+  "admin": {
+    "tabs": {
+      "apps": "Vignettes",
+      "categories": "Catégories",
+      "appearance": "Apparence",
+      "auth": "Authentification",
+      "tls": "TLS / Certificat",
+      "backup": "Sauvegarde",
+      "audit": "Audit",
+      "system": "Système"
+    },
+    "render_error": "Erreur de rendu"
+  },
+  "apps": {
+    "count_one": "{{count}} vignette",
+    "count_other": "{{count}} vignettes",
+    "csv_template": "⬇ Template CSV",
+    "csv_import": "⬆ Importer CSV",
+    "no_tiles": "Aucune vignette",
+    "no_tiles_hint": "Ajoutez vos premiers raccourcis ou importez un CSV.",
+    "delete_confirm": "Supprimer \"{{name}}\" ?",
+    "all_authenticated": "Tous",
+    "bulk": {
+      "selected_one": "{{count}} sélectionnée",
+      "selected_other": "{{count}} sélectionnées",
+      "category": "Catégorie",
+      "groups": "Groupes",
+      "logo": "Logo",
+      "delete": "Supprimer",
+      "apply": "Appliquer",
+      "delete_confirm": "Supprimer {{count}} vignette(s) sélectionnée(s) ?",
+      "category_updated": "Catégorie mise à jour sur {{count}} vignette(s).",
+      "groups_updated": "Groupes ({{mode}}) appliqués sur {{count}} vignette(s).",
+      "logo_updated": "Logo mis à jour sur {{count}} vignette(s).",
+      "deleted": "{{count}} vignette(s) supprimée(s)."
+    },
+    "csv_imported": "{{count}} vignette(s) importée(s).",
+    "csv_errors": " {{count}} erreur(s) : ",
+    "group_modes": {
+      "replace": "Remplacer",
+      "replace_hint": "Efface les groupes existants et les remplace par ceux-ci.",
+      "add": "Ajouter",
+      "add_hint": "Ajoute les groupes sans toucher à ceux déjà présents.",
+      "remove": "Retirer",
+      "remove_hint": "Supprime uniquement ces groupes des vignettes sélectionnées."
+    },
+    "col": {
+      "name": "Nom",
+      "url": "URL",
+      "category": "Catégorie",
+      "groups": "Groupes"
+    },
+    "filter": {
+      "all_categories": "Toutes",
+      "no_category": "Sans catégorie"
+    },
+    "form": {
+      "name": "Nom *",
+      "url": "URL *",
+      "description": "Description",
+      "logo": "Logo",
+      "logo_placeholder": "https://… (URL) ou choisir un fichier ci-dessous",
+      "logo_preview": "Aperçu",
+      "category": "Catégorie",
+      "no_category": "— Sans catégorie —",
+      "open_new_tab": "Ouvrir dans un nouvel onglet",
+      "allowed_groups": "Groupes autorisés",
+      "saving": "Enregistrement…"
+    }
+  },
+  "categories": {
+    "count_one": "{{count}} catégorie",
+    "count_other": "{{count}} catégories",
+    "tile_count": "{{count}} vignette(s)",
+    "no_categories": "Aucune catégorie",
+    "no_categories_hint": "Créez des catégories pour organiser vos vignettes.",
+    "delete_confirm": "Supprimer \"{{name}}\" ? Les vignettes assignées seront déplacées dans \"Général\".",
+    "form": {
+      "name": "Nom *",
+      "accent_color": "Couleur d'accent"
+    }
+  },
+  "appearance": {
+    "site_title": "Titre du site",
+    "site_logo": "Logo du site",
+    "bg": {
+      "label": "Fond",
+      "color": "Couleur unie",
+      "image": "Image"
+    },
+    "accent_color": "Couleur d'accent",
+    "navbar": {
+      "label": "Bandeau supérieur",
+      "opacity": "Opacité"
+    },
+    "login_page": {
+      "label": "Page de connexion",
+      "card_bg": "Fond de la carte",
+      "card_border": "Bordure de la carte",
+      "bg_opacity": "Opacité du fond",
+      "title_color": "Couleur du titre",
+      "btn_color": "Couleur du bouton",
+      "btn_text": "Texte du bouton SSO",
+      "btn_placeholder": "Se connecter avec SSO",
+      "subtitle": "Sous-titre de la carte",
+      "subtitle_placeholder": "Connectez-vous via votre organisation",
+      "subtitle_hint": "Laisser vide pour masquer le sous-titre."
+    },
+    "tiles": {
+      "label": "Apparence des vignettes",
+      "bg_color": "Couleur de fond",
+      "border_color": "Couleur de bordure",
+      "bg_opacity": "Opacité du fond",
+      "border_opacity": "Opacité de la bordure",
+      "logo_size": "Taille des logos"
+    }
+  },
+  "auth": {
+    "mode_label": "Mode d'authentification",
+    "keycloak": {
+      "title": "Configuration Keycloak — onglet Settings du client",
+      "groups_title": "Groupes — deux méthodes possibles",
+      "method_a": "Méthode A — Mapper direct sur le client",
+      "method_a_recommended": "(recommandée)",
+      "method_a_steps": "Client → Mappers → Add Mapper → by configuration :",
+      "method_a_note": "→ Pas de scope supplémentaire requis.",
+      "method_b": "Méthode B — Client Scope dédié",
+      "method_b_desc": "Créer un Client Scope \"groups\" avec un mapper Group Membership, l'assigner au client, puis renseigner <span class=\"text-slate-200\">groups</span> dans le champ \"Scopes additionnels\" ci-dessous."
+    },
+    "copy_title": "Copier",
+    "discover": "🔍 Découvrir",
+    "discovering": "…",
+    "discover_success": "✓ Découverte réussie — {{issuer}}",
+    "discover_error_empty": "Renseignez d'abord l'Issuer URL.",
+    "additional_scopes_label": "Scopes additionnels",
+    "additional_scopes_hint": "Scopes supplémentaires ajoutés à openid email profile. Laisser vide si vous utilisez la méthode A (mapper direct).",
+    "groups_claim_label": "Claim groupes",
+    "groups_claim_available": "✓ claim \"groups\" disponible",
+    "groups_claim_hint": "Nom du claim JWT contenant la liste des groupes (doit correspondre au \"Token Claim Name\" du mapper Keycloak).",
+    "admin_groups_label": "Groupes administrateurs (un par ligne)",
+    "saml": {
+      "sign_label": "Exiger la signature des assertions SAML",
+      "sign_warning": "⚠️ La vérification de signature est désactivée. À n'utiliser qu'avec un IdP de confiance qui ne signe pas ses assertions."
+    },
+    "breakglass_title": "Accès de secours (breakglass)",
+    "breakglass_desc": "En cas de panne SSO, la connexion admin locale reste disponible à /debug-admin. À noter dans votre runbook.",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré."
+  },
+  "backup": {
+    "export_title": "Exporter la configuration",
+    "export_desc": "Vignettes, groupes, apparence et paramètres SSO. Les secrets sont chiffrés avec votre APP_SECRET_KEY. Certificats TLS exclus (spécifiques à l'hôte).",
+    "export_btn": "Télécharger la config",
+    "import_title": "Importer une configuration",
+    "import_desc": "Remplace toutes les vignettes et paramètres. La même APP_SECRET_KEY est nécessaire pour déchiffrer les secrets.",
+    "export_ok": "Export téléchargé.",
+    "export_error": "Export échoué",
+    "csv_template_error": "Erreur téléchargement template",
+    "import_ok_prefix": "Import réussi — ",
+    "import_ok_suffix": " restaurée(s). Rechargement…",
+    "parts": {
+      "tiles": "{{count}} vignette(s)",
+      "categories": "{{count}} catégorie(s)",
+      "images": "{{count}} image(s)"
+    }
+  },
+  "tls": {
+    "mode_label": "Mode TLS",
+    "proxy": "Derrière reverse proxy (HTTP interne)",
+    "native": "HTTPS natif (Node)",
+    "proxy_hint": "Le TLS est géré par votre Traefik/Nginx/ingress. Aucun certificat nécessaire ici.",
+    "current_cert": "Certificat actuel",
+    "expires": "Expire le :",
+    "cert_label": "Certificat (cert.pem)",
+    "key_label": "Clé privée (key.pem)",
+    "cert_key_required": "cert.pem et key.pem requis",
+    "apply_btn": "Appliquer le certificat",
+    "applying": "Application…"
+  },
+  "audit": {
+    "syslog_title": "Transfert Syslog",
+    "syslog_enabled": "Activé",
+    "syslog_disabled": "Désactivé",
+    "host": "Hôte",
+    "port": "Port",
+    "protocol": "Protocole",
+    "search_placeholder": "Rechercher (utilisateur, action, détail…)",
+    "entries": "{{filtered}} / {{total}} entrée(s)",
+    "no_results": "Aucun résultat pour cette recherche",
+    "no_entries": "Aucune entrée",
+    "saved": "✓ Enregistré",
+    "col": {
+      "timestamp": "Horodatage",
+      "user": "Utilisateur",
+      "action": "Action",
+      "detail": "Détail"
+    },
+    "actions": {
+      "app_access": "Accès",
+      "app_create": "Création",
+      "app_update": "Modification",
+      "app_delete": "Suppression",
+      "app_bulk_update": "Modif. groupée",
+      "app_import_csv": "Import CSV",
+      "backup_export": "Export config",
+      "backup_import": "Import config",
+      "settings_update": "Paramètres",
+      "settings_logo_upload": "Logo site",
+      "settings_background_upload": "Fond site",
+      "auth_oidc_login": "Connexion OIDC",
+      "auth_saml_login": "Connexion SAML",
+      "auth_local_login": "Connexion locale",
+      "auth_logout": "Déconnexion"
+    },
+    "detail": {
+      "bulk_update": "{{count}} vignette(s) — {{fields}}",
+      "import_csv": "{{count}} importée(s)",
+      "import_csv_errors": ", {{count}} erreur(s)",
+      "parts": {
+        "tiles": "{{count}} vignette(s)",
+        "categories": "{{count}} catégorie(s)",
+        "images": "{{count}} image(s)"
+      }
+    }
+  },
+  "system": {
+    "load_error": "Impossible de charger les informations système",
+    "retry": "Réessayer",
+    "status_ok": "Système opérationnel",
+    "status_error": "Problème détecté",
+    "uptime": "Uptime : {{h}}h {{m}}m",
+    "refresh": "↻ Actualiser",
+    "refreshing": "Actualisation…",
+    "card": {
+      "application": "Application",
+      "database": "Base de données",
+      "backups": "Sauvegardes",
+      "security": "Sécurité / CVE",
+      "images": "Images déployées"
+    },
+    "db": {
+      "reachable": "Joignable",
+      "offline": "Hors-ligne",
+      "primary": "Primary (écriture OK)",
+      "replica": "Replica (lecture seule)",
+      "migrations": "Migrations appliquées",
+      "error_hint": "Piste : sudo docker compose logs patroni"
+    },
+    "backup": {
+      "ok": "Sauvegarde enregistrée",
+      "none": "Aucune sauvegarde enregistrée",
+      "last": "Dernière sauvegarde",
+      "run_hint": "Exécuter : ops/backup.sh",
+      "schedule_hint": "Planifier : sudo ops/install-cron.sh"
+    },
+    "cve": {
+      "none_critical": "Aucune HIGH/CRITICAL",
+      "recorded": "Scan enregistré",
+      "none": "Aucun scan CVE enregistré",
+      "last": "Dernier scan",
+      "sources": "Sources",
+      "run_hint": "Exécuter : ops/scan.sh",
+      "scan_desc": "Le scan compare les images déployées aux CVE connues (Trivy + npm audit).",
+      "nofix_title": "Sans correctif à ce jour : {{critical}} CRITICAL · {{high}} HIGH",
+      "nofix_desc": "Aucune version corrigée n'est publiée pour ces vulnérabilités. Évaluez votre exposition et relancez régulièrement le scan pour repérer les mises à jour des éditeurs.",
+      "nofix_count": "Sans correctif : {{critical}} sur {{totalCritical}} CRITICAL · {{high}} sur {{totalHigh}} HIGH",
+      "list_title": "Détail des vulnérabilités",
+      "list_missing": "Pas de détail dans ce résultat : relancez ops/scan.sh.",
+      "search": "Rechercher : CVE, composant, paquet…",
+      "nofix_only": "Sans correctif uniquement",
+      "shown": "{{shown}} entrées sur {{total}}",
+      "col_id": "Identifiant",
+      "col_severity": "Sévérité",
+      "col_component": "Composant",
+      "col_package": "Paquet",
+      "col_installed": "Version affectée",
+      "col_fixed": "Corrigé dans",
+      "no_fix": "Aucun correctif",
+      "truncated": "Liste limitée à 300 entrées par composant.",
+      "actual_version": "Version réelle : {{version}}",
+      "actual_hint": "Suffixe Debian « +really » : c'est la version du code réellement installé. C'est elle qu'il faut comparer à la plage indiquée dans la fiche."
+    },
+    "images": {
+      "update_hint": "Pour mettre à jour : ops/update.sh"
+    },
+    "row": {
+      "version": "Version",
+      "build_date": "Date de build",
+      "commit": "Commit",
+      "node": "Node.js"
+    },
+    "cluster": {
+      "title": "Cluster",
+      "mode_standalone": "Standalone (1 nœud)",
+      "mode_cluster": "Haute disponibilité ({{nodes}} nœuds)",
+      "status_operational": "Opérationnel",
+      "status_degraded": "Dégradé : le service fonctionne, mais un point demande attention",
+      "status_down": "Hors service : la base ne peut pas accepter d'écritures de façon fiable",
+      "status_unknown": "Inconnu : Patroni est injoignable",
+      "standalone_hint": "Aucune redondance : si ce nœud s'arrête, le service s'arrête.",
+      "leader": "Leader base de données",
+      "etcd_summary": "etcd : {{healthy}}/{{total}} (quorum {{quorum}})",
+      "db_summary": "Membres base de données : {{up}}/{{total}}",
+      "app_summary": "Instances de l'application : {{up}}/{{total}}",
+      "col_node": "Nœud",
+      "col_app": "Application",
+      "col_etcd": "etcd",
+      "col_role": "Rôle base",
+      "col_state": "État base",
+      "col_lag": "Retard de réplication",
+      "up": "OK",
+      "down": "Injoignable",
+      "served_by": "a répondu à cette requête",
+      "served_by_hint": "Instance de l'application qui a servi cette page. Les requêtes sont réparties entre les nœuds : elle peut changer au rafraîchissement, et n'indique ni le nœud qui porte l'IP virtuelle ni le leader de la base.",
+      "lag_bytes": "{{bytes}} octets",
+      "lag_unknown": "inconnu",
+      "load_error": "Impossible de charger l'état du cluster",
+      "vip_note": "L'IP virtuelle keepalived tourne sur les hôtes et n'est pas vérifiée ici.",
+      "role_name": {
+        "leader": "Leader",
+        "standby_leader": "Leader de secours",
+        "replica": "Réplica",
+        "sync_standby": "Réplica synchrone"
+      },
+      "state": {
+        "running": "en fonctionnement",
+        "streaming": "réplication active",
+        "stopped": "arrêté",
+        "starting": "démarrage",
+        "creating_replica": "création du réplica",
+        "start_failed": "échec du démarrage",
+        "crashed": "planté"
+      },
+      "problem": {
+        "node_ip_mismatch": "NODE_IP ne correspond à aucun de NODE1_IP … NODE3_IP : vérifier le .env",
+        "patroni_unreachable": "API Patroni injoignable",
+        "no_leader": "Aucun leader de base de données",
+        "etcd_no_quorum": "Quorum etcd perdu ({{healthy}}/{{total}} sains)",
+        "etcd_member_count": "Le cluster etcd compte {{found}} membre(s), {{expected}} attendus",
+        "paused": "Patroni est en pause : pas de bascule automatique",
+        "no_fault_tolerance": "À 2 nœuds, la perte de l'un arrête etcd : utiliser 3 nœuds",
+        "etcd_down": "{{node}} : etcd injoignable",
+        "app_down": "{{node}} : application injoignable",
+        "db_missing": "{{node}} : absent du cluster de base de données",
+        "db_state": "{{node}} : état de la base « {{state}} »",
+        "db_lag": "{{node}} : réplication en retard ({{lag}})"
+      }
+    }
+  },
+  "groups": {
+    "placeholder": "Nom du groupe SSO…",
+    "add": "Ajouter",
+    "no_groups": "Aucun groupe → visible par tous les authentifiés"
+  }
+}

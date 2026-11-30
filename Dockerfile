@@ -1,0 +1,43 @@
+# ── Stage 1: frontend build ───────────────────────────────────────────────────
+# Digest-pinned image for reproducible builds.
+# To update: change both the tag AND the digest (ops/scan.sh reports CVEs).
+FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS frontend
+WORKDIR /build/frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+# ── Stage 2: backend dependencies ────────────────────────────────────────────
+# sharp 0.33+ uses pre-built binaries: no toolchain required.
+# pg (node-postgres) is pure JS: no compilation needed.
+FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS deps
+WORKDIR /app
+COPY backend/package*.json ./
+RUN npm ci --omit=dev
+
+# ── Stage 3: minimal runtime ──────────────────────────────────────────────────
+FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS runtime
+
+# Build metadata (injected by docker compose or ops/update.sh)
+# docker compose build --build-arg BUILD_DATE=2026-11-29 --build-arg BUILD_COMMIT=abc1234
+# Empty: the application shows the version of backend/package.json
+ARG BUILD_VERSION=
+ARG BUILD_DATE=unknown
+ARG BUILD_COMMIT=unknown
+ENV BUILD_VERSION=${BUILD_VERSION} \
+    BUILD_DATE=${BUILD_DATE} \
+    BUILD_COMMIT=${BUILD_COMMIT}
+
+# Package managers are not needed at runtime: removing them drops their CVEs
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+           /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
+
+RUN mkdir -p /app/data/certs && chown -R node:node /app
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY backend/ ./
+COPY --from=frontend /build/backend/public ./public
+USER node
+EXPOSE 3000
+CMD ["node", "src/server.js"]

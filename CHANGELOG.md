@@ -12,6 +12,14 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.0.5 — 2026-11-30
+
+### Changed
+- Continuous integration: the image scan blocks only on critical
+  vulnerabilities that have a published fix.
+- Dependabot no longer proposes major version upgrades.
+- No change to the application: nothing to redeploy.
+
 ## 1.0.4 — 2026-11-30
 
 ### Changed

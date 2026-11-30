@@ -45,13 +45,15 @@ jobs:
         run: |
           sudo docker compose build app patroni
 
+      # Blocking: only vulnerabilities that a published fix can solve. The others
+      # stay visible in the full report below and in the System panel.
       - name: Trivy scan — crispy-portal
         run: |
-          trivy image --exit-code 1 --severity CRITICAL --no-progress crispy-portal:latest
+          trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed --no-progress crispy-portal:latest
 
       - name: Trivy scan — crispy-portal-patroni
         run: |
-          trivy image --exit-code 1 --severity CRITICAL --no-progress crispy-portal-patroni:latest
+          trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed --no-progress crispy-portal-patroni:latest
 
       - name: Full HIGH+CRITICAL report (informational)
         run: |

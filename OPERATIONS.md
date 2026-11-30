@@ -34,6 +34,9 @@ This script:
 5. Checks that the app answers after deployment
 6. **Rolls back automatically** if it does not answer within 5 minutes
 
+To install a given released version on a node attached to the repository, use
+`sh ops/upgrade.sh vX.Y.Z` (see `DEPLOYMENT.md`, "Upgrading with git").
+
 > **In HA mode (3 nodes)**, do not use `update.sh`: its check goes through the
 > local HAProxy, which can answer thanks to another node even if this one has
 > failed. Follow `DEPLOYMENT.md`, "Updating a cluster": one node at a time,
@@ -446,6 +449,22 @@ Pipeline:
    - If not: **automatic rollback** to `crispy-portal:rollback`, then a check
 
 > **In HA mode**, follow `DEPLOYMENT.md`, "Updating a cluster", instead.
+
+---
+
+### `ops/upgrade.sh` — Upgrade a node to a released version
+
+**When to use it:** standalone or cluster, on a node attached to the repository
+(setup: `DEPLOYMENT.md`, "Upgrading with git"). Run it without `sudo`.
+
+```bash
+sh ops/upgrade.sh v1.3.0          # asks for confirmation
+sh ops/upgrade.sh v1.3.0 --yes    # no question
+```
+
+Unlike `update.sh`, which rebuilds the code already on the machine, it fetches the
+requested version, works in a cluster (one node at a time, never the leader) and
+does not roll back by itself: it prints the commands.
 
 ---
 

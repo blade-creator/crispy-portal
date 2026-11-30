@@ -12,6 +12,13 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.3.0 — 2026-11-30
+
+### Added
+- `ops/upgrade.sh vX.Y.Z`: upgrades a node to a released version fetched with
+  git, standalone or cluster (one node at a time), with checks, backup, rollback
+  point and health check. One-time setup in `DEPLOYMENT.md`, "Upgrading with git".
+
 ## 1.2.1 — 2026-11-30
 
 ### Fixed

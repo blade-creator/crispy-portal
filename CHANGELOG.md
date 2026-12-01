@@ -12,6 +12,15 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## Unreleased
+
+### Documentation
+- Administration guide: user portal, tile reordering (arrows, not drag and drop),
+  filters, bulk actions, CSV import, System tab, audit actions, SSO group checks,
+  local account troubleshooting.
+- Operations guide: current sign-in limits, `ops/install.sh firewall`.
+- README, contributing guide and `.env.example` brought up to date.
+
 ## 1.6.0 — 2026-12-01
 
 Local administrator accounts with two-step verification. Rebuild required; the

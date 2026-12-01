@@ -48,6 +48,8 @@ npm install
 DATABASE_URL=postgresql://dashboard:password@localhost:5432/dashboard \
   SESSION_SECRET=dev-secret-32-chars-min-xxxxxxxx \
   APP_SECRET_KEY=dev-key-32-chars-min-xxxxxxxxxx \
+  ADMIN_BOOTSTRAP_EMAIL=admin@example.com \
+  ADMIN_BOOTSTRAP_PASSWORD=dev-temporary-password \
   npm run dev
 
 # Terminal 2 — frontend
@@ -55,7 +57,15 @@ cd frontend
 npm install
 npm run dev
 # Open http://localhost:5173
+# First administrator: http://localhost:5173/debug-admin
 ```
+
+### Tests
+
+Continuous integration (`.github/workflows/ci.yml`) runs `npm audit`, builds and
+scans the images, then runs `ops/smoke.sh` and
+`.github/tests/local-admins.js` (local administrator accounts) against a fresh
+stack. The latter modifies the accounts: never run it on a real installation.
 
 ### Project layout
 
@@ -63,7 +73,8 @@ npm run dev
 |-----------|----------|
 | `backend/src/routes/` | Express route handlers |
 | `backend/src/auth/` | OIDC and SAML providers |
-| `backend/src/lib/` | Crypto, audit, rate-limit store |
+| `backend/src/lib/` | Crypto, audit, rate limits, local accounts, TOTP, outbound address checks |
+| `backend/src/db/migrations/` | SQL migrations, applied in order at startup |
 | `frontend/src/pages/` | Login, Dashboard, Admin, DebugAdmin |
 | `frontend/src/components/` | Reusable UI components |
 | `frontend/src/locales/` | i18n catalogs (en.json, fr.json) |

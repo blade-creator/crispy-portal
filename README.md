@@ -10,11 +10,12 @@ A self-hosted application portal with SSO authentication (OIDC/SAML), tile manag
 ## Features
 
 - **SSO authentication** — OIDC (Keycloak, Authentik, Entra ID…) and SAML 2.0
-- **Tile management** — add, reorder, categorise shortcuts with logos and group-based access control
+- **Local administrator accounts** — emergency access without SSO, mandatory two-step verification (TOTP), recovery codes, brute-force protection
+- **Tile management** — add, reorder, categorise shortcuts with logos and group-based access control; bulk actions and CSV import; per-user favorites
 - **Bilingual UI** — English/French language switcher (EN by default)
-- **High availability** — 3-node Patroni/etcd cluster + keepalived VIP (optional)
+- **High availability** — 3-node Patroni/etcd cluster + keepalived VIP (optional), with a firewall for the cluster ports
 - **TLS** — terminated by an external reverse proxy (Traefik, Nginx…) or by the bundled HAProxy
-- **Ops tooling** — `ops/doctor.sh`, `ops/backup.sh`, `ops/scan.sh` (Trivy + npm audit), `ops/update.sh` with automatic rollback
+- **Ops tooling** — `ops/doctor.sh`, `ops/backup.sh`, `ops/restore.sh`, `ops/admin.sh`, `ops/scan.sh` (Trivy + npm audit), `ops/update.sh` with automatic rollback
 - **Audit log** — every login, tile access, and admin action is recorded; optional Syslog forwarding
 - **Config backup/restore** — encrypted JSON export/import (AES-256 via `APP_SECRET_KEY`)
 

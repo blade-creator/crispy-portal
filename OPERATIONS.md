@@ -209,23 +209,19 @@ Solution: the current version of `backup.sh` no longer loads `.env` — if the
 problem comes back after editing the script by hand, check that no `source .env`
 or `. .env` without `|| true` has been reintroduced.
 
-### Login: "Unexpected token 'T', Too many requests is not valid JSON"
+### Login: "Too many login attempts"
 
-Symptom: after several login attempts, the page shows
-`Unexpected token 'T', Too many r… is not valid JSON`.
+Local sign-in accepts 10 failed attempts per address, and 50 in total, every
+15 minutes. Separately, all sign-in addresses (`/auth/…`) accept 20 requests per
+minute per address. Wait for the window to end.
 
-Cause: the rate limiter reached its limit (10 attempts / 15 min) and returned a
-plain text body `Too many requests` instead of JSON.
+This limit is not the account lock (`ops/admin.sh unlock <email>`, see below).
 
-Immediate fix (resets all attempt counters):
+To reset all the counters at once, on the node holding the database leader:
 ```bash
 sudo docker compose exec patroni psql -U postgres -d dashboard \
   -c "DELETE FROM rate_limit_hits;"
 ```
-
-> The current version returns a `{"error":"..."}` JSON on 429 responses, and the
-> login form shows a readable message. This manual workaround remains useful if the
-> counters do not reset after the 15-minute window expires.
 
 ### System panel: scan or backup marker missing
 
@@ -522,6 +518,7 @@ ops/install.sh check              # pre-start checks
 ops/install.sh start              # starts and follows the startup
 ops/install.sh status             # state of each node
 ops/install.sh vip [--print-only] # virtual IP (keepalived), after confirmation
+ops/install.sh firewall [--remove] # reserve the cluster ports to the nodes
 ```
 
 `check` verifies `.env`, Docker, the ports, the reachability of the other nodes,
@@ -559,4 +556,5 @@ crontab -l | grep -v 'ops/backup.sh' | crontab -   # uninstall
 | Safe update | `ops/update.sh` |
 | CVE scan | `ops/scan.sh` |
 | Backup / restore | `ops/backup.sh` · `ops/restore.sh` |
+| Local administrator recovery | `ops/admin.sh` |
 | `.env` validation | `ops/check-env.sh` |

@@ -4,8 +4,14 @@ This guide covers day-to-day use of the web interface. For server installation a
 operations, see `DEPLOYMENT.md`.
 
 Admin access is reserved for users whose SSO groups include one of the configured
-**admin groups**, and for the **local accounts** (section 8). The administration
+**admin groups**, and for the **local accounts** (section 9). The administration
 panel opens from its icon in the top bar (route `/admin`).
+
+## The portal (all users)
+
+- **All** and **Favorites** tabs: the star shown when hovering a tile adds it to
+  the user's own favorites.
+- Language switcher **EN / FR** (English by default).
 
 ---
 
@@ -48,8 +54,17 @@ Callback (ACS) URL to declare on the IdP side:
 List of the groups whose members get admin rights. A user is an admin if one of
 their SSO groups appears in this list.
 
-> First check which groups your IdP actually returns: setting
-> `OIDC_DEBUG_CLAIMS=1` temporarily shows the received claims.
+> **Set at least one admin group**: matching the email of
+> `ADMIN_BOOTSTRAP_EMAIL` does not make an SSO user an admin.
+>
+> To check which groups your IdP actually returns: `/auth/me/claims` shows the
+> groups (and, with OIDC, all the claims) of the signed-in administrator. For a
+> user who gets no admin rights, with OIDC, set `OIDC_DEBUG_CLAIMS=1` in `.env`
+> (temporarily): the groups received at each sign-in appear in the application
+> logs.
+
+The **Discover** button refuses addresses of the server itself (loopback),
+link-local and cloud metadata addresses. Private network addresses are allowed.
 
 ---
 
@@ -63,7 +78,15 @@ their SSO groups appears in this list.
   authenticated users. With one or more groups → visible to their members only.
   Filtering is done **on the server**: a forbidden tile never appears in the
   network response.
-- **Reordering**: drag and drop (the order is saved).
+- **Reordering**: the ↑ and ↓ arrows (the order is saved).
+- **Finding tiles**: filters by name, URL and category; click a column title to
+  sort the list.
+- **Bulk actions**: tick several tiles to change their category, groups (replace,
+  add or remove) or logo, or to delete them.
+- **CSV import**: download the **CSV Template**, fill it in, then **Import CSV**.
+  Separate several groups with `|`. A category must already exist, otherwise the
+  tile is imported without one. Import adds tiles; it does not update existing
+  ones. Rejected lines are listed with the reason.
 
 Administrators see **all** tiles, regardless of group rules.
 
@@ -84,8 +107,10 @@ category does not delete its tiles (they move back to "General").
 - **Site**: title, logo (≤ 5 MB), background (plain colour or image ≤ 25 MB),
   accent colour.
 - **Login page**: card background colour and opacity, border colour, title colour,
-  colour and label of the SSO button.
-- **Tiles / bar**: colours and opacity of the tiles and of the top bar.
+  colour and label of the SSO button, subtitle. Leave the label or the subtitle
+  empty to show the default text in the visitor's language.
+- **Tiles / bar**: colours and opacity of the tiles and of the top bar, size of
+  the tile logos.
 
 ---
 
@@ -95,7 +120,9 @@ category does not delete its tiles (they move back to "General").
 
 - **Export**: downloads the encrypted configuration (`.json.enc`).
 - **Import**: replaces the whole current configuration. The same `APP_SECRET_KEY`
-  is required to decrypt the SSO secrets.
+  is required to decrypt the SSO secrets. The users' favorites are cleared.
+
+The export contains neither the local accounts nor the audit log.
 
 See `DEPLOYMENT.md`, section "Backup and restore", for the complete strategy.
 
@@ -117,15 +144,40 @@ the `cert.pem` / `key.pem` pair (native mode).
 
 **Audit** tab: the last 100 administrative actions (who / what / when). The same
 events are written as JSON to the container's standard output and can be forwarded
-to a **syslog** collector (host, port, UDP/TCP).
+to a **syslog** collector (host, port, UDP/TCP). Loopback, link-local and cloud
+metadata addresses are refused as a destination.
 
-Recorded actions: creation, change and deletion of tiles and categories, settings
-updates, certificate upload, TLS mode change, configuration export and import,
-logins and logouts.
+Recorded actions:
+
+- tiles opened by users, and creation, change, deletion, bulk change and CSV
+  import of tiles;
+- categories, settings, logo and background changes;
+- certificate upload, TLS mode change, configuration export and import;
+- SSO and local sign-ins, sign-outs;
+- local accounts: failed sign-ins, locks, recovery code used, verification set
+  up, and every management action (including `ops/admin.sh`).
+
+The columns can be sorted and searched.
 
 ---
 
-## 8. Local accounts
+## 8. System
+
+**System** tab (read-only), with a **Refresh** button:
+
+- **Cluster**: standalone or high availability, overall status, database leader,
+  and the state of the application, etcd and the database on each node (see
+  `DEPLOYMENT.md` §2.6).
+- **Application**, **Database**: version, build date, primary or replica, applied
+  migrations.
+- **Backups**: date of the last `ops/backup.sh` run.
+- **Security / CVE**: result of the last `ops/scan.sh` run, with the list of
+  vulnerabilities, searchable, and a filter for those without a fix.
+- **Deployed images**.
+
+---
+
+## 9. Local accounts
 
 Local accounts are administrators that do not depend on SSO, to keep access when
 the identity provider is down. They sign in at `/debug-admin` with a password
@@ -150,12 +202,16 @@ are included in database backups (`ops/backup.sh`).
 
 ---
 
-## 9. Common troubleshooting
+## 10. Common troubleshooting
 
 | Symptom | What to check |
 |---------|---------------|
 | "Access denied" after SSO login | The user belongs to no admin group. Check the groups returned by the IdP and the list of admin groups. |
-| Groups are not received | Wrong claim or attribute name. Set `OIDC_DEBUG_CLAIMS=1` to see the received claims, or check the mapper on the IdP side. |
+| Local sign-in: "incorrect credentials, or account temporarily locked" | Wrong password, or the account is locked: another administrator uses **Unlock**, or run `ops/admin.sh unlock <email>`. |
+| Verification code always refused | The clock of the phone or of a node is wrong. Check `timedatectl` on each node (NTP). |
+| Lost phone and no recovery code | Another administrator uses **Reset verification**, or run `ops/admin.sh reset-otp <email>`. |
+| "Too many login attempts" | Limit of failed attempts reached: wait 15 minutes (see `OPERATIONS.md`). |
+| Groups are not received | Wrong claim or attribute name. With OIDC, set `OIDC_DEBUG_CLAIMS=1` to see the received claims in the logs; also check the mapper on the IdP side. |
 | Immediate logout / login loop | Over HTTPS, `SECURE_COOKIES` must be `true`; over HTTP, `false`. |
 | SSO callback error (invalid URL) | Set `APP_BASE_URL` and declare the exact callback URL on the IdP side. |
 | "File too large" on upload | Limits: logos 5 MB, background 25 MB, certificates 64 KB. |

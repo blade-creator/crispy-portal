@@ -14,7 +14,7 @@ The version shown by the application comes from `backend/package.json`
 
 ## 1.8.0 — 2026-12-01
 
-New look of the portal, steps 1 and 2 of the redesign. Rebuild required; no
+New look of the portal and of every administration screen. Rebuild required; no
 database migration. Sign-in, routes and permissions work as before.
 
 ### Upgrade notes
@@ -35,8 +35,14 @@ database migration. Sign-in, routes and permissions work as before.
 - **Appearance** screen: name, logo, logo size, structure and accent colours,
   page background, welcome banner, sign-in subtitle and button label, with a
   preview. Colours are adjusted to stay readable.
-
-The other administration screens keep their former look, in a dark frame.
+- The other eight administration screens (Tiles, Categories, Authentication,
+  Local accounts, HTTPS / Certificate, Backup, Audit, System) now share the look
+  of **Appearance**: white cards on cream, 48 px fields, amber primary button,
+  secondary buttons with a navy border, status pills and banners with an icon
+  and a text, technical values in IBM Plex Mono, wider tables. Presentation only:
+  no behaviour, text or translation changed.
+- The active sidebar item no longer shows a white outline after a click; the
+  outline remains for keyboard navigation.
 
 ## 1.7.1 — 2026-12-01
 

@@ -448,8 +448,11 @@ another port to port 443 of the portal (for example 8443 → `<VIP_IP>:443`), th
 
 - set **Public HTTPS port** to that port in the HTTPS tab, from a page opened on
   `https://<name>:8443/admin`, before enabling the redirect;
-- include the port in `APP_BASE_URL` (`https://<name>:8443`) and in the callback
-  URL declared on the identity provider;
+- include the port in `APP_BASE_URL` (`https://<name>:8443`), then recreate the
+  container on every node (`sudo docker compose up -d --force-recreate app`), and
+  declare the callback URLs with the port on the identity provider. Without the
+  port, SSO sends the browser back to port 443. The HTTP → HTTPS redirect is a
+  separate setting (**Public HTTPS port**);
 - if the other application sends **HSTS** for the same name (or a parent domain
   does), browsers apply it to every port: the portal then needs a certificate
   they trust, or another name.

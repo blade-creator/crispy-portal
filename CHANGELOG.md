@@ -43,7 +43,8 @@ database migration. Sign-in, routes and permissions work as before.
   no behaviour, text or translation changed.
 - `ops/doctor.sh` warns when `APP_BASE_URL` in `.env` differs from the value the
   running application uses (a `restart` does not re-read `.env`); the HTTPS
-  documentation now says to recreate the container.
+  documentation now says to recreate the container and to include the public
+  port in `APP_BASE_URL` when it is not 443.
 - The active sidebar item no longer shows a white outline after a click; the
   outline remains for keyboard navigation.
 

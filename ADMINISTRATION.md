@@ -56,6 +56,12 @@ callback (ACS) URL `https://<your-domain>/auth/saml/callback` (POST binding) and
 the Entity ID / audience, which is the Issuer field. Use the e-mail as Name ID
 and sign the assertions.
 
+**Portal metadata.** The portal also publishes its own SAML metadata (SP) at
+`https://<your-domain>/auth/saml/metadata`, without sign-in. Give this address to
+the IdP (Keycloak: *Import client*, ADFS: *Add a relying party trust*, Entra ID:
+upload the file), or open it and save the XML file. It carries the Entity ID and
+the callback URL, so nothing has to be typed on the IdP side.
+
 > **Security:** keep "Require SAML assertion signing" enabled. When it is
 > disabled, assertions are no longer verified cryptographically. In that case the
 > IdP certificate can be left empty.

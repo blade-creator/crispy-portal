@@ -235,6 +235,7 @@
       "import_file": "Or choose the metadata file (XML)",
       "import_ok": "Metadata read: {{entity}}. Sign-in address and {{count}} certificate(s) filled in; check them, then save.",
       "idp_title": "Configuration on the identity provider (SP values)",
+      "idp_metadata": "Service provider metadata (address to import on the IdP, or open it to save the file)",
       "idp_acs": "Assertion Consumer Service URL (ACS, POST binding)",
       "idp_entity": "Entity ID / Audience (the SP Issuer below)",
       "idp_notes": "Name ID format: email. Sign the assertions (required unless disabled below). Add an attribute or group mapper named like the \"Groups attribute\" below."

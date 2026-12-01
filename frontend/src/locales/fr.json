@@ -235,6 +235,7 @@
       "import_file": "Ou choisir le fichier de métadonnées (XML)",
       "import_ok": "Métadonnées lues : {{entity}}. Adresse de connexion et {{count}} certificat(s) renseignés ; vérifiez-les puis enregistrez.",
       "idp_title": "Configuration côté fournisseur d'identité (valeurs du SP)",
+      "idp_metadata": "Métadonnées du fournisseur de service (adresse à importer côté IdP, ou ouvrez-la pour enregistrer le fichier)",
       "idp_acs": "Assertion Consumer Service URL (ACS, binding POST)",
       "idp_entity": "Entity ID / Audience (le SP Issuer ci-dessous)",
       "idp_notes": "Format du Name ID : email. Signer les assertions (obligatoire sauf désactivation ci-dessous). Ajouter un mapper d'attribut ou de groupes nommé comme le « Groups attribute » ci-dessous."

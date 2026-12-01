@@ -50,6 +50,15 @@ router.post('/saml/callback', express.urlencoded({ extended: false }), async (re
   }
 });
 
+// Public on purpose: the identity provider fetches it, and it holds nothing secret
+router.get('/saml/metadata', async (req, res) => {
+  try {
+    res.type('application/xml').send(await samlProvider.buildMetadata(req));
+  } catch (err) {
+    serverError(res, err);
+  }
+});
+
 // ── Local administrators ──────────────────────────────────────────────────────
 router.use('/local', express.json(), require('./local-auth'));
 

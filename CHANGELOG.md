@@ -23,6 +23,8 @@ database migration.
   certificate(s) are filled in; nothing is saved until you save, and every field
   can still be entered by hand. The certificate field now accepts several
   certificates (key rollover).
+- **SAML: the portal's own metadata** published at `/auth/saml/metadata`, to be
+  imported by the identity provider instead of typing the values.
 - **SAML: values to declare on the identity provider** (ACS URL, Entity ID) with
   copy buttons, as for OIDC.
 

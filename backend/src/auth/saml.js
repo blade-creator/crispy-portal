@@ -16,19 +16,20 @@ function idpCertificates(value) {
   return value || SAML_CERT_PLACEHOLDER;
 }
 
-async function buildSamlInstance(callbackUrl) {
+async function buildSamlInstance(callbackUrl, { metadataOnly = false } = {}) {
   const s = await getSettings(['saml_entrypoint', 'saml_issuer', 'saml_cert', 'saml_want_assertions_signed']);
-  if (!s.saml_entrypoint) throw new Error('SAML not configured');
+  // The metadata describes this portal (the SP): it must be available before the IdP is configured
+  if (!s.saml_entrypoint && !metadataOnly) throw new Error('SAML not configured');
 
   const wantSigned = s.saml_want_assertions_signed !== '0';
-  if (wantSigned && !s.saml_cert) {
+  if (wantSigned && !s.saml_cert && !metadataOnly) {
     throw new Error('IdP certificate (saml_cert) is required when assertion signing is enforced');
   }
 
   const issuer = s.saml_issuer || 'crispy-portal';
   return new SAML({
     callbackUrl,
-    entryPoint: s.saml_entrypoint,
+    entryPoint: s.saml_entrypoint || 'https://idp.invalid/',
     issuer,
     idpCert: idpCertificates(s.saml_cert),
     // The assertion must be addressed to this service (its entity ID)
@@ -69,6 +70,12 @@ class SamlProvider extends AuthProvider {
       name: profile.displayName || profile.cn || profile.email || profile.nameID,
       groups,
     };
+  }
+
+  // This portal's own metadata (SP), for identity providers that import it
+  async buildMetadata(req) {
+    const saml = await buildSamlInstance(this._callbackUrl(req), { metadataOnly: true });
+    return saml.generateServiceProviderMetadata(null, null);
   }
 
   buildLogoutUrl(_req) { return null; }

@@ -76,6 +76,7 @@ function SamlSpConfig({ settings, t }) {
   return (
     <div className="note space-y-3">
       <p className="eyebrow">{t('auth.saml.idp_title')}</p>
+      <CopyLine label={t('auth.saml.idp_metadata')} value={`${origin}/auth/saml/metadata`} copyTitle={t('auth.copy_title')} />
       <CopyLine label={t('auth.saml.idp_acs')} value={`${origin}/auth/saml/callback`} copyTitle={t('auth.copy_title')} />
       <CopyLine label={t('auth.saml.idp_entity')} value={settings.saml_issuer || 'crispy-portal'} copyTitle={t('auth.copy_title')} />
       <p className="text-[13px]">{t('auth.saml.idp_notes')}</p>

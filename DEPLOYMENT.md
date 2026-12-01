@@ -553,6 +553,12 @@ sudo docker compose up -d
 sh ops/install.sh status
 sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
 ```
+⏳ **Wait a little before concluding.** After the restart, the node needs some time
+to come back: just after `up -d`, `status` can report it as not ready, and
+`patronictl` may not show the final state yet. Run the two commands again until the
+result is the expected one. If it still is not after several minutes, look at the
+logs (`sudo docker compose logs --tail=50`).
+
 Expected: all 3 nodes ready, 1 Leader and 2 Replica `streaming`. Otherwise, do not
 continue.
 

@@ -4,10 +4,12 @@ import { useUser } from '../App'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 import { MIN_PASSWORD } from './LocalLoginForm'
+import { StatusBanner, StatusPill } from './Status'
 
-const inputClass = 'w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500'
-const smallButton = 'px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs text-slate-300 hover:text-white transition-colors'
-const primaryButton = 'px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg text-sm font-medium text-white transition-colors'
+const inputClass = 'field'
+const smallButton = 'btn-secondary btn-sm'
+const primaryButton = 'btn-primary'
+const labelClass = 'field-label'
 
 // 20 random characters, without the look-alikes (0/O, 1/l/I)
 function temporaryPassword() {
@@ -27,8 +29,8 @@ function PasswordInput({ value, onChange }) {
   return (
     <div className="flex gap-2">
       <input value={value} onChange={(e) => onChange(e.target.value)} required minLength={MIN_PASSWORD}
-        autoComplete="off" className={`${inputClass} font-mono`} />
-      <button type="button" onClick={() => onChange(temporaryPassword())} className={`${smallButton} flex-shrink-0`}>
+        autoComplete="off" className={`${inputClass} tech`} />
+      <button type="button" onClick={() => onChange(temporaryPassword())} className="btn-secondary flex-shrink-0">
         {t('local_admins.generate')}
       </button>
     </div>
@@ -94,53 +96,53 @@ export default function LocalAdminsPanel() {
     }
   }
 
-  if (!data) return error ? <p className="text-red-400 text-sm">{error}</p> : <p className="text-slate-500 text-sm">{t('common.loading')}</p>
+  if (!data) return error ? <StatusBanner tone="danger" role="alert">{error}</StatusBanner> : <p className="hint">{t('common.loading')}</p>
 
   const date = (value) => new Date(value).toLocaleString(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
   const onlyOne = data.admins.length <= 1
 
   return (
-    <div className="space-y-8">
-      <p className="text-sm text-slate-400">{t('local_admins.intro')}</p>
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+    <div className="space-y-5">
+      <p className="text-sm text-text-muted">{t('local_admins.intro')}</p>
+      {error && <StatusBanner tone="danger" role="alert">{error}</StatusBanner>}
 
-      <section className="space-y-2">
+      <section className="space-y-3">
         {data.admins.map((a) => (
-          <div key={a.id} className="p-3 bg-slate-900 border border-slate-800 rounded-xl">
+          <div key={a.id} className="card !p-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-white text-sm truncate">
-                  {a.email}
-                  {user.local?.id === a.id && <span className="ml-2 text-xs text-slate-500">({t('local_admins.you')})</span>}
+                <p className="font-semibold text-sm truncate">
+                  <span className="tech text-[13px]">{a.email}</span>
+                  {user.local?.id === a.id && <span className="ml-2 text-[13px] font-normal text-text-muted">({t('local_admins.you')})</span>}
                 </p>
-                <p className="text-xs text-slate-500 truncate">
+                <p className="text-[13px] text-text-muted">
                   {a.name && `${a.name} · `}
                   {a.last_login_at ? t('local_admins.last_login', { date: date(a.last_login_at) }) : t('local_admins.never')}
                   {a.totp_enabled && ` · ${t('local_admins.codes_left', { count: a.recovery_codes_left })}`}
                 </p>
-                <div className="flex flex-wrap gap-1 mt-1 text-[11px]">
-                  <span className={`px-1.5 py-px rounded ${a.totp_enabled ? 'bg-green-900/40 text-green-300' : 'bg-amber-900/40 text-amber-300'}`}>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  <StatusPill tone={a.totp_enabled ? 'success' : 'warning'}>
                     {a.totp_enabled ? t('local_admins.otp_on') : t('local_admins.otp_pending')}
-                  </span>
-                  {a.must_change_password && <span className="px-1.5 py-px rounded bg-amber-900/40 text-amber-300">{t('local_admins.temporary_password')}</span>}
-                  {a.locked && <span className="px-1.5 py-px rounded bg-red-900/50 text-red-300">{t('local_admins.locked_until', { date: date(a.locked_until) })}</span>}
+                  </StatusPill>
+                  {a.must_change_password && <StatusPill tone="warning">{t('local_admins.temporary_password')}</StatusPill>}
+                  {a.locked && <StatusPill tone="danger" icon="lock">{t('local_admins.locked_until', { date: date(a.locked_until) })}</StatusPill>}
                 </div>
               </div>
-              <div className="flex flex-wrap gap-1">
-                {a.locked && <button disabled={busy} onClick={() => run(() => api.unlockLocalAdmin(a.id))} className={`${smallButton} !bg-red-900/40`}>{t('local_admins.unlock')}</button>}
+              <div className="flex flex-wrap gap-2">
+                {a.locked && <button disabled={busy} onClick={() => run(() => api.unlockLocalAdmin(a.id))} className={smallButton}>{t('local_admins.unlock')}</button>}
                 <button disabled={busy} onClick={() => setResetting({ id: a.id, password: '' })} className={smallButton}>{t('local_admins.reset_password')}</button>
                 {a.totp_enabled && <button disabled={busy} onClick={() => resetOtp(a)} className={smallButton}>{t('local_admins.reset_otp')}</button>}
                 <button disabled={busy || onlyOne} title={onlyOne ? t('local_admins.last_one') : undefined} onClick={() => remove(a)}
-                  className={`${smallButton} hover:!text-red-400 disabled:opacity-40`}>{t('common.delete')}</button>
+                  className="btn-danger btn-sm">{t('common.delete')}</button>
               </div>
             </div>
             {resetting?.id === a.id && (
-              <form onSubmit={(e) => resetPassword(e, a)} className="mt-3 pt-3 border-t border-slate-800 space-y-2">
-                <label className="block text-xs text-slate-400">{t('local_admins.temporary_label', { count: MIN_PASSWORD })}</label>
+              <form onSubmit={(e) => resetPassword(e, a)} className="mt-4 pt-4 border-t border-border space-y-3">
+                <label className={labelClass}>{t('local_admins.temporary_label', { count: MIN_PASSWORD })}</label>
                 <PasswordInput value={resetting.password} onChange={(password) => setResetting({ id: a.id, password })} />
                 <div className="flex gap-2">
-                  <button type="submit" disabled={busy} className={primaryButton}>{t('common.apply')}</button>
-                  <button type="button" onClick={() => setResetting(null)} className={smallButton}>{t('common.cancel')}</button>
+                  <button type="submit" disabled={busy} className="btn-secondary">{t('common.apply')}</button>
+                  <button type="button" onClick={() => setResetting(null)} className="btn-secondary">{t('common.cancel')}</button>
                 </div>
               </form>
             )}
@@ -148,23 +150,23 @@ export default function LocalAdminsPanel() {
         ))}
 
         {adding ? (
-          <form onSubmit={create} className="p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-3">
+          <form onSubmit={create} className="card space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">Email</label>
+              <label className={labelClass}>Email</label>
               <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="off" className={inputClass} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">{t('local_admins.name')}</label>
+              <label className={labelClass}>{t('local_admins.name')}</label>
               <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">{t('local_admins.temporary_label', { count: MIN_PASSWORD })}</label>
+              <label className={labelClass}>{t('local_admins.temporary_label', { count: MIN_PASSWORD })}</label>
               <PasswordInput value={form.password} onChange={(password) => setForm({ ...form, password })} />
-              <p className="text-xs text-slate-500 mt-1">{t('local_admins.temporary_hint')}</p>
+              <p className="hint mt-1.5">{t('local_admins.temporary_hint')}</p>
             </div>
             <div className="flex gap-2">
               <button type="submit" disabled={busy} className={primaryButton}>{t('common.create')}</button>
-              <button type="button" onClick={() => setAdding(false)} className={smallButton}>{t('common.cancel')}</button>
+              <button type="button" onClick={() => setAdding(false)} className="btn-secondary">{t('common.cancel')}</button>
             </div>
           </form>
         ) : (
@@ -190,25 +192,25 @@ function PolicyForm({ policy, limits, busy, onSave }) {
 
   const number = (key, label) => (
     <div>
-      <label className="block text-xs font-medium text-slate-400 mb-1">{label} ({limits[key][0]}–{limits[key][1]})</label>
+      <label className={labelClass}>{label} ({limits[key][0]}–{limits[key][1]})</label>
       <input type="number" required min={limits[key][0]} max={limits[key][1]} value={form[key]} disabled={!form.enabled}
-        onChange={(e) => set(key, e.target.value)} className={`${inputClass} max-w-[10rem] disabled:opacity-50`} />
+        onChange={(e) => set(key, e.target.value)} className={`${inputClass} !w-40`} />
     </div>
   )
 
   return (
-    <form onSubmit={submit} className="p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-3">
-      <h2 className="text-sm font-semibold text-white">{t('local_admins.policy.title')}</h2>
-      <label className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
+    <form onSubmit={submit} className="card space-y-4">
+      <h2 className="card-title">{t('local_admins.policy.title')}</h2>
+      <label className="flex items-center gap-2 min-h-11 text-sm cursor-pointer">
         <input type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />
         {t('local_admins.policy.enabled')}
       </label>
       {number('maxAttempts', t('local_admins.policy.max_attempts'))}
       {number('lockMinutes', t('local_admins.policy.lock_minutes'))}
-      <p className="text-xs text-slate-500">{t('local_admins.policy.hint')}</p>
+      <p className="hint">{t('local_admins.policy.hint')}</p>
       <div className="flex items-center gap-3">
-        <button type="submit" disabled={busy} className={primaryButton}>{t('common.save')}</button>
-        {saved && <span className="text-green-400 text-sm">{t('common.saved')}</span>}
+        <button type="submit" disabled={busy} className="btn-secondary">{t('common.save')}</button>
+        {saved && <StatusPill tone="success">{t('common.saved')}</StatusPill>}
       </div>
     </form>
   )

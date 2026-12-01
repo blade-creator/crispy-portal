@@ -5,7 +5,6 @@ const { validateConfig } = require('./lib/validate-config');
 validateConfig();   // fail-fast: exit(1) with a clear message if .env is invalid
 
 const express = require('express');
-const session = require('express-session');
 const ConnectPgSimple = require('connect-pg-simple')(session);
 const helmet = require('helmet');
 const compression = require('compression');
@@ -16,6 +15,7 @@ const https = require('./lib/https');
 const { serverError } = require('./lib/errors');
 const { checkLocalSession } = require('./auth/middleware');
 const localAdmins = require('./lib/local-admins');
+const { sessionByProtocol } = require('./lib/session');
 
 const app = express();
 
@@ -72,30 +72,17 @@ app.use('/api', (req, res, next) => {
 // ── Session ───────────────────────────────────────────────────────────────────
 const SESSION_MAX_AGE = parseInt(process.env.SESSION_MAX_AGE_HOURS || '8', 10) * 3600_000;
 
-const sessionStore = new ConnectPgSimple({
-  pool,
-  tableName: 'session',
-  createTableIfMissing: false,
-  pruneSessionInterval: 15 * 60,
-});
-function sessions(name, secure) {
-  const handler = session({
-    store: sessionStore,
-    secret: process.env.SESSION_SECRET,   // presence checked by validateConfig()
-    name,
-    resave: false,
-    saveUninitialized: false,
-    rolling: true,
-    cookie: { httpOnly: true, secure, sameSite: 'lax', maxAge: SESSION_MAX_AGE },
-  });
-  return (req, res, next) => { req.sessionCookieName = name; handler(req, res, next); };
-}
-// Over HTTPS the cookie is marked secure. It then needs its own name: a browser
-// refuses that a plain HTTP page replaces a secure cookie (sign-in loop).
-// SECURE_COOKIES=true forces secure cookies for every request.
-const plainSession = process.env.SECURE_COOKIES === 'true' ? null : sessions('sso.sid', false);
-const secureSession = sessions(plainSession ? 'sso.sids' : 'sso.sid', true);
-app.use((req, res, next) => (plainSession && !req.secure ? plainSession : secureSession)(req, res, next));
+app.use(sessionByProtocol({
+  createStore: (secure) => new ConnectPgSimple({
+    pool,
+    tableName: 'session',
+    createTableIfMissing: false,
+    pruneSessionInterval: secure ? 15 * 60 : false,   // one cleanup is enough
+  }),
+  secret: process.env.SESSION_SECRET,   // presence checked by validateConfig()
+  maxAge: SESSION_MAX_AGE,
+  forceSecure: process.env.SECURE_COOKIES === 'true',
+}));
 
 app.use(['/auth', '/api'], checkLocalSession);
 

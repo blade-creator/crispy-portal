@@ -8,6 +8,7 @@ const { encrypt } = require('../lib/crypto');
 const { log } = require('../lib/audit');
 const { serverError } = require('../lib/errors');
 const { resolveAllowed } = require('../lib/net-guard');
+const { parseIdpMetadata, MetadataError, MAX_BYTES } = require('../lib/saml-metadata');
 const { logoUpload, bgUpload, saveUpload } = require('../lib/upload');
 const sharp = require('sharp');
 
@@ -78,6 +79,31 @@ router.get('/public', async (req, res) => {
     res.json(result);
   } catch (err) {
     serverError(res, err);
+  }
+});
+
+// POST /api/settings/saml-metadata — reads an identity provider's metadata, from
+// its address (the "descriptor") or from the file's content. Nothing is saved:
+// the interface fills the form, the administrator checks it then saves.
+router.post('/saml-metadata', requireAdmin, async (req, res) => {
+  const { url, xml } = req.body || {};
+  try {
+    let text = xml;
+    if (!text) {
+      let target;
+      try { target = new URL(String(url || '').trim()); } catch { throw new MetadataError('Enter the address of the metadata'); }
+      if (!['http:', 'https:'].includes(target.protocol)) throw new MetadataError('The address must start with http:// or https://');
+      await resolveAllowed(target.hostname.replace(/^\[|\]$/g, ''));
+      const response = await fetch(target, { redirect: 'error', signal: AbortSignal.timeout(10000) });
+      if (!response.ok) throw new MetadataError(`The identity provider answered ${response.status}`);
+      text = await response.text();
+      if (text.length > MAX_BYTES) throw new MetadataError('The metadata is too large');
+    }
+    res.json(parseIdpMetadata(text));
+  } catch (err) {
+    // Reading failures are the administrator's to fix: explain, do not log as a server error
+    const message = err instanceof MetadataError ? err.message : `Could not read the metadata: ${err.message}`;
+    res.status(err instanceof MetadataError ? 400 : 502).json({ error: message });
   }
 });
 

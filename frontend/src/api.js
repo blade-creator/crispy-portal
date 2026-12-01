@@ -52,6 +52,7 @@ export const api = {
   getSettings: () => request('GET', '/api/settings'),
   updateSettings: (data) => request('PUT', '/api/settings', data),
   uploadLogo: (fd) => request('POST', '/api/settings/logo', fd),
+  readSamlMetadata: (data) => request('POST', '/api/settings/saml-metadata', data),
   uploadBackground: (fd) => request('POST', '/api/settings/background', fd),
 
   getTls: () => request('GET', '/api/tls'),

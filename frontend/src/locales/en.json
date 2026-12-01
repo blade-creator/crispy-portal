@@ -225,7 +225,19 @@
     "admin_groups_label": "Admin groups (one per line)",
     "saml": {
       "sign_label": "Require SAML assertion signing",
-      "sign_warning": "⚠️ Signature verification is disabled. Use only with a trusted IdP that does not sign assertions."
+      "sign_warning": "⚠️ Signature verification is disabled. Use only with a trusted IdP that does not sign assertions.",
+      "import_title": "Import the identity provider's metadata",
+      "import_hint": "Fills the sign-in address and the signing certificate below. You can still enter or correct them by hand.",
+      "import_url": "Metadata address (descriptor)",
+      "import_url_placeholder": "https://keycloak.example.com/realms/myrealm/protocol/saml/descriptor",
+      "import_fetch": "Fetch",
+      "import_fetching": "Fetching…",
+      "import_file": "Or choose the metadata file (XML)",
+      "import_ok": "Metadata read: {{entity}}. Sign-in address and {{count}} certificate(s) filled in; check them, then save.",
+      "idp_title": "Configuration on the identity provider (SP values)",
+      "idp_acs": "Assertion Consumer Service URL (ACS, POST binding)",
+      "idp_entity": "Entity ID / Audience (the SP Issuer below)",
+      "idp_notes": "Name ID format: email. Sign the assertions (required unless disabled below). Add an attribute or group mapper named like the \"Groups attribute\" below."
     },
     "breakglass_title": "Emergency access (breakglass)",
     "breakglass_desc": "If SSO is unavailable, local admin login remains available at /debug-admin. Note this in your runbook.",

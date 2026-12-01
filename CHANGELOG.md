@@ -12,6 +12,26 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.9.0 — 2026-12-02
+
+SAML configuration made easier, and a fix for tiles. Rebuild required; no
+database migration.
+
+### Added
+- **SAML: import the identity provider's metadata** from its address (the
+  `/descriptor` URL) or from the XML file. The entry point and the signing
+  certificate(s) are filled in; nothing is saved until you save, and every field
+  can still be entered by hand. The certificate field now accepts several
+  certificates (key rollover).
+- **SAML: values to declare on the identity provider** (ACS URL, Entity ID) with
+  copy buttons, as for OIDC.
+
+### Fixed
+- A tile could not be created or edited without a category (an empty category
+  was read as category 0 and refused by the database).
+- The emergency-access note of the Authentication screen showed its sentence
+  twice and misplaced `/debug-admin`.
+
 ## 1.8.1 — 2026-12-01
 
 The remaining administration screens get the new look. Rebuild required; no

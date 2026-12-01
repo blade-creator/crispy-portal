@@ -22,7 +22,9 @@ const AppSchema = z.object({
   logo_url: z.string().max(500).optional().default(''),
   open_new_tab: z.coerce.number().int().min(0).max(1).optional().default(1),
   sort_order: z.coerce.number().int().optional().default(0),
-  category_id: z.coerce.number().int().nullable().optional().default(null),
+  // The form sends an empty value for "no category": it must not become 0 (no such category)
+  category_id: z.preprocess((v) => (v === '' || v === 'null' || v === undefined ? null : v),
+    z.coerce.number().int().positive().nullable()).default(null),
   groups: z.array(z.string()).optional().default([]),
 });
 

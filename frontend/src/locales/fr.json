@@ -225,7 +225,19 @@
     "admin_groups_label": "Groupes administrateurs (un par ligne)",
     "saml": {
       "sign_label": "Exiger la signature des assertions SAML",
-      "sign_warning": "⚠️ La vérification de signature est désactivée. À n'utiliser qu'avec un IdP de confiance qui ne signe pas ses assertions."
+      "sign_warning": "⚠️ La vérification de signature est désactivée. À n'utiliser qu'avec un IdP de confiance qui ne signe pas ses assertions.",
+      "import_title": "Importer les métadonnées du fournisseur d'identité",
+      "import_hint": "Renseigne l'adresse de connexion et le certificat de signature ci-dessous. Vous pouvez toujours les saisir ou les corriger à la main.",
+      "import_url": "Adresse des métadonnées (descriptor)",
+      "import_url_placeholder": "https://keycloak.example.com/realms/myrealm/protocol/saml/descriptor",
+      "import_fetch": "Récupérer",
+      "import_fetching": "Récupération…",
+      "import_file": "Ou choisir le fichier de métadonnées (XML)",
+      "import_ok": "Métadonnées lues : {{entity}}. Adresse de connexion et {{count}} certificat(s) renseignés ; vérifiez-les puis enregistrez.",
+      "idp_title": "Configuration côté fournisseur d'identité (valeurs du SP)",
+      "idp_acs": "Assertion Consumer Service URL (ACS, binding POST)",
+      "idp_entity": "Entity ID / Audience (le SP Issuer ci-dessous)",
+      "idp_notes": "Format du Name ID : email. Signer les assertions (obligatoire sauf désactivation ci-dessous). Ajouter un mapper d'attribut ou de groupes nommé comme le « Groups attribute » ci-dessous."
     },
     "breakglass_title": "Accès de secours (breakglass)",
     "breakglass_desc": "En cas de panne SSO, la connexion admin locale reste disponible à /debug-admin. À noter dans votre runbook.",

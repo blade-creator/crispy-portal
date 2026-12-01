@@ -98,6 +98,11 @@ async function main() {
   expect(await third('GET', '/auth/me'), 401, 'no session before the new password');
   expect(await third('POST', '/auth/local/password', { newPassword: 'final-password-12345' }), 200, 'password chosen');
   expect(await third('GET', '/auth/me'), 200, 'session open');
+
+  // A tile without a category: the form sends an empty value
+  const tile = expect(await third('POST', '/api/apps', { name: 'No category', url: 'https://example.com', category_id: '' }), 201, 'tile without category');
+  expect(await third('PUT', `/api/apps/${tile.id}`, { name: 'No category', url: 'https://example.com', category_id: '' }), 200, 'tile update without category');
+  expect(await third('DELETE', `/api/apps/${tile.id}`), 204, 'tile deleted');
   expect(await second('DELETE', `/api/local-admins/${id}`), 204, 'delete');
   expect(await third('GET', '/auth/me'), 401, 'deletion ends the session');
 

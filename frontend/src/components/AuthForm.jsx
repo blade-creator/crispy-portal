@@ -3,6 +3,7 @@ import { api } from '../api'
 import { useTranslation } from 'react-i18next'
 import Icon from './Icons'
 import { StatusBanner } from './Status'
+import FileInput from './FileInput'
 
 const SAML_FIELDS = [
   { key: 'saml_entrypoint', label: 'IdP Entry Point', placeholder: 'https://keycloak.example.com/realms/myrealm/protocol/saml' },
@@ -65,6 +66,76 @@ function KeycloakConfig({ t }) {
           <p className="text-[13px] [&_span]:font-mono [&_span]:font-medium [&_span]:text-navy-800" dangerouslySetInnerHTML={{ __html: t('auth.keycloak.method_b_desc') }} />
         </div>
       </div>
+    </div>
+  )
+}
+
+// Values to declare on the identity provider (same idea as the Keycloak block of OIDC)
+function SamlSpConfig({ settings, t }) {
+  const origin = window.location.origin
+  return (
+    <div className="note space-y-3">
+      <p className="eyebrow">{t('auth.saml.idp_title')}</p>
+      <CopyLine label={t('auth.saml.idp_acs')} value={`${origin}/auth/saml/callback`} copyTitle={t('auth.copy_title')} />
+      <CopyLine label={t('auth.saml.idp_entity')} value={settings.saml_issuer || 'crispy-portal'} copyTitle={t('auth.copy_title')} />
+      <p className="text-[13px]">{t('auth.saml.idp_notes')}</p>
+    </div>
+  )
+}
+
+// Reads the identity provider's metadata (its address or its file) and fills the
+// form: nothing is saved until the administrator saves
+function SamlImport({ set, t }) {
+  const [url, setUrl] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState('')
+  const [error, setError] = useState('')
+  const [round, setRound] = useState(0)
+
+  const read = async (payload) => {
+    setBusy(true); setError(''); setDone('')
+    try {
+      const data = await api.readSamlMetadata(payload)
+      set('saml_entrypoint', data.entryPoint)
+      set('saml_cert', data.certificate)
+      setDone(t('auth.saml.import_ok', { entity: data.entityId || data.entryPoint, count: data.certificateCount }))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const fromFile = async (e) => {
+    const file = e.target.files[0]
+    if (!file) return
+    await read({ xml: await file.text() })
+    setRound((n) => n + 1)
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="card-title">{t('auth.saml.import_title')}</p>
+        <p className="hint mt-1">{t('auth.saml.import_hint')}</p>
+      </div>
+      <div>
+        <label htmlFor="saml_metadata_url" className="field-label">{t('auth.saml.import_url')}</label>
+        <div className="flex gap-2">
+          <input id="saml_metadata_url" type="url" value={url} onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (url.trim() && !busy) read({ url: url.trim() }) } }}
+            placeholder={t('auth.saml.import_url_placeholder')} className="field flex-1 tech" />
+          <button type="button" disabled={busy || !url.trim()} onClick={() => read({ url: url.trim() })} className="btn-secondary">
+            {busy ? t('auth.saml.import_fetching') : t('auth.saml.import_fetch')}
+          </button>
+        </div>
+      </div>
+      <div>
+        <p className="field-label">{t('auth.saml.import_file')}</p>
+        <FileInput key={round} accept=".xml,text/xml,application/xml" onChange={fromFile} disabled={busy} />
+      </div>
+      {error && <StatusBanner tone="danger" role="alert">{error}</StatusBanner>}
+      {done && <StatusBanner tone="success" role="status">{done}</StatusBanner>}
     </div>
   )
 }
@@ -254,7 +325,10 @@ export default function AuthForm() {
         {mode === 'oidc' ? (
           <OidcSection settings={settings} set={set} t={t} />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-5">
+            <SamlSpConfig settings={settings} t={t} />
+            <SamlImport set={set} t={t} />
+            <div className="space-y-4 border-t border-border pt-5">
             {SAML_FIELDS.map(({ key, label, placeholder, multiline }) => (
               <div key={key}>
                 <label className="field-label">{label}</label>
@@ -277,6 +351,7 @@ export default function AuthForm() {
                 )}
               </div>
             ))}
+            </div>
           </div>
         )}
       </section>
@@ -319,9 +394,9 @@ export default function AuthForm() {
         <StatusBanner tone="neutral" icon="key">
           <p className="text-sm font-semibold">{t('auth.breakglass_title')}</p>
           <p className="text-[13px] mt-0.5">
-            {t('auth.breakglass_desc').replace('/debug-admin', '')}
-            <code className="tech">/debug-admin</code>.
-            {' '}{t('auth.breakglass_desc').split('/debug-admin')[1] || ''}
+            {t('auth.breakglass_desc').split('/debug-admin').flatMap((part, i) => (
+              i === 0 ? [part] : [<code key={i} className="tech">/debug-admin</code>, part]
+            ))}
           </p>
         </StatusBanner>
       )}

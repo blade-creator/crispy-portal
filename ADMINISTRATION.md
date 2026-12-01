@@ -42,8 +42,19 @@ On the IdP side, declare the redirect URL:
 | Groups attribute | SAML attribute carrying the groups (default `groups`). |
 | Require SAML assertion signing | **Checked by default (recommended).** Uncheck only if the IdP does not sign — a warning is then displayed. |
 
-Callback (ACS) URL to declare on the IdP side:
-`https://<your-domain>/auth/saml/callback`.
+**Import the IdP metadata.** Instead of typing the entry point and the
+certificate, enter the address of the IdP metadata (for Keycloak:
+`https://<keycloak>/realms/<realm>/protocol/saml/descriptor`) and click **Fetch**,
+or choose the metadata XML file (useful when the IdP is not reachable from the
+portal or uses a private certificate authority). The entry point (HTTP-Redirect
+binding) and the signing certificate(s) are filled in; check them, then save.
+Nothing is saved before you do, and every field can still be entered by hand.
+If the IdP publishes two certificates (key rollover), both are kept.
+
+**Values to declare on the IdP.** The screen shows the values to copy: the
+callback (ACS) URL `https://<your-domain>/auth/saml/callback` (POST binding) and
+the Entity ID / audience, which is the Issuer field. Use the e-mail as Name ID
+and sign the assertions.
 
 > **Security:** keep "Require SAML assertion signing" enabled. When it is
 > disabled, assertions are no longer verified cryptographically. In that case the

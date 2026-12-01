@@ -9,6 +9,13 @@ const cacheProvider = new PgSamlCache(pool);
 
 const SAML_CERT_PLACEHOLDER = '-----BEGIN CERTIFICATE-----\nMA==\n-----END CERTIFICATE-----';
 
+// The field may hold several certificates (the IdP publishes two during a key rollover)
+function idpCertificates(value) {
+  const pems = (value || '').match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
+  if (pems?.length > 1) return pems;
+  return value || SAML_CERT_PLACEHOLDER;
+}
+
 async function buildSamlInstance(callbackUrl) {
   const s = await getSettings(['saml_entrypoint', 'saml_issuer', 'saml_cert', 'saml_want_assertions_signed']);
   if (!s.saml_entrypoint) throw new Error('SAML not configured');
@@ -23,7 +30,7 @@ async function buildSamlInstance(callbackUrl) {
     callbackUrl,
     entryPoint: s.saml_entrypoint,
     issuer,
-    idpCert: s.saml_cert || SAML_CERT_PLACEHOLDER,
+    idpCert: idpCertificates(s.saml_cert),
     // The assertion must be addressed to this service (its entity ID)
     audience: issuer,
     // A signed assertion is required; a signature on the whole response is

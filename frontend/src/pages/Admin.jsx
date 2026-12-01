@@ -119,30 +119,28 @@ function CategoriesTab() {
   }
 
   if (editing) return (
-    <div>
-      <button onClick={cancel} className="text-sm text-slate-400 hover:text-white mb-6 transition-colors">{t('common.back')}</button>
-      <form onSubmit={save} className="space-y-4">
+    <div className="space-y-5">
+      <button onClick={cancel} className="btn-secondary btn-sm">{t('common.back')}</button>
+      <form onSubmit={save} className="card space-y-4">
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">{t('categories.form.name')}</label>
-          <input value={form.name} onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))} required
-            className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <label className="field-label" htmlFor="category_name">{t('categories.form.name')}</label>
+          <input id="category_name" value={form.name} onChange={(e) => setForm(f => ({ ...f, name: e.target.value }))} required
+            className="field" />
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-400 mb-1">{t('categories.form.accent_color')}</label>
+          <label className="field-label" htmlFor="category_color">{t('categories.form.accent_color')}</label>
           <div className="flex items-center gap-3">
-            <input type="color" value={form.color} onChange={(e) => setForm(f => ({ ...f, color: e.target.value }))}
-              className="w-10 h-10 rounded cursor-pointer border-0 bg-transparent" />
-            <span className="text-sm font-mono text-slate-400">{form.color}</span>
+            <input id="category_color" type="color" value={form.color} onChange={(e) => setForm(f => ({ ...f, color: e.target.value }))}
+              className="w-12 h-12 p-1 bg-surface border border-border-input rounded-control cursor-pointer" />
+            <span className="text-[13px] tech">{form.color}</span>
           </div>
         </div>
-        {err && <p className="text-red-400 text-sm">{err}</p>}
+        {err && <StatusBanner tone="danger" role="alert">{err}</StatusBanner>}
         <div className="flex gap-2 pt-2">
-          <button type="submit" disabled={saving}
-            className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg text-sm font-medium text-white transition-colors">
+          <button type="submit" disabled={saving} className="btn-primary">
             {saving ? t('common.saving') : editing === 'new' ? t('common.create') : t('common.update')}
           </button>
-          <button type="button" onClick={cancel}
-            className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm text-slate-300 transition-colors">
+          <button type="button" onClick={cancel} className="btn-secondary">
             {t('common.cancel')}
           </button>
         </div>
@@ -151,39 +149,37 @@ function CategoriesTab() {
   )
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-6">
-        <p className="text-sm text-slate-400">{t('categories.count', { count: cats.length })}</p>
-        <button onClick={startNew}
-          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-medium text-white transition-colors">
+    <div className="space-y-5">
+      <div className="flex justify-between items-center gap-3">
+        <p className="text-sm text-text-muted">{t('categories.count', { count: cats.length })}</p>
+        <button onClick={startNew} className={cats.length === 0 ? 'btn-secondary' : 'btn-primary'}>
           {t('common.add')}
         </button>
       </div>
       {cats.length === 0 ? (
-        <div className="text-center py-16 text-slate-500 border border-dashed border-slate-700 rounded-xl">
-          <p className="text-lg mb-1">{t('categories.no_categories')}</p>
-          <p className="text-sm">{t('categories.no_categories_hint')}</p>
+        <div className="card text-center py-14">
+          <p className="font-serif font-semibold text-2xl text-navy-800 mb-2">{t('categories.no_categories')}</p>
+          <p className="text-sm text-text-muted mb-5">{t('categories.no_categories_hint')}</p>
+          <button onClick={startNew} className="btn-primary">{t('common.add')}</button>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {cats.map((cat, idx) => (
-            <div key={cat.id} className="flex items-center gap-3 p-3 bg-slate-900 border border-slate-800 rounded-xl group">
-              <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color }} />
+            <div key={cat.id} className="card !p-4 flex flex-wrap items-center gap-3">
+              <div className="w-3.5 h-3.5 rounded-full flex-shrink-0" style={{ backgroundColor: cat.color }} />
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-white text-sm">{cat.name}</p>
-                <p className="text-xs text-slate-500">{t('categories.tile_count', { count: cat.app_count })}</p>
+                <p className="font-semibold text-sm">{cat.name}</p>
+                <p className="text-[13px] text-text-muted">{t('categories.tile_count', { count: cat.app_count })}</p>
               </div>
-              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="flex gap-2">
                 <button onClick={() => move(idx, -1)} disabled={idx === 0}
-                  className="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs text-slate-400 disabled:opacity-30">↑</button>
+                  className="btn-secondary btn-sm btn-icon">↑</button>
                 <button onClick={() => move(idx, 1)} disabled={idx === cats.length - 1}
-                  className="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs text-slate-400 disabled:opacity-30">↓</button>
-                <button onClick={() => startEdit(cat)}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm text-slate-300 hover:text-white transition-colors">
+                  className="btn-secondary btn-sm btn-icon">↓</button>
+                <button onClick={() => startEdit(cat)} className="btn-secondary btn-sm">
                   {t('common.edit')}
                 </button>
-                <button onClick={() => del(cat)}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-red-900/40 rounded-lg text-sm text-slate-300 hover:text-red-400 transition-colors">
+                <button onClick={() => del(cat)} className="btn-danger btn-sm">
                   {t('common.delete')}
                 </button>
               </div>

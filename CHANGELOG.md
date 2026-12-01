@@ -12,6 +12,32 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.8.0 — 2026-12-01
+
+New look of the portal, steps 1 and 2 of the redesign. Rebuild required; no
+database migration. Sign-in, routes and permissions work as before.
+
+### Upgrade notes
+- The new design applies to existing installations. A page background or accent
+  colour you had chosen is kept; the former default colours are ignored.
+- The tile, top bar and sign-in card colour and opacity settings no longer have
+  any effect.
+- The page background no longer applies to the sign-in page.
+
+### Changed
+- New theme (navy, cream, amber) with fonts served by the portal (Fraunces, IBM
+  Plex Sans and Mono).
+- Common layout: sidebar with the administration screens, top bar with
+  breadcrumb, search and language; menu on small screens.
+- Home page: welcome banner, favourites, category filters, new tiles.
+- Sign-in page in two columns; sign-in steps and `/debug-admin` restyled.
+- New flat logo and favicon, drawn after the official logo.
+- **Appearance** screen: name, logo, logo size, structure and accent colours,
+  page background, welcome banner, sign-in subtitle and button label, with a
+  preview. Colours are adjusted to stay readable.
+
+The other administration screens keep their former look, in a dark frame.
+
 ## 1.7.1 — 2026-12-01
 
 HTTPS published on a port other than 443. Rebuild required; no database

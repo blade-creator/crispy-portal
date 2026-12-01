@@ -1,5 +1,8 @@
 import { useState, useEffect, Component } from 'react'
 import { useUser } from '../App'
+import { useSearchParams, Link } from 'react-router-dom'
+import Shell from '../components/Shell'
+import { ADMIN_SCREENS } from '../lib/admin-screens'
 import { useTranslation } from 'react-i18next'
 
 class ErrorBoundary extends Component {
@@ -28,90 +31,44 @@ import LocalAdminsPanel from '../components/LocalAdminsPanel'
 export default function Admin() {
   const { t } = useTranslation()
   const { user } = useUser()
-  const [tab, setTab] = useState('apps')
-
-  const TABS = [
-    { id: 'apps',       label: t('admin.tabs.apps')       },
-    { id: 'categories', label: t('admin.tabs.categories') },
-    { id: 'appearance', label: t('admin.tabs.appearance') },
-    { id: 'auth',       label: t('admin.tabs.auth')       },
-    { id: 'accounts',   label: t('admin.tabs.accounts')   },
-    { id: 'tls',        label: t('admin.tabs.tls')        },
-    { id: 'backup',     label: t('admin.tabs.backup')     },
-    { id: 'audit',      label: t('admin.tabs.audit')      },
-    { id: 'system',     label: t('admin.tabs.system')     },
-  ]
+  const [params] = useSearchParams()
+  const requested = params.get('tab')
+  const tab = ADMIN_SCREENS.some((s) => s.id === requested) ? requested : 'apps'
+  const label = t(`admin.tabs.${tab}`)
 
   if (!user) return null
   if (!user.isAdmin) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+      <div className="min-h-screen bg-cream-50 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-red-400 text-lg font-semibold">{t('common.access_denied')}</p>
-          <a href="/" className="text-slate-400 text-sm mt-2 block hover:text-white">{t('common.back_to_dashboard')}</a>
+          <p className="font-serif font-semibold text-2xl text-navy-800">{t('common.access_denied')}</p>
+          <Link to="/" className="inline-block mt-3 text-sm text-navy-600 underline">{t('common.back_to_dashboard')}</Link>
         </div>
       </div>
     )
   }
 
-  return (
-    <div className="min-h-screen bg-slate-950 flex">
-      <aside className="w-56 bg-slate-900 border-r border-slate-800 flex flex-col flex-shrink-0">
-        <div className="p-5 border-b border-slate-800">
-          <p className="text-xs text-slate-500 uppercase tracking-wider font-medium">{t('common.admin')}</p>
-          <p className="text-sm text-white font-medium truncate mt-1">{user.name || user.email}</p>
-          {user.name && <p className="text-xs text-slate-500 truncate">{user.email}</p>}
-        </div>
-        <nav className="flex-1 p-3 space-y-1">
-          {TABS.map(t_ => (
-            <button
-              key={t_.id}
-              onClick={() => setTab(t_.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-left transition-colors ${
-                tab === t_.id
-                  ? 'bg-slate-800 text-white'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-              }`}
-            >
-              <span className="text-base">{t_.icon}</span>
-              {t_.label}
-            </button>
-          ))}
-        </nav>
-        <div className="p-3 border-t border-slate-800 space-y-1">
-          <a
-            href="/"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-          >
-            <span>←</span> Dashboard
-          </a>
-          <form action="/auth/logout" method="post">
-            <button type="submit" className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:text-red-400 hover:bg-red-900/20 transition-colors">
-              <span>⏻</span> {t('common.logout')}
-            </button>
-          </form>
-        </div>
-      </aside>
+  const content = (
+    <ErrorBoundary key={tab} renderErrorLabel={t('admin.render_error')}>
+      {tab === 'apps'       && <AppsTab />}
+      {tab === 'categories' && <CategoriesTab />}
+      {tab === 'appearance' && <AppearanceForm />}
+      {tab === 'auth'       && <AuthForm />}
+      {tab === 'accounts'   && <LocalAdminsPanel />}
+      {tab === 'tls'        && <TlsForm />}
+      {tab === 'backup'     && <BackupPanel />}
+      {tab === 'audit'      && <AuditPanel />}
+      {tab === 'system'     && <SystemPanel />}
+    </ErrorBoundary>
+  )
 
-      <main className="flex-1 overflow-y-auto">
-        <div className="max-w-5xl mx-auto p-8">
-          <h1 className="text-xl font-bold text-white mb-6">
-            {TABS.find(t_ => t_.id === tab)?.label}
-          </h1>
-          <ErrorBoundary key={tab} renderErrorLabel={t('admin.render_error')}>
-            {tab === 'apps'       && <AppsTab />}
-            {tab === 'categories' && <CategoriesTab />}
-            {tab === 'appearance' && <AppearanceForm />}
-            {tab === 'auth'       && <AuthForm />}
-            {tab === 'accounts'   && <LocalAdminsPanel />}
-            {tab === 'tls'        && <TlsForm />}
-            {tab === 'backup'     && <BackupPanel />}
-            {tab === 'audit'      && <AuditPanel />}
-            {tab === 'system'     && <SystemPanel />}
-          </ErrorBoundary>
-        </div>
-      </main>
-    </div>
+  return (
+    <Shell current={`admin:${tab}`} crumbs={[t('common.admin'), label]}>
+      <div className="max-w-5xl">
+        <h1 className="text-2xl font-semibold text-navy-800 mb-6">{label}</h1>
+        {tab === 'appearance' ? content : <div className="legacy-panel">{content}</div>}
+      </div>
+    </Shell>
   )
 }
 

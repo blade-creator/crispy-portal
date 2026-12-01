@@ -102,15 +102,25 @@ category does not delete its tiles (they move back to "General").
 
 ## 4. Appearance
 
-**Appearance** tab — live preview:
+**Appearance** tab, with a preview. Without any setting, the portal follows its
+own design.
 
-- **Site**: title, logo (≤ 5 MB), background (plain colour or image ≤ 25 MB),
-  accent colour.
-- **Login page**: card background colour and opacity, border colour, title colour,
-  colour and label of the SSO button, subtitle. Leave the label or the subtitle
-  empty to show the default text in the visitor's language.
-- **Tiles / bar**: colours and opacity of the tiles and of the top bar, size of
-  the tile logos.
+- **Identity**: portal name, logo (≤ 5 MB), size of the logos on the tiles.
+- **Brand colours**: *structure* (sidebar, banner, titles) and *accent* (main
+  button, active item, logo). The portal darkens a structure colour that is too
+  light and chooses a readable text colour for the accent. **Reset** returns to
+  the original colour.
+- **Page background**: cream (default), a colour, or a picture (≤ 25 MB). On a
+  picture or a dark colour, each section sits on a light panel.
+- **Welcome banner**: show or hide it, replace its title and text. The title
+  also appears on the sign-in page.
+- **Sign-in page**: subtitle and label of the SSO button. It uses the name, logo
+  and brand colours above; the page background does not apply to it.
+
+Texts left empty are shown in the visitor's language.
+
+Tiles take the colour of their category (**Categories** tab); a category left at
+its initial colour gets one of the portal's own tints.
 
 ---
 

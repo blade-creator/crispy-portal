@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // Only same-site paths: "?next=//evil.example" or "https://…" would be an open redirect.
@@ -9,21 +9,25 @@ function localPath(target) {
 
 export const MIN_PASSWORD = 12
 
-const inputClass = 'w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500'
+const inputClass = 'w-full h-12 px-3.5 bg-surface border border-border-input rounded-control text-[15px] text-navy-800'
+const heading = 'text-base font-semibold text-navy-800'
+const hintText = 'text-[13px] text-text-muted'
+const quietButton = 'w-full min-h-11 text-sm text-navy-600 underline underline-offset-2'
 
 function Field({ label, hint, ...props }) {
+  const id = useId()
   return (
     <div>
-      <label className="block text-xs font-medium text-slate-400 mb-1">{label}</label>
-      <input required className={inputClass} {...props} />
-      {hint && <p className="text-xs text-slate-500 mt-1">{hint}</p>}
+      <label htmlFor={id} className="block text-sm font-semibold text-navy-800 mb-1.5">{label}</label>
+      <input id={id} required className={inputClass} {...props} />
+      {hint && <p className={`${hintText} mt-1.5`}>{hint}</p>}
     </div>
   )
 }
 
 // Local (non-SSO) sign-in of an administrator, used by the login page and by
 // /debug-admin. Steps: password → authenticator code, or first-time setup.
-export default function LocalLoginForm({ accent, redirectTo, onBack }) {
+export default function LocalLoginForm({ redirectTo, onBack }) {
   const { t } = useTranslation()
   const [step, setStep] = useState('credentials') // credentials | otp | setup | password | codes
   const [email, setEmail] = useState('')
@@ -101,13 +105,13 @@ export default function LocalLoginForm({ accent, redirectTo, onBack }) {
 
   const button = (label, extra = {}) => (
     <button type="submit" disabled={loading}
-      className="w-full py-2.5 rounded-lg font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-      style={{ backgroundColor: accent }} {...extra}>
+      className="w-full min-h-12 rounded-control bg-amber-400 text-on-accent text-[15px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+      {...extra}>
       {loading ? t('login.signing_in') : label}
     </button>
   )
 
-  const errorLine = error && <p className="text-red-400 text-xs">{error}</p>
+  const errorLine = error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>
 
   const newPasswordFields = (
     <>
@@ -120,7 +124,7 @@ export default function LocalLoginForm({ accent, redirectTo, onBack }) {
 
   const cancel = (
     <button type="button" onClick={() => { restart(); setError('') }}
-      className="w-full text-xs text-slate-500 hover:text-slate-400 transition-colors">
+      className={quietButton}>
       {t('common.cancel')}
     </button>
   )
@@ -137,13 +141,13 @@ export default function LocalLoginForm({ accent, redirectTo, onBack }) {
 
   if (step === 'setup') return (
     <form key="setup" onSubmit={sendSetup} className="text-left space-y-4">
-      <p className="text-sm text-white font-semibold">{t('login.setup_title')}</p>
+      <p className={heading}>{t('login.setup_title')}</p>
       {setup && (
         <>
-          <p className="text-xs text-slate-400">{t('login.setup_scan')}</p>
-          <img src={setup.qr} alt="QR code" className="mx-auto rounded bg-white p-1 w-44 h-44" />
-          <p className="text-xs text-slate-500">{t('login.setup_manual')}</p>
-          <p className="text-xs text-slate-300 font-mono break-all select-all">{setup.secret}</p>
+          <p className={hintText}>{t('login.setup_scan')}</p>
+          <img src={setup.qr} alt="QR code" className="mx-auto rounded-control bg-surface border border-border p-1 w-44 h-44" />
+          <p className={hintText}>{t('login.setup_manual')}</p>
+          <p className="text-[13px] text-navy-800 font-mono break-all select-all">{setup.secret}</p>
           {setup.mustChangePassword && newPasswordFields}
           <Field label={t('login.code')} value={code} onChange={(e) => setCode(e.target.value)}
             inputMode="numeric" autoComplete="one-time-code" />
@@ -157,7 +161,7 @@ export default function LocalLoginForm({ accent, redirectTo, onBack }) {
 
   if (step === 'password') return (
     <form key="password" onSubmit={sendPassword} className="text-left space-y-4">
-      <p className="text-sm text-white font-semibold">{t('login.choose_password')}</p>
+      <p className={heading}>{t('login.choose_password')}</p>
       {newPasswordFields}
       {errorLine}
       {button(t('login.sign_in'))}
@@ -167,17 +171,17 @@ export default function LocalLoginForm({ accent, redirectTo, onBack }) {
 
   if (step === 'codes') return (
     <form key="codes" onSubmit={(e) => { e.preventDefault(); done() }} className="text-left space-y-4">
-      <p className="text-sm text-white font-semibold">{t('login.codes_title')}</p>
-      <p className="text-xs text-amber-300">{t('login.codes_hint')}</p>
-      <ul className="grid grid-cols-2 gap-1 font-mono text-sm text-slate-200 select-all">
+      <p className={heading}>{t('login.codes_title')}</p>
+      <p className="text-sm text-navy-800">{t('login.codes_hint')}</p>
+      <ul className="grid grid-cols-2 gap-1 p-3 bg-surface border border-border rounded-control font-mono text-sm text-navy-800 select-all">
         {recoveryCodes.map((c) => <li key={c}>{c}</li>)}
       </ul>
       <button type="button" onClick={() => downloadCodes(email, recoveryCodes)}
-        className="w-full py-2 rounded-lg text-sm text-white bg-slate-700 hover:bg-slate-600">
+        className="w-full min-h-11 rounded-control bg-surface border-[1.5px] border-navy-800 text-navy-800 text-sm font-semibold">
         {t('login.codes_download')}
       </button>
-      <label className="flex items-start gap-2 text-xs text-slate-300">
-        <input type="checkbox" required className="mt-0.5" />
+      <label className="flex items-center gap-2 min-h-11 text-sm text-navy-800">
+        <input type="checkbox" required className="accent-navy-800" />
         {t('login.codes_saved')}
       </label>
       {button(t('login.continue'))}
@@ -192,7 +196,7 @@ export default function LocalLoginForm({ accent, redirectTo, onBack }) {
       {errorLine}
       {button(t('login.sign_in'))}
       {onBack && (
-        <button type="button" onClick={onBack} className="w-full text-xs text-slate-500 hover:text-slate-400 transition-colors">
+        <button type="button" onClick={onBack} className={quietButton}>
           {t('login.back_to_sso')}
         </button>
       )}

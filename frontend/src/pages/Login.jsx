@@ -1,32 +1,18 @@
 import { useState, useEffect } from 'react'
 import { useSettings } from '../App'
-import { api } from '../api'
 import { useTranslation } from 'react-i18next'
-import i18n from '../i18n'
 import LocalLoginForm from '../components/LocalLoginForm'
+import LanguageButton from '../components/LanguageButton'
+import Illustration from '../components/Illustration'
+import Icon from '../components/Icons'
+import Wordmark from '../components/Logo'
 
 export default function Login() {
   const { t } = useTranslation()
   const { settings } = useSettings()
-  const title = settings.site_title || 'Crispy Portal'
-  const accent = settings.site_accent_color || '#6366f1'
   const authMode = settings.auth_mode || 'oidc'
-  const titleColor = settings.login_title_color || '#ffffff'
-  const cardBgColor = settings.login_card_bg_color || '#0f172a'
-  const cardBgOpacity = settings.login_card_bg_opacity ?? '80'
-  const cardBorderColor = settings.login_card_border_color || '#334155'
-  const btnColor = settings.login_btn_color || accent
   const btnText = settings.login_btn_text || t('login.sso_btn_default')
   const subtitle = settings.login_subtitle || t('login.subtitle_default')
-  const lang = i18n.language?.startsWith('fr') ? 'fr' : 'en'
-
-  function hexRgba(hex, opacityPct) {
-    const h = (hex || '#0f172a').replace('#', '')
-    const r = parseInt(h.slice(0, 2), 16)
-    const g = parseInt(h.slice(2, 4), 16)
-    const b = parseInt(h.slice(4, 6), 16)
-    return `rgba(${r},${g},${b},${(parseInt(opacityPct) || 80) / 100})`
-  }
 
   const [localAvailable, setLocalAvailable] = useState(false)
   const [ssoConfigured, setSsoConfigured] = useState(false)
@@ -39,54 +25,62 @@ export default function Login() {
     }).catch(() => {})
   }, [])
 
-  const bgColor = settings.site_bg_color || '#0f172a'
-  const bgStyle = settings.site_bg_type === 'image' && settings.site_bg_image_path
-    ? { backgroundColor: bgColor, backgroundImage: `url(${settings.site_bg_image_path})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }
-    : { backgroundColor: bgColor }
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-transition" style={bgStyle}>
-      <div className="backdrop-blur-sm rounded-xl p-10 max-w-sm w-full mx-4 shadow-2xl text-center" style={{ backgroundColor: hexRgba(cardBgColor, cardBgOpacity), border: `1px solid ${cardBorderColor}` }}>
-        {settings.site_logo_path && (
-          <img src={settings.site_logo_path} alt="logo" className="h-16 w-auto mx-auto mb-6 object-contain" />
-        )}
-        <h1 className="text-2xl font-bold mb-2" style={{ color: titleColor }}>{title}</h1>
-        {subtitle && <p className="text-slate-400 text-sm mb-8">{subtitle}</p>}
+    <div className="min-h-screen bg-cream-50 grid lg:grid-cols-2">
+      <div className="flex flex-col px-6 py-8 sm:px-12 lg:px-16">
+        <div className="flex items-center justify-between gap-4">
+          <Wordmark onLight />
+          <LanguageButton />
+        </div>
 
-        {!showLocal ? (
-          <>
-            <a
-              href={`/auth/${authMode}/login`}
-              className="block w-full py-3 px-6 rounded-lg font-semibold text-white transition-opacity hover:opacity-90 active:opacity-80"
-              style={{ backgroundColor: btnColor }}
-            >
-              {btnText}
-            </a>
+        <main className="flex-1 flex flex-col justify-center w-full max-w-[25rem] mx-auto lg:mx-0 py-10">
+          <h1 className="font-serif font-semibold text-4xl lg:text-[40px] leading-tight text-navy-800">{t('login.welcome')}</h1>
+          <p className="text-[15px] leading-6 text-text-muted mt-3 break-words">{subtitle}</p>
 
-            {localAvailable && !ssoConfigured && (
-              <button
-                onClick={() => setShowLocal(true)}
-                className="mt-4 text-xs text-slate-500 hover:text-slate-400 transition-colors underline underline-offset-2"
-              >
-                {t('login.initial_setup')}
-              </button>
+          <div className="mt-8">
+            {!showLocal ? (
+              <>
+                <a href={`/auth/${authMode}/login`}
+                  className="flex items-center justify-center gap-2.5 w-full min-h-12 px-4 py-3 rounded-control bg-amber-400 text-on-accent text-[15px] font-semibold text-center hover:opacity-90">
+                  <Icon name="key" />
+                  {btnText}
+                </a>
+
+                {localAvailable && !ssoConfigured && (
+                  <button type="button" onClick={() => setShowLocal(true)}
+                    className="mt-3 w-full min-h-11 text-sm text-navy-600 underline underline-offset-2">
+                    {t('login.initial_setup')}
+                  </button>
+                )}
+              </>
+            ) : (
+              <LocalLoginForm
+                redirectTo={new URLSearchParams(window.location.search).get('next') || '/'}
+                onBack={() => setShowLocal(false)}
+              />
             )}
-          </>
-        ) : (
-          <LocalLoginForm
-            accent={accent}
-            redirectTo={new URLSearchParams(window.location.search).get('next') || '/'}
-            onBack={() => setShowLocal(false)}
-          />
-        )}
+          </div>
+        </main>
 
-        <button
-          onClick={() => i18n.changeLanguage(lang === 'fr' ? 'en' : 'fr')}
-          className="mt-6 text-xs text-slate-600 hover:text-slate-400 transition-colors"
-        >
-          {lang === 'fr' ? 'EN' : 'FR'}
-        </button>
+        <footer className="text-[13px] text-text-muted">
+          {settings.site_title && settings.site_title !== 'Crispy Portal' ? settings.site_title : 'Crispy Portal · Crunch your SSO'}
+        </footer>
       </div>
+
+      {/* Presentation panel, left out on small screens */}
+      <aside className="hidden lg:flex flex-col justify-center gap-14 bg-navy-800 px-16 py-12">
+        <Illustration className="w-full max-w-[26rem]" />
+        <div className="max-w-[28rem]">
+          <p className="font-serif font-semibold text-4xl leading-[1.15] text-on-structure break-words">
+            {settings.home_banner_title || t('home.banner_title')}
+          </p>
+          <ul className="flex flex-wrap gap-2 mt-5">
+            {['SAML 2.0', 'OpenID Connect'].map((protocol) => (
+              <li key={protocol} className="font-mono text-xs px-2.5 py-1.5 rounded-badge bg-illustration-soft text-on-structure-soft">{protocol}</li>
+            ))}
+          </ul>
+        </div>
+      </aside>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect, createContext, useContext, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { api } from './api'
+import { applyBrand } from './lib/theme'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 
@@ -9,8 +10,8 @@ const Admin = lazy(() => import('./pages/Admin'))
 const DebugAdmin = lazy(() => import('./pages/DebugAdmin'))
 
 const Spinner = () => (
-  <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-    <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+  <div className="min-h-screen bg-cream-50 flex items-center justify-center">
+    <div className="w-8 h-8 border-2 border-navy-800 border-t-transparent rounded-full animate-spin" />
   </div>
 )
 
@@ -29,6 +30,9 @@ export default function App() {
     api.getPublicSettings().then(setSettings).catch(() => {})
   }, [])
 
+  // The administrator's brand colours replace the design tokens
+  useEffect(() => { applyBrand(settings) }, [settings.site_structure_color, settings.site_accent_color])
+
   useEffect(() => {
     if (settings.site_title) {
       document.title = settings.site_title
@@ -44,13 +48,7 @@ export default function App() {
     }
   }, [settings.site_logo_path, settings.site_title])
 
-  if (user === undefined) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    )
-  }
+  if (user === undefined) return <Spinner />
 
   return (
     <SettingsContext.Provider value={{ settings, reload: () => api.getPublicSettings().then(setSettings) }}>

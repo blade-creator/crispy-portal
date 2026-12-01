@@ -1,332 +1,242 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { api } from '../api'
 import { useSettings } from '../App'
 import { useTranslation } from 'react-i18next'
 import FileInput from './FileInput'
+import Banner from './Banner'
+import { LogoMark } from './Logo'
+import { DESIGN_DEFAULTS, applyBrand, categoryTint, customisation, pageBackground } from '../lib/theme'
+import { monogram } from '../lib/monogram'
 
-function hexRgba(hex, opacityPct) {
-  const h = (hex || '#1e293b').replace('#', '')
-  const r = parseInt(h.slice(0, 2), 16)
-  const g = parseInt(h.slice(2, 4), 16)
-  const b = parseInt(h.slice(4, 6), 16)
-  return `rgba(${r},${g},${b},${(parseInt(opacityPct) || 50) / 100})`
-}
+const card = 'bg-surface border border-border rounded-card p-5 space-y-4'
+const title = 'text-base font-semibold text-navy-800'
+const labelClass = 'block text-sm font-medium text-navy-800 mb-1.5'
+const field = 'w-full h-12 px-3.5 bg-surface border border-border-input rounded-control text-sm text-navy-800 placeholder:text-text-muted'
+const hint = 'text-[13px] text-text-muted'
+const secondary = 'min-h-11 px-4 rounded-control bg-surface border-[1.5px] border-navy-800 text-navy-800 text-sm font-semibold'
 
+// The form starts from the stored settings: it waits until they are loaded
 export default function AppearanceForm() {
   const { t } = useTranslation()
+  const { settings } = useSettings()
+  if (!Object.keys(settings).length) return <p className="text-sm text-text-muted" role="status">{t('common.loading')}</p>
+  return <Form />
+}
+
+function Form() {
+  const { t } = useTranslation()
   const { settings, reload } = useSettings()
+  const current = customisation(settings)
   const [form, setForm] = useState({
     site_title: settings.site_title || '',
-    site_bg_type: settings.site_bg_type || 'color',
-    site_bg_color: settings.site_bg_color || '#0f172a',
-    site_accent_color: settings.site_accent_color || '#6366f1',
-    navbar_bg_color: settings.navbar_bg_color || '#0f172a',
-    navbar_bg_opacity: settings.navbar_bg_opacity ?? '70',
-    login_card_bg_color: settings.login_card_bg_color || '#0f172a',
-    login_card_bg_opacity: settings.login_card_bg_opacity ?? '80',
-    login_title_color: settings.login_title_color || '#ffffff',
-    login_card_border_color: settings.login_card_border_color || '#334155',
-    login_btn_color: settings.login_btn_color || settings.site_accent_color || '#6366f1',
+    site_logo_path: settings.site_logo_path || '',
+    tile_logo_size: current.logoSize,
+    // '' = design colour
+    site_structure_color: current.structure || '',
+    site_accent_color: current.accent || '',
+    bg_type: current.backgroundImage ? 'image' : current.background ? 'color' : 'default',
+    site_bg_color: current.background || '',
+    home_banner_hidden: settings.home_banner_hidden === '1',
+    home_banner_title: settings.home_banner_title || '',
+    home_banner_text: settings.home_banner_text || '',
     login_btn_text: settings.login_btn_text || '',
     login_subtitle: settings.login_subtitle || '',
-    tile_bg_color: settings.tile_bg_color || '#1e293b',
-    tile_logo_size: settings.tile_logo_size ?? '48',
-    tile_bg_opacity: settings.tile_bg_opacity ?? '50',
-    tile_border_color: settings.tile_border_color || '#334155',
-    tile_border_opacity: settings.tile_border_opacity ?? '40',
   })
   const [logoFile, setLogoFile] = useState(null)
   const [bgFile, setBgFile] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [msg, setMsg] = useState(null)   // { error, text }
 
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
+  const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setMsg(null) }
+
+  // The settings as they will be stored (also feeds the preview)
+  const values = () => {
+    const { bg_type: type, ...rest } = form
+    return {
+      ...rest,
+      tile_logo_size: String(form.tile_logo_size),
+      home_banner_hidden: form.home_banner_hidden ? '1' : '0',
+      site_bg_type: type === 'image' ? 'image' : 'color',
+      site_bg_color: type === 'color' ? form.site_bg_color || DESIGN_DEFAULTS.background : '',
+    }
+  }
 
   const save = async (e) => {
     e.preventDefault()
     setLoading(true)
-    setMsg('')
+    setMsg(null)
     try {
-      await api.updateSettings(form)
+      const data = values()
+      // A picture not yet uploaded cannot be selected
+      if (data.site_bg_type === 'image' && !settings.site_bg_image_path) data.site_bg_type = 'color'
+      await api.updateSettings(data)
       if (logoFile) {
         const fd = new FormData(); fd.append('logo', logoFile)
-        await api.uploadLogo(fd)
+        const { path } = await api.uploadLogo(fd)
+        setForm((f) => ({ ...f, site_logo_path: path }))
+        setLogoFile(null)
       }
-      if (bgFile) {
+      if (form.bg_type === 'image' && bgFile) {
         const fd = new FormData(); fd.append('background', bgFile)
         await api.uploadBackground(fd)
+        setBgFile(null)
       }
       await reload()
-      setMsg(t('common.saved'))
+      setMsg({ text: t('common.saved') })
     } catch (err) {
-      setMsg(t('common.error_prefix', { msg: err.message }))
+      setMsg({ error: true, text: t('common.error_prefix', { msg: err.message }) })
     } finally {
       setLoading(false)
     }
   }
 
+  const draft = { ...settings, ...values() }
+
+  // The whole screen shows the brand colours being edited; leaving restores them
+  useEffect(() => {
+    applyBrand(draft)
+    return () => applyBrand(settings)
+  }, [draft.site_structure_color, draft.site_accent_color, settings])
+
+  const color = (key, label, fallback, help) => (
+    <div>
+      <label htmlFor={key} className={labelClass}>{label}</label>
+      <div className="flex items-center gap-3">
+        <input id={key} type="color" value={form[key] || fallback} onChange={(e) => set(key, e.target.value)}
+          className="w-12 h-12 p-1 bg-surface border border-border-input rounded-control cursor-pointer" />
+        <span className="font-mono text-[13px] text-navy-800">{form[key] || fallback}</span>
+        {form[key] && <button type="button" onClick={() => set(key, '')} className={`${secondary} ml-auto`}>{t('appearance.look.reset')}</button>}
+      </div>
+      {help && <p className={`${hint} mt-1.5`}>{help}</p>}
+    </div>
+  )
+
+  const text = (key, label, max, placeholder) => (
+    <div>
+      <label htmlFor={key} className={labelClass}>{label}</label>
+      <input id={key} type="text" maxLength={max} value={form[key]} placeholder={placeholder}
+        onChange={(e) => set(key, e.target.value)} className={field} />
+    </div>
+  )
+
+  const range = (key, label, min, max, step, unit) => (
+    <div>
+      <div className="flex justify-between">
+        <label htmlFor={key} className={labelClass}>{label}</label>
+        <span className="font-mono text-[13px] text-navy-800">{form[key]}{unit}</span>
+      </div>
+      <input id={key} type="range" min={min} max={max} step={step} value={form[key]}
+        onChange={(e) => set(key, e.target.value)} className="w-full h-11 accent-navy-800" />
+    </div>
+  )
+
   return (
     <form onSubmit={save} className="space-y-5">
-      <div>
-        <label className="block text-xs font-medium text-slate-400 mb-1">{t('appearance.site_title')}</label>
-        <input
-          value={form.site_title}
-          onChange={(e) => set('site_title', e.target.value)}
-          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
-      </div>
+      <Preview draft={draft} />
 
-      <div>
-        <label className="block text-xs font-medium text-slate-400 mb-1">{t('appearance.site_logo')}</label>
-        {settings.site_logo_path && (
-          <img src={settings.site_logo_path} alt="" className="h-10 w-auto object-contain mb-2 rounded" />
-        )}
-        <FileInput accept="image/*" onChange={(e) => setLogoFile(e.target.files[0] || null)} />
-      </div>
-
-      <div>
-        <label className="block text-xs font-medium text-slate-400 mb-2">{t('appearance.bg.label')}</label>
-        <div className="flex gap-4 mb-3">
-          {['color', 'image'].map((type) => (
-            <label key={type} className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="radio"
-                name="bg_type"
-                value={type}
-                checked={form.site_bg_type === type}
-                onChange={() => set('site_bg_type', type)}
-              />
-              <span className="text-sm text-slate-300">{type === 'color' ? t('appearance.bg.color') : t('appearance.bg.image')}</span>
-            </label>
-          ))}
-        </div>
-        {form.site_bg_type === 'color' ? (
-          <div className="flex items-center gap-3">
-            <input
-              type="color"
-              value={form.site_bg_color}
-              onChange={(e) => set('site_bg_color', e.target.value)}
-              className="w-10 h-10 rounded cursor-pointer border-0 bg-transparent"
-            />
-            <span className="text-sm text-slate-300 font-mono">{form.site_bg_color}</span>
-          </div>
-        ) : (
-          <div>
-            {settings.site_bg_image_path && (
-              <img src={settings.site_bg_image_path} alt="" className="h-16 w-auto object-cover rounded mb-2" />
-            )}
-            <FileInput accept="image/*" onChange={(e) => setBgFile(e.target.files[0] || null)} />
-          </div>
-        )}
-      </div>
-
-      <div>
-        <label className="block text-xs font-medium text-slate-400 mb-1">{t('appearance.accent_color')}</label>
-        <div className="flex items-center gap-3">
-          <input
-            type="color"
-            value={form.site_accent_color}
-            onChange={(e) => set('site_accent_color', e.target.value)}
-            className="w-10 h-10 rounded cursor-pointer border-0 bg-transparent"
-          />
-          <span className="text-sm text-slate-300 font-mono">{form.site_accent_color}</span>
-        </div>
-      </div>
-
-      <div className="border-t border-slate-700 pt-5">
-        <label className="block text-xs font-medium text-slate-400 mb-3">{t('appearance.navbar.label')}</label>
-        <div className="flex items-center gap-3 mb-3">
-          <input type="color" value={form.navbar_bg_color}
-            onChange={(e) => set('navbar_bg_color', e.target.value)}
-            className="w-9 h-9 rounded cursor-pointer border-0 bg-transparent" />
-          <span className="text-xs text-slate-400 font-mono flex-1">{form.navbar_bg_color}</span>
-        </div>
+      <section className={card}>
+        <h2 className={title}>{t('appearance.look.identity')}</h2>
+        {text('site_title', t('appearance.look.title'), 60, 'Crispy Portal')}
         <div>
-          <div className="flex justify-between mb-1">
-            <label className="text-xs text-slate-500">{t('appearance.navbar.opacity')}</label>
-            <span className="text-xs text-slate-400 font-mono">{form.navbar_bg_opacity}%</span>
-          </div>
-          <input type="range" min="0" max="100" value={form.navbar_bg_opacity}
-            onChange={(e) => set('navbar_bg_opacity', e.target.value)}
-            className="w-full accent-indigo-500" />
-        </div>
-        <div className="mt-3 rounded-lg overflow-hidden border border-slate-700">
-          <div className="h-10 flex items-center px-3 gap-2"
-            style={{ backgroundColor: hexRgba(form.navbar_bg_color, form.navbar_bg_opacity) }}>
-            <div className="w-5 h-5 rounded bg-indigo-500 flex-shrink-0" />
-            <span className="text-sm font-semibold text-white truncate">{form.site_title || 'Crispy Portal'}</span>
+          <p className={labelClass}>{t('appearance.look.logo')}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <LogoMark src={form.site_logo_path} size={44} />
+            <div className="legacy-file">
+              <FileInput accept="image/*" onChange={(e) => setLogoFile(e.target.files[0] || null)} />
+            </div>
+            {form.site_logo_path && (
+              <button type="button" onClick={() => set('site_logo_path', '')} className={secondary}>{t('appearance.look.remove_logo')}</button>
+            )}
           </div>
         </div>
-      </div>
+        {range('tile_logo_size', t('appearance.look.logo_size'), 28, 72, 4, ' px')}
+      </section>
 
-      <div className="border-t border-slate-700 pt-5">
-        <label className="block text-xs font-medium text-slate-400 mb-3">{t('appearance.login_page.label')}</label>
-        <div className="space-y-3 mb-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs text-slate-500 mb-1">{t('appearance.login_page.card_bg')}</label>
-              <div className="flex items-center gap-2">
-                <input type="color" value={form.login_card_bg_color}
-                  onChange={(e) => set('login_card_bg_color', e.target.value)}
-                  className="w-9 h-9 rounded cursor-pointer border-0 bg-transparent" />
-                <span className="text-xs text-slate-400 font-mono">{form.login_card_bg_color}</span>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs text-slate-500 mb-1">{t('appearance.login_page.card_border')}</label>
-              <div className="flex items-center gap-2">
-                <input type="color" value={form.login_card_border_color}
-                  onChange={(e) => set('login_card_border_color', e.target.value)}
-                  className="w-9 h-9 rounded cursor-pointer border-0 bg-transparent" />
-                <span className="text-xs text-slate-400 font-mono">{form.login_card_border_color}</span>
-              </div>
-            </div>
-          </div>
-          <div>
-            <div className="flex justify-between mb-1">
-              <label className="text-xs text-slate-500">{t('appearance.login_page.bg_opacity')}</label>
-              <span className="text-xs text-slate-400 font-mono">{form.login_card_bg_opacity}%</span>
-            </div>
-            <input type="range" min="0" max="100" value={form.login_card_bg_opacity}
-              onChange={(e) => set('login_card_bg_opacity', e.target.value)}
-              className="w-full accent-indigo-500" />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs text-slate-500 mb-1">{t('appearance.login_page.title_color')}</label>
-              <div className="flex items-center gap-2">
-                <input type="color" value={form.login_title_color}
-                  onChange={(e) => set('login_title_color', e.target.value)}
-                  className="w-9 h-9 rounded cursor-pointer border-0 bg-transparent" />
-                <span className="text-xs text-slate-400 font-mono">{form.login_title_color}</span>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs text-slate-500 mb-1">{t('appearance.login_page.btn_color')}</label>
-              <div className="flex items-center gap-2">
-                <input type="color" value={form.login_btn_color}
-                  onChange={(e) => set('login_btn_color', e.target.value)}
-                  className="w-9 h-9 rounded cursor-pointer border-0 bg-transparent" />
-                <span className="text-xs text-slate-400 font-mono">{form.login_btn_color}</span>
-              </div>
-            </div>
-          </div>
-          <div>
-            <label className="block text-xs text-slate-500 mb-1">{t('appearance.login_page.btn_text')}</label>
-            <input type="text" value={form.login_btn_text}
-              onChange={(e) => set('login_btn_text', e.target.value)}
-              maxLength={60}
-              placeholder={t('appearance.login_page.btn_placeholder')}
-              className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-          <div>
-            <label className="block text-xs text-slate-500 mb-1">{t('appearance.login_page.subtitle')}</label>
-            <input type="text" value={form.login_subtitle}
-              onChange={(e) => set('login_subtitle', e.target.value)}
-              maxLength={120}
-              placeholder={t('appearance.login_page.subtitle_placeholder')}
-              className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            <p className="text-xs text-slate-600 mt-1">{t('appearance.login_page.subtitle_hint')}</p>
-          </div>
+      <section className={card}>
+        <h2 className={title}>{t('appearance.look.colors')}</h2>
+        <div className="grid md:grid-cols-2 gap-5">
+          {color('site_structure_color', t('appearance.look.structure'), DESIGN_DEFAULTS.structure, t('appearance.look.structure_hint'))}
+          {color('site_accent_color', t('appearance.look.accent'), DESIGN_DEFAULTS.accent, t('appearance.look.accent_hint'))}
         </div>
-        <div className="rounded-lg p-3 bg-slate-950/60">
-          <p className="text-xs text-slate-500 mb-2">{t('common.preview')}</p>
-          <div className="rounded-xl p-5 text-center max-w-xs mx-auto"
-            style={{ backgroundColor: hexRgba(form.login_card_bg_color, form.login_card_bg_opacity), border: `1px solid ${form.login_card_border_color}` }}>
-            <p className="text-sm font-bold mb-3" style={{ color: form.login_title_color }}>{form.site_title || 'Crispy Portal'}</p>
-            <div className="py-2 px-4 rounded-lg text-sm font-semibold text-white"
-              style={{ backgroundColor: form.login_btn_color }}>
-              {form.login_btn_text || t('appearance.login_page.btn_placeholder')}
-            </div>
-          </div>
-        </div>
-      </div>
+      </section>
 
-      <div className="border-t border-slate-700 pt-5">
-        <label className="block text-xs font-medium text-slate-400 mb-3">{t('appearance.tiles.label')}</label>
-        <div className="grid grid-cols-2 gap-4 mb-4">
-          <div>
-            <label className="block text-xs text-slate-500 mb-1">{t('appearance.tiles.bg_color')}</label>
-            <div className="flex items-center gap-2">
-              <input type="color" value={form.tile_bg_color}
-                onChange={(e) => set('tile_bg_color', e.target.value)}
-                className="w-9 h-9 rounded cursor-pointer border-0 bg-transparent" />
-              <span className="text-xs text-slate-400 font-mono">{form.tile_bg_color}</span>
-            </div>
+      <section className={card}>
+        <fieldset>
+          <legend className={`${title} mb-3`}>{t('appearance.look.background')}</legend>
+          <div className="flex flex-wrap gap-x-6">
+            {['default', 'color', 'image'].map((type) => (
+              <label key={type} className="flex items-center gap-2 min-h-11 text-sm cursor-pointer">
+                <input type="radio" name="bg_type" className="accent-navy-800" checked={form.bg_type === type} onChange={() => set('bg_type', type)} />
+                {t(`appearance.look.bg_${type}`)}
+              </label>
+            ))}
           </div>
-          <div>
-            <label className="block text-xs text-slate-500 mb-1">{t('appearance.tiles.border_color')}</label>
-            <div className="flex items-center gap-2">
-              <input type="color" value={form.tile_border_color}
-                onChange={(e) => set('tile_border_color', e.target.value)}
-                className="w-9 h-9 rounded cursor-pointer border-0 bg-transparent" />
-              <span className="text-xs text-slate-400 font-mono">{form.tile_border_color}</span>
-            </div>
+        </fieldset>
+        {form.bg_type === 'color' && color('site_bg_color', t('appearance.look.bg_color'), DESIGN_DEFAULTS.background)}
+        {form.bg_type === 'image' && (
+          <div className="space-y-3">
+            {settings.site_bg_image_path && <img src={settings.site_bg_image_path} alt="" className="h-20 w-auto rounded-control border border-border" />}
+            <div className="legacy-file"><FileInput accept="image/*" onChange={(e) => setBgFile(e.target.files[0] || null)} /></div>
           </div>
-        </div>
-        <div className="space-y-3 mb-4">
-          <div>
-            <div className="flex justify-between mb-1">
-              <label className="text-xs text-slate-500">{t('appearance.tiles.bg_opacity')}</label>
-              <span className="text-xs text-slate-400 font-mono">{form.tile_bg_opacity}%</span>
-            </div>
-            <input type="range" min="0" max="100" value={form.tile_bg_opacity}
-              onChange={(e) => set('tile_bg_opacity', e.target.value)}
-              className="w-full accent-indigo-500" />
-          </div>
-          <div>
-            <div className="flex justify-between mb-1">
-              <label className="text-xs text-slate-500">{t('appearance.tiles.border_opacity')}</label>
-              <span className="text-xs text-slate-400 font-mono">{form.tile_border_opacity}%</span>
-            </div>
-            <input type="range" min="0" max="100" value={form.tile_border_opacity}
-              onChange={(e) => set('tile_border_opacity', e.target.value)}
-              className="w-full accent-indigo-500" />
-          </div>
-          <div>
-            <div className="flex justify-between mb-1">
-              <label className="text-xs text-slate-500">{t('appearance.tiles.logo_size')}</label>
-              <span className="text-xs text-slate-400 font-mono">{form.tile_logo_size}px</span>
-            </div>
-            <input type="range" min="24" max="96" step="4" value={form.tile_logo_size}
-              onChange={(e) => set('tile_logo_size', e.target.value)}
-              className="w-full accent-indigo-500" />
-          </div>
-        </div>
-        <div className="rounded-lg p-3 bg-slate-950/60">
-          <p className="text-xs text-slate-500 mb-2">{t('common.preview')}</p>
-          <div className="flex gap-3">
-            {['Keycloak', 'Jira', 'Grafana'].map((name) => {
-              const sz = parseInt(form.tile_logo_size || '48', 10)
-              return (
-                <div key={name}
-                  className="flex flex-col items-center gap-2 p-3 rounded-xl flex-1 text-center transition-all"
-                  style={{
-                    backgroundColor: hexRgba(form.tile_bg_color, form.tile_bg_opacity),
-                    border: `1px solid ${hexRgba(form.tile_border_color, form.tile_border_opacity)}`,
-                  }}
-                >
-                  <div className="rounded-lg flex items-center justify-center font-bold text-white flex-shrink-0"
-                    style={{ width: sz, height: sz, fontSize: Math.max(10, Math.round(sz * 0.35)), backgroundColor: form.site_accent_color || '#6366f1' }}>
-                    {name[0]}
-                  </div>
-                  <span className="text-xs text-slate-200">{name}</span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      </div>
+        )}
+        <p className={hint}>{t('appearance.look.bg_hint')}</p>
+      </section>
 
-      {msg && <p className={`text-sm ${msg.startsWith(t('common.error_prefix', { msg: '' }).slice(0, 5)) ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>}
+      <section className={card}>
+        <h2 className={title}>{t('appearance.look.banner')}</h2>
+        {text('home_banner_title', t('appearance.look.banner_title'), 80, t('home.banner_title'))}
+        <label className="flex items-center gap-2 min-h-11 text-sm cursor-pointer">
+          <input type="checkbox" className="accent-navy-800" checked={!form.home_banner_hidden} onChange={(e) => set('home_banner_hidden', !e.target.checked)} />
+          {t('appearance.look.banner_show')}
+        </label>
+        {!form.home_banner_hidden && text('home_banner_text', t('appearance.look.banner_text'), 200, t('home.banner_text'))}
+        <p className={hint}>{t('appearance.look.banner_hint')}</p>
+      </section>
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg text-sm font-medium text-white transition-colors"
-      >
+      <section className={card}>
+        <h2 className={title}>{t('appearance.look.login')}</h2>
+        <p className={hint}>{t('appearance.look.login_hint')}</p>
+        {text('login_subtitle', t('appearance.login_page.subtitle'), 120, t('login.subtitle_default'))}
+        {text('login_btn_text', t('appearance.login_page.btn_text'), 60, t('login.sso_btn_default'))}
+      </section>
+
+      {msg && <p role="status" className={`text-sm font-medium ${msg.error ? 'text-danger' : 'text-success'}`}>{msg.text}</p>}
+
+      <button type="submit" disabled={loading}
+        className="min-h-12 px-6 rounded-control bg-amber-400 text-on-accent text-sm font-semibold disabled:opacity-50">
         {loading ? t('common.saving') : t('common.save')}
       </button>
     </form>
+  )
+}
+
+// Reduced view of the home page with the settings being edited
+function Preview({ draft }) {
+  const { t } = useTranslation()
+  const look = customisation(draft)
+  const background = pageBackground(draft)
+  const samples = ['Grafana', 'Proxmox VE', 'GitLab']
+
+  return (
+    <section className={card}>
+      <h2 className={title}>{t('appearance.look.preview')}</h2>
+      <div className="rounded-control border border-border bg-cream-50 p-4 space-y-3" aria-hidden="true"
+        style={{ ...background.style, backgroundAttachment: undefined }}>
+        {draft.home_banner_hidden !== '1' && (
+          <Banner preview title={draft.home_banner_title} text={draft.home_banner_text} />
+        )}
+        <div className={`grid sm:grid-cols-3 gap-3 ${background.needsPanel ? 'bg-cream-50 rounded-card p-3' : ''}`}>
+          {samples.map((name, i) => (
+            <div key={name} className="flex items-center gap-3 p-3 bg-surface border border-border rounded-card">
+              <span className="rounded-control flex items-center justify-center text-sm font-semibold flex-shrink-0"
+                style={{ width: look.logoSize, height: look.logoSize, ...categoryTint(null, i) }}>
+                {monogram(name)}
+              </span>
+              <span className="text-sm font-semibold text-navy-800 truncate">{name}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   )
 }

@@ -32,7 +32,7 @@
   },
   "login": {
     "sso_btn_default": "Se connecter avec SSO",
-    "subtitle_default": "Connectez-vous via votre organisation",
+    "subtitle_default": "Connectez-vous pour accéder à toutes vos applications.",
     "initial_setup": "Configuration initiale (admin local)",
     "password": "Mot de passe",
     "sign_in": "Se connecter",
@@ -65,13 +65,14 @@
       "password_short": "Le nouveau mot de passe doit contenir au moins 12 caractères",
       "password_same": "Le nouveau mot de passe doit être différent du mot de passe provisoire",
       "setup_code": "Code incorrect (vérifiez l’heure de votre téléphone et du serveur)"
-    }
+    },
+    "welcome": "Bon retour."
   },
   "debug": {
     "title": "Connexion administrateur",
     "warning_title": "Accès de secours",
     "warning_desc": "Réservé aux urgences. Toute connexion est enregistrée dans l'audit.",
-    "back_to_login": "← Retour à la page de connexion"
+    "back_to_login": "Retour à la page de connexion"
   },
   "dashboard": {
     "loading": "Chargement…",
@@ -80,7 +81,7 @@
       "favorites": "Favoris"
     },
     "no_apps": "Aucun raccourci disponible. Un administrateur peut en ajouter via le panneau d'administration.",
-    "no_favorites": "Aucun favori — survolez une vignette et cliquez sur l'étoile.",
+    "no_favorites": "Aucun favori : utilisez l’étoile d’une tuile pour l’ajouter.",
     "fav_add": "Ajouter aux favoris",
     "fav_remove": "Retirer des favoris"
   },
@@ -168,38 +169,35 @@
     }
   },
   "appearance": {
-    "site_title": "Titre du site",
-    "site_logo": "Logo du site",
-    "bg": {
-      "label": "Fond",
-      "color": "Couleur unie",
-      "image": "Image"
-    },
-    "accent_color": "Couleur d'accent",
-    "navbar": {
-      "label": "Bandeau supérieur",
-      "opacity": "Opacité"
-    },
     "login_page": {
-      "label": "Page de connexion",
-      "card_bg": "Fond de la carte",
-      "card_border": "Bordure de la carte",
-      "bg_opacity": "Opacité du fond",
-      "title_color": "Couleur du titre",
-      "btn_color": "Couleur du bouton",
       "btn_text": "Texte du bouton SSO",
-      "btn_placeholder": "Se connecter avec SSO",
-      "subtitle": "Sous-titre de la carte",
-      "subtitle_placeholder": "Connectez-vous via votre organisation",
-      "subtitle_hint": "Laisser vide pour afficher le texte par défaut dans la langue du visiteur."
+      "subtitle": "Sous-titre"
     },
-    "tiles": {
-      "label": "Apparence des vignettes",
-      "bg_color": "Couleur de fond",
-      "border_color": "Couleur de bordure",
-      "bg_opacity": "Opacité du fond",
-      "border_opacity": "Opacité de la bordure",
-      "logo_size": "Taille des logos"
+    "look": {
+      "identity": "Identité",
+      "title": "Nom du portail",
+      "logo": "Logo",
+      "remove_logo": "Retirer le logo déposé",
+      "logo_size": "Taille du logo sur les tuiles",
+      "colors": "Couleurs de marque",
+      "structure": "Couleur de structure",
+      "structure_hint": "Barre latérale, bannière, titres. Assombrie automatiquement si le texte devient illisible.",
+      "accent": "Couleur d’accent",
+      "accent_hint": "Bouton principal, élément actif, logo. La couleur du texte posé dessus est choisie automatiquement.",
+      "reset": "Rétablir",
+      "background": "Fond de page",
+      "bg_default": "Crème (par défaut)",
+      "bg_color": "Couleur",
+      "bg_image": "Image",
+      "bg_hint": "Sur une image ou une couleur foncée, les sections sont posées sur un panneau clair.",
+      "banner": "Bannière et page de connexion",
+      "banner_show": "Afficher la bannière",
+      "banner_title": "Titre",
+      "banner_text": "Texte",
+      "banner_hint": "Le titre apparaît aussi sur la page de connexion. Laissés vides, le titre et le texte d’origine sont affichés dans la langue de l’utilisateur.",
+      "preview": "Aperçu",
+      "login": "Page de connexion",
+      "login_hint": "La page de connexion reprend le nom, le logo, les couleurs de marque et le titre ci-dessus. Le fond de page ne s’y applique pas."
     }
   },
   "auth": {
@@ -517,5 +515,28 @@
     "tls_need_real_cert": "HSTS est impossible avec un certificat auto-signé",
     "tls_hsts_needs_redirect": "HSTS nécessite la redirection HTTPS",
     "tls_hsts_on": "Désactivez HSTS avant d’utiliser un certificat auto-signé"
+  },
+  "shell": {
+    "navigation": "Navigation principale",
+    "portal": "Portail",
+    "my_apps": "Mes applications",
+    "role_admin": "Administrateur",
+    "role_user": "Utilisateur",
+    "search": "Rechercher une application",
+    "breadcrumb": "Fil d’Ariane",
+    "open_menu": "Ouvrir le menu",
+    "close_menu": "Fermer le menu",
+    "to_english": "Passer en anglais",
+    "to_french": "Passer en français"
+  },
+  "home": {
+    "banner_title": "Une connexion, toutes vos applications.",
+    "banner_text": "Accédez à vos outils sans retaper vos identifiants. Votre session est partagée, et chaque accès est tracé.",
+    "add_app": "Ajouter une application",
+    "all_apps": "Toutes les applications",
+    "all": "Tous",
+    "filter": "Filtrer par catégorie",
+    "no_result": "Aucune application ne correspond à « {{query}} ».",
+    "empty_category": "Aucune application dans cette catégorie."
   }
 }

@@ -32,7 +32,7 @@
   },
   "login": {
     "sso_btn_default": "Sign in with SSO",
-    "subtitle_default": "Sign in via your organisation",
+    "subtitle_default": "Sign in to open all your applications.",
     "initial_setup": "Initial setup (local admin)",
     "password": "Password",
     "sign_in": "Sign in",
@@ -65,13 +65,14 @@
       "password_short": "The new password needs at least 12 characters",
       "password_same": "The new password must differ from the temporary one",
       "setup_code": "Incorrect code (check the time of your phone and of the server)"
-    }
+    },
+    "welcome": "Welcome back."
   },
   "debug": {
     "title": "Administrator login",
     "warning_title": "Emergency access",
     "warning_desc": "Reserved for emergencies. All logins are recorded in the audit log.",
-    "back_to_login": "← Back to login page"
+    "back_to_login": "Back to login page"
   },
   "dashboard": {
     "loading": "Loading…",
@@ -80,7 +81,7 @@
       "favorites": "Favorites"
     },
     "no_apps": "No shortcuts available. An administrator can add some via the administration panel.",
-    "no_favorites": "No favorites — hover a tile and click the star.",
+    "no_favorites": "No favourite yet: use the star of a tile to add one.",
     "fav_add": "Add to favorites",
     "fav_remove": "Remove from favorites"
   },
@@ -168,38 +169,35 @@
     }
   },
   "appearance": {
-    "site_title": "Site title",
-    "site_logo": "Site logo",
-    "bg": {
-      "label": "Background",
-      "color": "Solid colour",
-      "image": "Image"
-    },
-    "accent_color": "Accent colour",
-    "navbar": {
-      "label": "Top bar",
-      "opacity": "Opacity"
-    },
     "login_page": {
-      "label": "Login page",
-      "card_bg": "Card background",
-      "card_border": "Card border",
-      "bg_opacity": "Background opacity",
-      "title_color": "Title colour",
-      "btn_color": "Button colour",
       "btn_text": "SSO button text",
-      "btn_placeholder": "Sign in with SSO",
-      "subtitle": "Card subtitle",
-      "subtitle_placeholder": "Sign in via your organisation",
-      "subtitle_hint": "Leave empty to show the default text in the visitor's language."
+      "subtitle": "Subtitle"
     },
-    "tiles": {
-      "label": "Tile appearance",
-      "bg_color": "Background colour",
-      "border_color": "Border colour",
-      "bg_opacity": "Background opacity",
-      "border_opacity": "Border opacity",
-      "logo_size": "Logo size"
+    "look": {
+      "identity": "Identity",
+      "title": "Portal name",
+      "logo": "Logo",
+      "remove_logo": "Remove the uploaded logo",
+      "logo_size": "Logo size on tiles",
+      "colors": "Brand colours",
+      "structure": "Structure colour",
+      "structure_hint": "Sidebar, banner, titles. Darkened automatically if text becomes unreadable.",
+      "accent": "Accent colour",
+      "accent_hint": "Main button, active item, logo. The colour of the text on it is chosen automatically.",
+      "reset": "Reset",
+      "background": "Page background",
+      "bg_default": "Cream (default)",
+      "bg_color": "Colour",
+      "bg_image": "Picture",
+      "bg_hint": "On a picture or a dark colour, sections sit on a light panel.",
+      "banner": "Banner and sign-in page",
+      "banner_show": "Show the banner",
+      "banner_title": "Title",
+      "banner_text": "Text",
+      "banner_hint": "The title also appears on the sign-in page. Left empty, the original title and text are shown in the user’s language.",
+      "preview": "Preview",
+      "login": "Sign-in page",
+      "login_hint": "The sign-in page uses the name, logo, brand colours and title above. The page background does not apply to it."
     }
   },
   "auth": {
@@ -517,5 +515,28 @@
     "tls_need_real_cert": "HSTS cannot be used with a self-signed certificate",
     "tls_hsts_needs_redirect": "HSTS needs the HTTPS redirect",
     "tls_hsts_on": "Disable HSTS before using a self-signed certificate"
+  },
+  "shell": {
+    "navigation": "Main navigation",
+    "portal": "Portal",
+    "my_apps": "My applications",
+    "role_admin": "Administrator",
+    "role_user": "User",
+    "search": "Search an application",
+    "breadcrumb": "Breadcrumb",
+    "open_menu": "Open the menu",
+    "close_menu": "Close the menu",
+    "to_english": "Switch to English",
+    "to_french": "Switch to French"
+  },
+  "home": {
+    "banner_title": "One sign-in, all your applications.",
+    "banner_text": "Open your tools without typing your credentials again. Your session is shared, and every access is recorded.",
+    "add_app": "Add an application",
+    "all_apps": "All applications",
+    "all": "All",
+    "filter": "Filter by category",
+    "no_result": "No application matches “{{query}}”.",
+    "empty_category": "No application in this category."
   }
 }

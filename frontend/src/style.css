@@ -1,14 +1,100 @@
+/* Fonts served by the portal itself (DESIGN.md: no CDN) */
+@import "@fontsource/fraunces/latin-600.css";
+@import "@fontsource/fraunces/latin-ext-600.css";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-ext-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-ext-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-sans/latin-ext-600.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+@import "@fontsource/ibm-plex-mono/latin-ext-500.css";
+
 @import "tailwindcss";
+
+/* Design tokens (see DESIGN.md). The only place where colours are written:
+   components use these names. "static" keeps every variable available, so that
+   the administrator's brand colours can replace them (lib/theme.js). */
+@theme static {
+  --color-navy-950: #0e2142;
+  --color-navy-800: #14305a;
+  --color-navy-600: #1f4e8c;
+  --color-amber-400: #f2a33a;
+  --color-amber-700: #b96f10;
+  --color-accent-on-structure: var(--color-amber-400);   /* accent used as text on dark */
+  --color-cream-50: #fbf8f1;
+  --color-surface: #ffffff;
+  --color-border: #e7dfcf;
+  --color-border-input: #8b95a8;
+  --color-border-chip: #cfc6b3;
+  --color-text-muted: #5a6579;
+  --color-cyan-300: #7fe0e6;
+  --color-danger: #a5161f;
+  --color-success: #24611f;
+
+  /* Text and details on the structure colour */
+  --color-on-structure: #ffffff;
+  --color-on-structure-soft: #d5def0;
+  --color-sidebar-muted: #8fa3c2;
+  --color-on-structure-accent: #9fc3f0;
+  /* Illustration bars */
+  --color-illustration-soft: #1b427a;
+  --color-illustration-mid: #1f4e8c;
+  --color-illustration-strong: #2a64b0;
+  /* Text on the accent colour */
+  --color-on-accent: var(--color-navy-950);
+
+  /* Category tints (application tiles only) */
+  --color-tint-1: #ddf1f1;  --color-on-tint-1: #0b5a5e;
+  --color-tint-2: #e1e9f6;  --color-on-tint-2: #1b3f7a;
+  --color-tint-3: #fcebd0;  --color-on-tint-3: #7a3f05;
+  --color-tint-4: #e7f0da;  --color-on-tint-4: #3a5a17;
+  --color-badge: #eef2f9;
+
+  --font-sans: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-badge: 6px;
+  --radius-nav: 10px;
+  --radius-control: 12px;
+  --radius-card: 14px;
+  --radius-banner: 20px;
+}
 
 @layer base {
   :root {
-    --accent: #6366f1;
+    --accent: #6366f1;   /* former screens, not redesigned yet */
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background-color: #0f172a; }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background-color: var(--color-cream-50);
+    color: var(--color-navy-800);
+  }
+  :focus-visible { outline: 3px solid var(--color-navy-600); outline-offset: 2px; }
   /* Transition douce quand l'image de fond arrive */
   .bg-transition { transition: background-image 0.4s ease-in-out; }
   ::-webkit-scrollbar { width: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb { background: var(--color-border-input); border-radius: 3px; }
 }
+
+@layer components {
+  /* On the sidebar and banners, the focus ring must contrast with the structure colour */
+  .on-structure :focus-visible { outline-color: var(--color-on-structure); }
+  /* Frame around the administration screens that are not redesigned yet */
+  .legacy-panel {
+    background-color: var(--color-slate-950);
+    border-radius: var(--radius-card);
+    padding: 24px;
+    color: var(--color-slate-300);
+    color-scheme: dark;
+  }
+}
+
+/* The shared file picker, still dark elsewhere, on a light screen (outside the
+   layers: it must win over the picker's own classes) */
+.legacy-file span:first-child { background-color: var(--color-surface); border-color: var(--color-navy-800); color: var(--color-navy-800); }
+.legacy-file span:last-of-type { color: var(--color-text-muted); }

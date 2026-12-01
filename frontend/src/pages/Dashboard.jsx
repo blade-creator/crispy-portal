@@ -1,9 +1,14 @@
 import { useState, useEffect, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useSettings } from '../App'
 import { useTranslation } from 'react-i18next'
-import Navbar from '../components/Navbar'
+import Shell from '../components/Shell'
+import Banner from '../components/Banner'
 import AppCard from '../components/AppCard'
+import { categoryTint, customisation, pageBackground } from '../lib/theme'
+
+const normalise = (text) => (text || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 export default function Dashboard() {
   const { t } = useTranslation()
@@ -11,8 +16,10 @@ export default function Dashboard() {
   const [categories, setCategories] = useState([])
   const [favorites, setFavorites] = useState(new Set())
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState('all')
   const [activeCat, setActiveCat] = useState(null)
+  const [query, setQuery] = useState('')
+  const [params] = useSearchParams()
+  const favoritesView = params.get('view') === 'favorites'
   const { settings } = useSettings()
 
   useEffect(() => {
@@ -37,187 +44,93 @@ export default function Dashboard() {
     })
   }
 
-  const grouped = useMemo(() => {
-    const map = {}
-    for (const app of apps) {
-      const key = app.category_id ?? 0
-      if (!map[key]) map[key] = []
-      map[key].push(app)
-    }
+  // Category id (as text, 0 = none) → name and monogram colours
+  const looks = useMemo(() => {
+    const map = new Map(categories.map((c, i) => [String(c.id), { name: c.name, tint: categoryTint(c, i) }]))
+    map.set('0', { name: t('common.general'), tint: categoryTint(null, 1) })
     return map
-  }, [apps])
+  }, [categories, t])
+  const categoryOf = (app) => (looks.has(String(app.category_id)) ? String(app.category_id) : '0')
 
-  const favoriteApps = apps.filter((a) => favorites.has(a.id))
+  // Applications in category order, then their own order
+  const ordered = useMemo(() => {
+    const rank = new Map(categories.map((c, i) => [String(c.id), i]))
+    const of = (app) => rank.get(String(app.category_id)) ?? categories.length
+    return [...apps].sort((a, b) => of(a) - of(b))
+  }, [apps, categories])
 
-  const jumpTo = (catId) => {
-    setTab('all')
-    setActiveCat(catId)
-  }
+  const filters = [...looks.keys()].filter((id) => ordered.some((a) => categoryOf(a) === id))
+    .sort((a, b) => (a === '0') - (b === '0'))
 
-  const activeCats = useMemo(() => {
-    const result = categories.filter((c) => grouped[c.id]?.length)
-    if (grouped[0]?.length) result.push({ id: 0, name: t('common.general'), color: '#64748b' })
-    return result
-  }, [categories, grouped, t])
+  const search = normalise(query.trim())
+  const found = search
+    ? ordered.filter((a) => normalise(`${a.name} ${a.description} ${looks.get(categoryOf(a)).name}`).includes(search))
+    : ordered
+  const favoriteApps = found.filter((a) => favorites.has(a.id))
+  const listed = activeCat === null ? found : found.filter((a) => categoryOf(a) === activeCat)
 
-  const bgColor = settings.site_bg_color || '#0f172a'
-  const bgStyle = settings.site_bg_type === 'image' && settings.site_bg_image_path
-    ? { backgroundColor: bgColor, backgroundImage: `url(${settings.site_bg_image_path})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed', backgroundRepeat: 'no-repeat' }
-    : { backgroundColor: bgColor }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-transition flex items-center justify-center" style={bgStyle}>
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-6 h-6 border-2 border-slate-600 border-t-slate-300 rounded-full animate-spin" />
-          <p className="text-slate-500 text-sm">{t('dashboard.loading')}</p>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="min-h-screen bg-transition" style={bgStyle}>
-      <Navbar />
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <div className="flex items-center gap-0 mb-8 border-b border-slate-700/60 overflow-x-auto">
-          <TabBtn active={tab === 'all' && activeCat === null} onClick={() => { setTab('all'); setActiveCat(null) }}>
-            {t('dashboard.tabs.all')}
-          </TabBtn>
-          <TabBtn active={tab === 'favorites'} onClick={() => { setTab('favorites'); setActiveCat(null) }}>
-            <span className="text-yellow-400 mr-1.5">★</span>
-            {t('dashboard.tabs.favorites')}
-            {favorites.size > 0 && (
-              <span className="ml-1.5 px-1.5 py-0.5 bg-slate-700 text-slate-300 text-xs rounded font-medium tabular-nums">
-                {favorites.size}
-              </span>
-            )}
-          </TabBtn>
-
-          {activeCats.length > 0 && (
-            <>
-              <div className="w-px h-4 bg-slate-700 mx-2 self-center flex-shrink-0" />
-              {activeCats.map((cat) => {
-                const isActive = tab === 'all' && activeCat === cat.id
-                return (
-                  <button
-                    key={cat.id}
-                    onClick={() => jumpTo(cat.id)}
-                    className={`flex items-center gap-1.5 px-4 py-2.5 text-sm border-b-2 -mb-px transition-colors whitespace-nowrap flex-shrink-0 ${
-                      isActive
-                        ? 'text-white border-indigo-500'
-                        : 'text-slate-400 border-transparent hover:text-slate-200 hover:border-slate-600'
-                    }`}
-                  >
-                    <span className="w-2 h-2 rounded-sm flex-shrink-0" style={{ backgroundColor: cat.color }} />
-                    {cat.name}
-                  </button>
-                )
-              })}
-            </>
-          )}
-        </div>
-
-        {tab === 'favorites' ? (
-          <FavoritesView apps={favoriteApps} favorites={favorites} onToggleFavorite={toggleFavorite} />
-        ) : (
-          <AllAppsView
-            apps={apps}
-            grouped={grouped}
-            categories={categories}
-            activeCat={activeCat}
-            favorites={favorites}
-            onToggleFavorite={toggleFavorite}
-          />
-        )}
-      </main>
-    </div>
+  const background = pageBackground(settings)
+  const { logoSize } = customisation(settings)
+  const grid = (list) => (
+    <ul className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
+      {list.map((app) => (
+        <AppCard key={app.id} app={app} category={looks.get(categoryOf(app)).name} tint={looks.get(categoryOf(app)).tint}
+          logoSize={logoSize} isFavorite={favorites.has(app.id)} onToggleFavorite={toggleFavorite} />
+      ))}
+    </ul>
   )
-}
+  // On a picture or a dark colour, each section sits on its own light panel
+  const section = `mt-8 first:mt-0 ${background.needsPanel ? 'bg-cream-50 border border-border rounded-banner p-5' : ''}`
+  const heading = 'font-serif font-semibold text-2xl text-navy-800'
+  const empty = (text) => <p className="py-10 px-4 text-center text-sm text-text-muted bg-surface border border-border rounded-card">{text}</p>
 
-function TabBtn({ active, onClick, children }) {
   return (
-    <button
-      onClick={onClick}
-      className={`flex items-center px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap border-b-2 -mb-px ${
-        active ? 'text-white border-indigo-500' : 'text-slate-400 border-transparent hover:text-slate-200 hover:border-slate-600'
-      }`}
+    <Shell
+      current={favoritesView ? 'favorites' : 'apps'}
+      crumbs={[t('shell.portal'), favoritesView ? t('dashboard.tabs.favorites') : t('shell.my_apps')]}
+      // A search covers every category
+      search={{ value: query, onChange: (value) => { setQuery(value); setActiveCat(null) } }}
+      background={background.style}
     >
-      {children}
-    </button>
-  )
-}
+      {!favoritesView && !search && settings.home_banner_hidden !== '1' && <Banner />}
 
-function AppGrid({ apps, favorites, onToggleFavorite }) {
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-      {apps.map((app) => (
-        <AppCard
-          key={app.id}
-          app={app}
-          isFavorite={favorites.has(app.id)}
-          onToggleFavorite={onToggleFavorite}
-        />
-      ))}
-    </div>
-  )
-}
-
-function AllAppsView({ apps, grouped, categories, activeCat, favorites, onToggleFavorite }) {
-  const { t } = useTranslation()
-
-  if (apps.length === 0) {
-    return (
-      <div className="py-16 text-center text-slate-600 border border-dashed border-slate-700/60 rounded-lg">
-        <p className="text-sm">{t('dashboard.no_apps')}</p>
-      </div>
-    )
-  }
-
-  const allSections = []
-  for (const cat of categories) {
-    if (grouped[cat.id]?.length) {
-      allSections.push({ id: cat.id, name: cat.name, color: cat.color, apps: grouped[cat.id] })
-    }
-  }
-  if (grouped[0]?.length) {
-    allSections.push({ id: 0, name: t('common.general'), color: '#64748b', apps: grouped[0] })
-  }
-
-  const sections = activeCat !== null
-    ? allSections.filter((s) => s.id === activeCat)
-    : allSections
-
-  if (sections.length === 0) return null
-
-  return (
-    <div className="space-y-10">
-      {sections.map((section) => (
-        <div key={section.id}>
-          {activeCat === null && (
-            <div className="flex items-center gap-2.5 mb-5">
-              <span className="w-1.5 h-1.5 rounded-sm flex-shrink-0" style={{ backgroundColor: section.color }} />
-              <h2 className="text-xs font-semibold text-slate-500 uppercase tracking-[0.1em]">{section.name}</h2>
-              <div className="flex-1 h-px bg-slate-700/60" />
-              <span className="text-xs text-slate-600 tabular-nums">{section.apps.length}</span>
-            </div>
+      {loading ? (
+        <p className={`${section} text-sm text-text-muted`} role="status">{t('dashboard.loading')}</p>
+      ) : (
+        <>
+          {(favoritesView || (!search && favoriteApps.length > 0)) && (
+            <section className={section} aria-labelledby="favorites-title">
+              <h2 id="favorites-title" className={`${heading} mb-4`}>{t('dashboard.tabs.favorites')}</h2>
+              {favoriteApps.length ? grid(favoriteApps) : empty(search ? t('home.no_result', { query }) : t('dashboard.no_favorites'))}
+            </section>
           )}
-          <AppGrid apps={section.apps} favorites={favorites} onToggleFavorite={onToggleFavorite} />
-        </div>
-      ))}
-    </div>
-  )
-}
 
-function FavoritesView({ apps, favorites, onToggleFavorite }) {
-  const { t } = useTranslation()
-  if (apps.length === 0) {
-    return (
-      <div className="py-16 text-center text-slate-600 border border-dashed border-slate-700/60 rounded-lg">
-        <p className="text-sm">{t('dashboard.no_favorites')}</p>
-      </div>
-    )
-  }
-  return <AppGrid apps={apps} favorites={favorites} onToggleFavorite={onToggleFavorite} />
+          {!favoritesView && (
+            <section className={section} aria-labelledby="all-title">
+              <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+                <h2 id="all-title" className={heading}>{t('home.all_apps')}</h2>
+                {filters.length > 1 && (
+                  <div className="flex flex-wrap gap-2" role="group" aria-label={t('home.filter')}>
+                    {[null, ...filters].map((id) => (
+                      <button key={id ?? 'all'} type="button" onClick={() => setActiveCat(id)} aria-pressed={activeCat === id}
+                        className={`min-h-11 px-5 rounded-full border text-sm font-medium transition-colors ${
+                          activeCat === id ? 'bg-navy-800 border-navy-800 text-on-structure' : 'bg-surface border-border-chip text-navy-800 hover:border-navy-800'
+                        }`}>
+                        {id === null ? t('home.all') : looks.get(id).name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {listed.length ? grid(listed) : empty(apps.length === 0 ? t('dashboard.no_apps') : search ? t('home.no_result', { query }) : t('home.empty_category'))}
+            </section>
+          )}
+        </>
+      )}
+
+      <footer className={`mt-8 text-[13px] text-text-muted ${background.needsPanel ? 'inline-block bg-cream-50 rounded-badge px-3 py-1' : ''}`}>
+        {settings.site_title && settings.site_title !== 'Crispy Portal' ? settings.site_title : 'Crispy Portal · Crunch your SSO'}
+      </footer>
+    </Shell>
+  )
 }

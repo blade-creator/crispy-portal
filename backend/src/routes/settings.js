@@ -68,10 +68,9 @@ router.get('/public', async (req, res) => {
     const keys = [
       'site_title', 'site_bg_type', 'site_bg_color', 'site_bg_image_path',
       'site_accent_color', 'site_logo_path', 'auth_mode',
-      'tile_bg_color', 'tile_bg_opacity', 'tile_border_color', 'tile_border_opacity', 'tile_logo_size',
-      'navbar_bg_color', 'navbar_bg_opacity',
-      'login_card_bg_color', 'login_card_bg_opacity', 'login_card_border_color',
-      'login_title_color', 'login_btn_color', 'login_btn_text', 'login_subtitle',
+      'site_structure_color', 'home_banner_hidden', 'home_banner_title', 'home_banner_text',
+      'tile_logo_size',
+      'login_btn_text', 'login_subtitle',
     ];
     const { rows } = await pool.query('SELECT key, value FROM settings WHERE key = ANY($1)', [keys]);
     const result = Object.fromEntries(keys.map((k) => [k, null]));

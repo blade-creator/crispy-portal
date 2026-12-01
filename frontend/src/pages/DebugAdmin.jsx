@@ -1,37 +1,33 @@
-import { useSettings } from '../App'
 import { useTranslation } from 'react-i18next'
 import LocalLoginForm from '../components/LocalLoginForm'
+import LanguageButton from '../components/LanguageButton'
+import Wordmark from '../components/Logo'
 
+// Rescue sign-in of the local administrators
 export default function DebugAdmin() {
   const { t } = useTranslation()
-  const { settings } = useSettings()
-  const bgStyle = settings.site_bg_type === 'image' && settings.site_bg_image_path
-    ? { backgroundImage: `url(${settings.site_bg_image_path})`, backgroundSize: 'cover', backgroundPosition: 'center' }
-    : { backgroundColor: settings.site_bg_color || '#0f172a' }
 
   return (
-    <div className="min-h-screen flex items-center justify-center" style={bgStyle}>
-      <div className="bg-slate-900/90 backdrop-blur-sm border border-red-800/40 rounded-2xl p-10 max-w-sm w-full mx-4 shadow-2xl">
+    <div className="min-h-screen bg-cream-50 flex flex-col px-6 py-8">
+      <div className="flex items-center justify-between gap-4 w-full max-w-[25rem] mx-auto">
+        <Wordmark onLight />
+        <LanguageButton />
+      </div>
 
-        <div className="flex items-start gap-2 bg-red-900/30 border border-red-700/40 rounded-lg px-3 py-2.5 mb-6">
-          <span className="text-red-400 text-base flex-shrink-0 mt-0.5">⚠</span>
-          <div>
-            <p className="text-xs font-semibold text-red-400">{t('debug.warning_title')}</p>
-            <p className="text-xs text-red-300/70 mt-0.5">{t('debug.warning_desc')}</p>
-          </div>
+      <main className="flex-1 flex flex-col justify-center w-full max-w-[25rem] mx-auto py-8">
+        <h1 className="font-serif font-semibold text-3xl leading-tight text-navy-800">{t('debug.title')}</h1>
+        <div className="mt-4 mb-6 px-4 py-3 bg-surface border border-danger border-l-4 rounded-control">
+          <p className="text-sm font-semibold text-danger">{t('debug.warning_title')}</p>
+          <p className="text-[13px] text-navy-800 mt-0.5">{t('debug.warning_desc')}</p>
         </div>
 
-        {settings.site_logo_path && (
-          <img src={settings.site_logo_path} alt="logo" className="h-10 w-auto mx-auto mb-4 object-contain opacity-60" />
-        )}
-        <h1 className="text-lg font-bold text-white mb-6 text-center">{t('debug.title')}</h1>
+        <LocalLoginForm redirectTo="/admin" />
 
-        <LocalLoginForm accent="#dc2626" redirectTo="/admin" />
-
-        <a href="/login" className="block text-center text-xs text-slate-600 hover:text-slate-400 mt-5 transition-colors">
+        {/* A full page load, as before */}
+        <a href="/login" className="block text-center text-sm text-navy-600 underline underline-offset-2 mt-5 py-2">
           {t('debug.back_to_login')}
         </a>
-      </div>
+      </main>
     </div>
   )
 }

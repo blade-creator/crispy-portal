@@ -4,16 +4,17 @@ import { useSearchParams, Link } from 'react-router-dom'
 import Shell from '../components/Shell'
 import { ADMIN_SCREENS } from '../lib/admin-screens'
 import { useTranslation } from 'react-i18next'
+import { StatusBanner } from '../components/Status'
 
 class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null } }
   static getDerivedStateFromError(e) { return { error: e } }
   render() {
     if (this.state.error) return (
-      <div className="p-6 bg-red-900/20 border border-red-700/50 rounded-xl">
-        <p className="text-red-400 font-semibold mb-1">{this.props.renderErrorLabel}</p>
-        <p className="text-red-300 text-sm font-mono">{this.state.error.message}</p>
-      </div>
+      <StatusBanner tone="danger" icon="alert" role="alert">
+        <p className="font-semibold mb-1">{this.props.renderErrorLabel}</p>
+        <p className="text-sm tech">{this.state.error.message}</p>
+      </StatusBanner>
     )
     return this.props.children
   }
@@ -27,6 +28,9 @@ import BackupPanel from '../components/BackupPanel'
 import AuditPanel from '../components/AuditPanel'
 import SystemPanel from '../components/SystemPanel'
 import LocalAdminsPanel from '../components/LocalAdminsPanel'
+
+// Screens with wide tables use more of the page
+const WIDE_TABS = ['apps', 'accounts', 'audit', 'system']
 
 export default function Admin() {
   const { t } = useTranslation()
@@ -64,9 +68,9 @@ export default function Admin() {
 
   return (
     <Shell current={`admin:${tab}`} crumbs={[t('common.admin'), label]}>
-      <div className="max-w-5xl">
+      <div className={WIDE_TABS.includes(tab) ? 'max-w-[1120px]' : 'max-w-5xl'}>
         <h1 className="text-2xl font-semibold text-navy-800 mb-6">{label}</h1>
-        {tab === 'appearance' ? content : <div className="legacy-panel">{content}</div>}
+        {content}
       </div>
     </Shell>
   )

@@ -16,10 +16,10 @@ export default function FileInput({ accept, onChange, disabled = false, inputRef
 
   return (
     <label className={`inline-flex items-center gap-3 max-w-full ${disabled ? 'opacity-50 pointer-events-none' : 'cursor-pointer'}`}>
-      <span className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-slate-600 hover:bg-slate-500 border border-slate-500 transition-colors">
+      <span className="btn-secondary flex-shrink-0">
         {t('common.choose_file')}
       </span>
-      <span className="text-xs text-slate-400 truncate">{name || t('common.no_file')}</span>
+      <span className="text-[13px] text-text-muted truncate">{name || t('common.no_file')}</span>
       <input ref={inputRef} type="file" accept={accept} onChange={handleChange} disabled={disabled} className="sr-only" />
     </label>
   )

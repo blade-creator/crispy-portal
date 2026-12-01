@@ -141,7 +141,7 @@ function Form() {
           <p className={labelClass}>{t('appearance.look.logo')}</p>
           <div className="flex flex-wrap items-center gap-3">
             <LogoMark src={form.site_logo_path} size={44} />
-            <div className="legacy-file">
+            <div>
               <FileInput accept="image/*" onChange={(e) => setLogoFile(e.target.files[0] || null)} />
             </div>
             {form.site_logo_path && (
@@ -176,7 +176,7 @@ function Form() {
         {form.bg_type === 'image' && (
           <div className="space-y-3">
             {settings.site_bg_image_path && <img src={settings.site_bg_image_path} alt="" className="h-20 w-auto rounded-control border border-border" />}
-            <div className="legacy-file"><FileInput accept="image/*" onChange={(e) => setBgFile(e.target.files[0] || null)} /></div>
+            <div><FileInput accept="image/*" onChange={(e) => setBgFile(e.target.files[0] || null)} /></div>
           </div>
         )}
         <p className={hint}>{t('appearance.look.bg_hint')}</p>

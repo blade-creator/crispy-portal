@@ -12,6 +12,23 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.7.1 — 2026-12-01
+
+HTTPS published on a port other than 443. Rebuild required; no database
+migration.
+
+### Added
+- **Public HTTPS port** option in the HTTPS tab (443 by default), for a router or
+  firewall forwarding another port to the portal.
+
+### Fixed
+- The HTTP → HTTPS redirect always led to port 443. It now uses the public HTTPS
+  port, and can only be enabled from a page open on that port.
+
+### Documentation
+- Wait for a node to come back before checking it during a cluster update.
+- HTTPS on another port, and the browser HSTS error.
+
 ## 1.7.0 — 2026-12-01
 
 HTTPS managed from the web interface. Rebuild required; the database receives

@@ -45,7 +45,8 @@ function formatDetail(action, detailJson, t) {
   if (action === 'tls.cert_upload') return d.subject || ''
   if (action === 'tls.options') {
     const state = (on) => t(on ? 'audit.detail.on' : 'audit.detail.off')
-    return t('audit.detail.tls_options', { redirect: state(d.redirect), hsts: state(d.hsts) })
+    const options = t('audit.detail.tls_options', { redirect: state(d.redirect), hsts: state(d.hsts) })
+    return d.port ? `${options}, ${t('audit.detail.tls_port', { port: d.port })}` : options
   }
   if (action === 'settings.update') {
     const keys = d.keys || []

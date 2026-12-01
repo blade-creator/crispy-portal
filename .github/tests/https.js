@@ -42,8 +42,10 @@ function send(scheme, method, url, headers = {}, body = undefined) {
 // A browser: keeps its cookie and has its own address (so its own rate limits)
 function browser(scheme, address) {
   let cookie = '';
-  return async function call(method, url, body) {
-    const headers = { 'X-Requested-With': 'crispy-portal', 'X-Forwarded-For': address, ...(cookie ? { Cookie: cookie } : {}) };
+  return async function call(method, url, body, extra = {}) {
+    const headers = {
+      'X-Requested-With': 'crispy-portal', 'X-Forwarded-For': address, ...(cookie ? { Cookie: cookie } : {}), ...extra,
+    };
     let payload;
     if (body instanceof FormData) {
       const encoded = new Response(body);
@@ -160,6 +162,18 @@ async function main() {
   cli('https-redirect', 'off');
   await until('server command restores HTTP', async () => (await send('http', 'GET', '/login')).status === 200);
   assert.equal((await send('https', 'GET', '/login')).headers['strict-transport-security'], 'max-age=0');
+
+  // HTTPS published on another port (port forwarding): the redirect follows it
+  const forwarded = { Host: `${host}:8443` };
+  assert.equal(expect(await secure('PUT', '/api/tls/options', { redirect: true, hsts: false, port: 8443 }), 409,
+    'redirect refused from another port').data.code, 'tls_wrong_port');
+  expect(await secure('PUT', '/api/tls/options', { redirect: true, hsts: false, port: 8443 }, forwarded), 204,
+    'redirect enabled from the public port');
+  await until('HTTP redirected to the public port',
+    async () => (await send('http', 'GET', '/login')).headers.location === `https://${host}:8443/login`);
+  cli('https-redirect', 'off');
+  assert.equal((await secure('GET', '/api/tls')).data.port, 8443, 'port kept by the server command');
+  expect(await secure('PUT', '/api/tls/options', { redirect: false, hsts: false, port: 443 }), 204, 'port restored');
 
   expect(await secure('DELETE', '/api/tls/cert'), 204, 'back to the self-signed certificate');
   assert.equal(await served(), initial);

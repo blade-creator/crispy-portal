@@ -24,7 +24,7 @@ export default function TlsForm() {
     <div className="space-y-5">
       <Certificate tls={tls} onChange={load} />
       <Upload onChange={load} />
-      <Options key={`${tls.redirect}-${tls.hsts}`} tls={tls} onChange={load} />
+      <Options key={`${tls.redirect}-${tls.hsts}-${tls.port}`} tls={tls} onChange={load} />
     </div>
   )
 }
@@ -146,6 +146,7 @@ function Options({ tls, onChange }) {
   const { t } = useTranslation()
   const [redirect, setRedirect] = useState(tls.redirect)
   const [hsts, setHsts] = useState(tls.hsts)
+  const [port, setPort] = useState(String(tls.port))
   const [error, setError] = useState('')
   const selfSigned = tls.certificate?.selfSigned !== false
 
@@ -153,11 +154,16 @@ function Options({ tls, onChange }) {
   const redirectLocked = !tls.redirect && !tls.secureConnection
   const hstsLocked = !tls.hsts && (!redirect || !tls.secureConnection || selfSigned)
 
+  const portNumber = Number(port)
+  const validPort = Number.isInteger(portNumber) && portNumber >= 1 && portNumber <= 65535
+  const httpsUrl = `https://${window.location.hostname}${!validPort || portNumber === 443 ? '' : `:${portNumber}`}/admin`
+  const unchanged = redirect === tls.redirect && (redirect && hsts) === tls.hsts && portNumber === tls.port
+
   const submit = async (e) => {
     e.preventDefault()
     setError('')
     try {
-      await api.setTlsOptions({ redirect, hsts: redirect && hsts })
+      await api.setTlsOptions({ redirect, hsts: redirect && hsts, port: portNumber })
       await onChange()
     } catch (err) {
       setError(err.message)
@@ -177,13 +183,19 @@ function Options({ tls, onChange }) {
       {!tls.secureConnection && !tls.redirect && (
         <p className="text-xs text-amber-300">
           {t('tls.need_https')}{' '}
-          <a className="underline" href={`https://${window.location.hostname}/admin`}>https://{window.location.hostname}/admin</a>
+          <a className="underline" href={httpsUrl}>{httpsUrl}</a>
         </p>
       )}
+      <div>
+        <label htmlFor="tls_port" className={labelClass}>{t('tls.port')}</label>
+        <input id="tls_port" type="number" min="1" max="65535" required value={port} onChange={(e) => setPort(e.target.value)}
+          className="w-32 bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+        <p className="text-xs text-slate-500 mt-1">{t('tls.port_hint')}</p>
+      </div>
       {checkbox(redirect, setRedirect, redirectLocked, t('tls.redirect'), t('tls.redirect_hint'))}
       {checkbox(redirect && hsts, setHsts, hstsLocked, t('tls.hsts'), t('tls.hsts_hint'))}
       {error && <p className="text-red-400 text-sm">{error}</p>}
-      <button type="submit" disabled={redirect === tls.redirect && (redirect && hsts) === tls.hsts} className={primaryButton}>
+      <button type="submit" disabled={!validPort || unchanged} className={primaryButton}>
         {t('common.save')}
       </button>
     </form>

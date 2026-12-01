@@ -26,12 +26,12 @@ const handle = (fn) => async (req, res) => {
 router.get('/', handle(async (req, res) => {
   let row = await https.storedCertificate();
   if (!row) { await https.sync(); row = await https.storedCertificate(); }
-  const { redirect, hsts } = await https.getOptions({ fresh: true });
+  const { redirect, hsts, port } = await https.getOptions({ fresh: true });
   res.json({
     certificate: row && {
       ...describe(row.cert), source: row.source, updatedAt: row.updated_at, updatedBy: row.updated_by,
     },
-    redirect, hsts,
+    redirect, hsts, port,
     secureConnection: req.secure,
   });
 }));
@@ -61,12 +61,17 @@ router.delete('/cert', handle(async (req, res) => {
   res.status(204).end();
 }));
 
-const Options = z.object({ redirect: z.boolean(), hsts: z.boolean() });
+const Options = z.object({
+  redirect: z.boolean(), hsts: z.boolean(), port: z.number().int().min(1).max(65535).optional(),
+});
+
+// Port in the browser's address bar: absent from the Host header when it is 443
+const pagePort = (req) => Number(/:(\d+)$/.exec(req.get('host') || '')?.[1] ?? 443);
 
 router.put('/options', handle(async (req, res) => {
   const parsed = Options.safeParse(req.body);
   if (!parsed.success) throw new UserError('Invalid options');
-  await https.setOptions(parsed.data, { secure: req.secure });
+  await https.setOptions(parsed.data, { secure: req.secure, pagePort: pagePort(req) });
   log(req.session.user, 'tls.options', parsed.data);
   res.status(204).end();
 }));

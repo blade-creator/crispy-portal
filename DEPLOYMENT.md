@@ -439,6 +439,19 @@ The certificate is stored in the database (private key encrypted with
 If the redirect locks you out: `ops/admin.sh https-redirect off` on any node.
 Browsers that received HSTS keep requiring HTTPS: repair the certificate.
 
+### HTTPS published on another port
+
+When port 443 of the public address already serves another application, forward
+another port to port 443 of the portal (for example 8443 → `<VIP_IP>:443`), then:
+
+- set **Public HTTPS port** to that port in the HTTPS tab, from a page opened on
+  `https://<name>:8443/admin`, before enabling the redirect;
+- include the port in `APP_BASE_URL` (`https://<name>:8443`) and in the callback
+  URL declared on the identity provider;
+- if the other application sends **HSTS** for the same name (or a parent domain
+  does), browsers apply it to every port: the portal then needs a certificate
+  they trust, or another name.
+
 ### Behind a reverse proxy (NGINX, Traefik, F5…)
 
 Point the proxy to `<VIP_IP>:80` (or `<IP>:80` in standalone mode). It must send

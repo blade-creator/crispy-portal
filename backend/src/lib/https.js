@@ -14,6 +14,7 @@ const { UserError } = require('./errors');
 const SYNC_INTERVAL_MS = 10_000;
 const OPTIONS_TTL_MS = 5_000;
 const HSTS_MAX_AGE = 31536000;
+const HTTPS_PORT = 443;
 
 const logEvent = (event, detail) =>
   console.log(JSON.stringify({ ts: new Date().toISOString(), event, ...detail }));
@@ -100,18 +101,28 @@ function startSync() {
 let cache = null;
 async function getOptions({ fresh = false } = {}) {
   if (!fresh && cache && cache.expires > Date.now()) return cache.value;
-  const s = await getSettings(['tls_redirect', 'tls_hsts']);
-  const value = { redirect: s.tls_redirect === '1', hsts: s.tls_hsts === '1', hstsWithdrawn: s.tls_hsts === 'off' };
+  const s = await getSettings(['tls_redirect', 'tls_hsts', 'tls_port']);
+  const value = {
+    redirect: s.tls_redirect === '1', hsts: s.tls_hsts === '1', hstsWithdrawn: s.tls_hsts === 'off',
+    port: Number(s.tls_port) || HTTPS_PORT,   // as browsers reach it (port forwarding)
+  };
   cache = { value, expires: Date.now() + OPTIONS_TTL_MS };
   return value;
 }
 
-async function setOptions({ redirect, hsts }, { secure }) {
+// pagePort: port of the page that sends the request, as seen by the browser
+async function setOptions({ redirect, hsts, port }, { secure, pagePort }) {
   const current = await getOptions({ fresh: true });
+  port = port ?? current.port;
   if (hsts && !redirect) throw new UserError('HSTS needs the HTTPS redirect', 400, 'tls_hsts_needs_redirect');
   // Turning an option on from an HTTPS page proves that HTTPS works
-  if (((redirect && !current.redirect) || (hsts && !current.hsts)) && !secure) {
+  const redirectTargetChanges = redirect && (!current.redirect || port !== current.port);
+  if ((redirectTargetChanges || (hsts && !current.hsts)) && !secure) {
     throw new UserError('Open the portal over HTTPS to enable this option', 409, 'tls_need_https');
+  }
+  // …and being on the redirect's port proves that it leads to the portal
+  if (redirectTargetChanges && pagePort !== port) {
+    throw new UserError('Open the portal on the public HTTPS port to enable the redirect', 409, 'tls_wrong_port');
   }
   if (hsts && !current.hsts) {
     const row = await storedCertificate();
@@ -119,6 +130,7 @@ async function setOptions({ redirect, hsts }, { secure }) {
       throw new UserError('HSTS cannot be used with a self-signed certificate', 409, 'tls_need_real_cert');
     }
   }
+  await setSetting('tls_port', String(port));
   await setSetting('tls_redirect', redirect ? '1' : '0');
   await setSetting('tls_hsts', hsts ? '1' : current.hsts || current.hstsWithdrawn ? 'off' : '0');
   cache = null;
@@ -176,7 +188,8 @@ async function httpsPolicy(req, res, next) {
   const host = String(req.get('host') || '').replace(/:\d+$/, '');
   if (!options.redirect || !/^([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])$/.test(host)) return next();
   // 307: not remembered by the browser (the option can be turned off), method kept
-  res.redirect(307, `https://${host}${req.originalUrl}`);
+  const port = options.port === HTTPS_PORT ? '' : `:${options.port}`;
+  res.redirect(307, `https://${host}${port}${req.originalUrl}`);
 }
 
 module.exports = {

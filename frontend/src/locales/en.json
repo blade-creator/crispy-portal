@@ -276,6 +276,8 @@
     "options_title": "Options",
     "need_https": "To enable these options, sign in over HTTPS:",
     "redirect": "Redirect HTTP to HTTPS",
+    "port": "Public HTTPS port",
+    "port_hint": "Port on which browsers reach the portal over HTTPS: 443, unless a router or firewall forwards another port to it. The redirect uses it.",
     "redirect_hint": "In an emergency, on a node: ops/admin.sh https-redirect off",
     "hsts": "Require HTTPS in browsers (HSTS)",
     "hsts_hint": "Browsers that visited the portal refuse HTTP for one year. Needs the redirect and a certificate that is not self-signed."
@@ -338,6 +340,7 @@
         "images": "{{count}} image(s)"
       },
       "tls_options": "redirect: {{redirect}}, HSTS: {{hsts}}",
+      "tls_port": "port: {{port}}",
       "on": "on",
       "off": "off"
     }
@@ -509,6 +512,7 @@
     "tls_passphrase": "Wrong or missing password",
     "tls_expired": "The certificate is expired or not yet valid",
     "tls_rejected": "The web server refuses this certificate (see the application logs)",
+    "tls_wrong_port": "To enable the redirect, open the portal over HTTPS on the public HTTPS port",
     "tls_need_https": "Open the portal over HTTPS to enable this option",
     "tls_need_real_cert": "HSTS cannot be used with a self-signed certificate",
     "tls_hsts_needs_redirect": "HSTS needs the HTTPS redirect",

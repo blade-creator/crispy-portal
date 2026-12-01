@@ -276,6 +276,8 @@
     "options_title": "Options",
     "need_https": "Pour activer ces options, connectez-vous en HTTPS :",
     "redirect": "Rediriger HTTP vers HTTPS",
+    "port": "Port HTTPS public",
+    "port_hint": "Port par lequel les navigateurs accèdent au portail en HTTPS : 443, sauf si un routeur ou un pare-feu redirige un autre port vers lui. La redirection l’utilise.",
     "redirect_hint": "En cas de blocage, sur un nœud : ops/admin.sh https-redirect off",
     "hsts": "Imposer HTTPS aux navigateurs (HSTS)",
     "hsts_hint": "Les navigateurs venus sur le portail refusent HTTP pendant un an. Nécessite la redirection et un certificat non auto-signé."
@@ -338,6 +340,7 @@
         "images": "{{count}} image(s)"
       },
       "tls_options": "redirection : {{redirect}}, HSTS : {{hsts}}",
+      "tls_port": "port : {{port}}",
       "on": "activé",
       "off": "désactivé"
     }
@@ -509,6 +512,7 @@
     "tls_passphrase": "Mot de passe incorrect ou manquant",
     "tls_expired": "Le certificat est expiré ou pas encore valable",
     "tls_rejected": "Le serveur web refuse ce certificat (voir les journaux de l’application)",
+    "tls_wrong_port": "Pour activer la redirection, ouvrez le portail en HTTPS sur le port HTTPS public",
     "tls_need_https": "Ouvrez le portail en HTTPS pour activer cette option",
     "tls_need_real_cert": "HSTS est impossible avec un certificat auto-signé",
     "tls_hsts_needs_redirect": "HSTS nécessite la redirection HTTPS",

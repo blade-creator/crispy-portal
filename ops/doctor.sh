@@ -149,12 +149,30 @@ fi
 
 # ── Last backup ───────────────────────────────────────────────────────────────
 section "Backups"
-LAST_BACKUP=$(curl -s --max-time 5 "http://${NODE_IP}/api/system/health" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('lastBackup') or 'never')" 2>/dev/null || echo "unknown")
-if [ "$LAST_BACKUP" = "never" ] || [ "$LAST_BACKUP" = "unknown" ] || [ -z "$LAST_BACKUP" ]; then
+# Read from the local PostgreSQL: every node, leader or replica, has the marker
+# that ops/backup.sh wrote, whichever node it ran on
+marker() {
+  sudo docker compose exec -T patroni psql -U postgres -d dashboard -tAc \
+    "SELECT value FROM settings WHERE key='$1'" 2>/dev/null
+}
+if ! LAST_BACKUP=$(marker last_backup_at); then
+  warn "Cannot read the database on this node: last backup unknown"
+  hint "sudo docker compose logs patroni"
+elif [ -z "$LAST_BACKUP" ]; then
   warn "No backup recorded"
   hint "ops/backup.sh  (then schedule with ops/install-cron.sh)"
 else
-  ok "Last backup: ${LAST_BACKUP}"
+  BACKUP_NODE=$(marker last_backup_node)
+  BACKUP_FILE=$(marker last_backup_file)
+  if [ -z "$BACKUP_NODE" ]; then
+    ok "Last backup: ${LAST_BACKUP} (node not recorded: run ops/backup.sh again)"
+  else
+    THIS_NODE=$(sed -n 's/^NODE_NAME=//p' .env 2>/dev/null | head -n 1 | tr -cd 'A-Za-z0-9._-')
+    [ -n "$THIS_NODE" ] || THIS_NODE=$(hostname)
+    HERE=""; [ "$BACKUP_NODE" != "$THIS_NODE" ] || HERE=" (this node)"
+    ok "Last backup: ${LAST_BACKUP} on ${BACKUP_NODE}${HERE}"
+    hint "File on that node: ${BACKUP_FILE}"
+  fi
 fi
 
 # ── Summary ───────────────────────────────────────────────────────────────────

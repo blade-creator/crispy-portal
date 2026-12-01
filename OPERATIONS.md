@@ -318,7 +318,8 @@ Checks, in order:
 7. Application endpoints `/healthz` and `/readyz`
 8. Disk space (warning at 75%, critical at 90%)
 9. TLS certificate validity (warning < 30 days, critical < 14 days)
-10. Date of the last recorded backup
+10. Last recorded backup: date, node that holds the file, and its path. The same
+    answer is given on every node (the information is stored in the database)
 
 Prints a summary box (`N error(s) · N warning(s)`) at the end. Returns 1 if at
 least one error is detected.
@@ -380,8 +381,9 @@ What the script does:
 2. Creates the destination directory if missing
 3. Runs `pg_dump` through `docker compose exec` and compresses to `.sql.gz`
 4. Deletes backups older than the configured retention
-5. Writes the date to the database (`settings.last_backup_at`) → shown in the
-   System panel
+5. Writes the date, node name and file path to the database
+   (`settings.last_backup_at`, `last_backup_node`, `last_backup_file`) → shown by
+   `ops/doctor.sh`, and the date in the System panel
 
 Name of the produced file: `backup_dashboard_YYYYMMDD_HHMMSS.sql.gz`
 

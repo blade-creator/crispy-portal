@@ -64,11 +64,23 @@ else
   err "pg_dump failed — check Patroni logs: sudo docker compose logs patroni"
 fi
 
-# ── Write backup marker (read by the System panel) ───────────────────────────
+# ── Write backup marker (read by ops/doctor.sh and the System panel) ─────────
+# The database is shared by the nodes: also record which one holds the file
 BACKUP_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-SQL="INSERT INTO settings(key,value) VALUES('last_backup_at','${BACKUP_DATE}') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value"
+NODE=$(sed -n 's/^NODE_NAME=//p' .env 2>/dev/null | head -n 1 | tr -cd 'A-Za-z0-9._-')
+[ -n "$NODE" ] || NODE=$(hostname)
+case "$BACKUP_DIR" in
+  /*) FILE_PATH="${BACKUP_DIR}/${FILENAME}" ;;
+  *)  FILE_PATH="${PROJECT_DIR}/${BACKUP_DIR}/${FILENAME}" ;;
+esac
+sql_text() { printf '%s' "$1" | sed "s/'/''/g"; }
+SQL="INSERT INTO settings(key,value) VALUES
+  ('last_backup_at','${BACKUP_DATE}'),
+  ('last_backup_node','$(sql_text "$NODE")'),
+  ('last_backup_file','$(sql_text "$FILE_PATH")')
+  ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value"
 printf '%s;\n' "$SQL" | db_write \
-  && ok "Marker last_backup_at: ${BACKUP_DATE}" \
+  && ok "Backup recorded: ${BACKUP_DATE} on ${NODE}" \
   || printf "   ${YELLOW}⚠  Marker not saved (see the message above: is there a primary?)${NC}\n"
 
 # ── Retention: delete old backups ─────────────────────────────────────────────

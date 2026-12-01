@@ -14,6 +14,11 @@ The version shown by the application comes from `backend/package.json`
 
 ## Unreleased
 
+### Fixed
+- `ops/doctor.sh` always reported "No backup recorded". It now shows, on every
+  node, the date of the last backup, the node that holds it and the file path
+  (run `ops/backup.sh` once after updating to record the node).
+
 ### Documentation
 - Administration guide: user portal, tile reordering (arrows, not drag and drop),
   filters, bulk actions, CSV import, System tab, audit actions, SSO group checks,

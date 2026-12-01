@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api'
 import { useSettings } from '../App'
 import { useTranslation } from 'react-i18next'
+import FileInput from './FileInput'
 
 function hexRgba(hex, opacityPct) {
   const h = (hex || '#1e293b').replace('#', '')
@@ -80,7 +81,7 @@ export default function AppearanceForm() {
         {settings.site_logo_path && (
           <img src={settings.site_logo_path} alt="" className="h-10 w-auto object-contain mb-2 rounded" />
         )}
-        <input type="file" accept="image/*" onChange={(e) => setLogoFile(e.target.files[0] || null)} className="text-xs text-slate-400" />
+        <FileInput accept="image/*" onChange={(e) => setLogoFile(e.target.files[0] || null)} />
       </div>
 
       <div>
@@ -114,7 +115,7 @@ export default function AppearanceForm() {
             {settings.site_bg_image_path && (
               <img src={settings.site_bg_image_path} alt="" className="h-16 w-auto object-cover rounded mb-2" />
             )}
-            <input type="file" accept="image/*" onChange={(e) => setBgFile(e.target.files[0] || null)} className="text-xs text-slate-400" />
+            <FileInput accept="image/*" onChange={(e) => setBgFile(e.target.files[0] || null)} />
           </div>
         )}
       </div>

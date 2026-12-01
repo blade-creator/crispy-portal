@@ -23,6 +23,7 @@ import TlsForm from '../components/TlsForm'
 import BackupPanel from '../components/BackupPanel'
 import AuditPanel from '../components/AuditPanel'
 import SystemPanel from '../components/SystemPanel'
+import LocalAdminsPanel from '../components/LocalAdminsPanel'
 
 export default function Admin() {
   const { t } = useTranslation()
@@ -34,6 +35,7 @@ export default function Admin() {
     { id: 'categories', label: t('admin.tabs.categories') },
     { id: 'appearance', label: t('admin.tabs.appearance') },
     { id: 'auth',       label: t('admin.tabs.auth')       },
+    { id: 'accounts',   label: t('admin.tabs.accounts')   },
     { id: 'tls',        label: t('admin.tabs.tls')        },
     { id: 'backup',     label: t('admin.tabs.backup')     },
     { id: 'audit',      label: t('admin.tabs.audit')      },
@@ -101,6 +103,7 @@ export default function Admin() {
             {tab === 'categories' && <CategoriesTab />}
             {tab === 'appearance' && <AppearanceForm />}
             {tab === 'auth'       && <AuthForm />}
+            {tab === 'accounts'   && <LocalAdminsPanel />}
             {tab === 'tls'        && <TlsForm />}
             {tab === 'backup'     && <BackupPanel />}
             {tab === 'audit'      && <AuditPanel />}

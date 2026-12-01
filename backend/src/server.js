@@ -17,6 +17,8 @@ const { pool, migrate, waitForDatabase, getSetting } = require('./db');
 const { limit } = require('./lib/rate-limit-pg-store');
 const { startHttps } = require('./https');
 const { serverError } = require('./lib/errors');
+const { checkLocalSession } = require('./auth/middleware');
+const localAdmins = require('./lib/local-admins');
 
 const app = express();
 
@@ -51,10 +53,13 @@ const TOO_MANY = 'Too many requests, please wait before retrying.';
 const TOO_MANY_LOGINS = 'Too many login attempts. Please wait before retrying.';
 
 app.use('/auth', limit('auth:', 60_000, 20, TOO_MANY));
-app.use('/auth/local/login', limit('local:', 15 * 60_000, 10, TOO_MANY_LOGINS));
+// Only failed requests count: signing in takes several steps
+const LOCAL_SIGN_IN = ['/auth/local/login', '/auth/local/otp', '/auth/local/setup', '/auth/local/password'];
+const failuresOnly = { skipSuccessfulRequests: true };
+app.use(LOCAL_SIGN_IN, limit('local:', 15 * 60_000, 10, TOO_MANY_LOGINS, failuresOnly));
 // The client address comes from X-Forwarded-For, which a client can forge:
-// this second limit counts every attempt, whatever its address
-app.use('/auth/local/login', limit('local-all:', 15 * 60_000, 50, TOO_MANY_LOGINS, { keyGenerator: () => 'all' }));
+// this second limit counts every failed attempt, whatever its address
+app.use(LOCAL_SIGN_IN, limit('local-all:', 15 * 60_000, 50, TOO_MANY_LOGINS, { ...failuresOnly, keyGenerator: () => 'all' }));
 app.use('/api', limit('api:', 60_000, 200, TOO_MANY));
 
 // Changes require a header that a page from another site cannot add (no CORS
@@ -86,6 +91,8 @@ app.use(session({
     maxAge: SESSION_MAX_AGE,
   },
 }));
+
+app.use(['/auth', '/api'], checkLocalSession);
 
 // ── Body parsers ──────────────────────────────────────────────────────────────
 app.use(express.json({ limit: '1mb' }));
@@ -126,6 +133,7 @@ app.use('/api/tls', require('./routes/tls'));
 app.use('/api/backup', require('./routes/backup'));
 app.use('/api/audit', require('./routes/audit'));
 app.use('/api/system', require('./routes/system'));
+app.use('/api/local-admins', require('./routes/local-admins'));
 // /version — public alias (no /api/ prefix, for simple external checks)
 app.get('/version', (req, res) => res.redirect('/api/system/version'));
 
@@ -157,6 +165,7 @@ const PORT = parseInt(process.env.PORT || '3000', 10);
 async function boot() {
   await waitForDatabase();
   await migrate();
+  await localAdmins.bootstrap();
 
   const tlsMode = (await getSetting('tls_mode')) || 'proxy';
 

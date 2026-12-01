@@ -12,6 +12,50 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.6.0 — 2026-12-01
+
+Local administrator accounts with two-step verification. Rebuild required; the
+database receives migrations 004 and 005.
+
+### Added
+- **Local accounts** tab: several local administrators, each with a password
+  (12 characters minimum) and a mandatory one-time code (authenticator app),
+  with 10 single-use recovery codes.
+- Brute-force protection of these accounts: temporary lock after repeated
+  failures, adjustable (on/off, 3–10 attempts, duration), unlock button.
+- `ops/admin.sh`: list, unlock, reset the verification or the password from the
+  server.
+- CI: end-to-end test of the local accounts on a real database.
+
+### Security
+- The `.env` account only creates the first local administrator; its password
+  must be changed at first sign-in.
+- SSO no longer grants administration because the email equals
+  `ADMIN_BOOTSTRAP_EMAIL`: only the admin groups do.
+- Resetting or deleting a local account ends its open sessions.
+
+### Fixed
+- File pickers (logo, background image, tile logo, configuration import, TLS)
+  show a real button and their texts in the portal's language, instead of the
+  browser's own texts.
+- Login page: the button and subtitle stored in French by versions before 1.2.0
+  are cleared when they were never changed; the default text then follows the
+  visitor's language.
+- `ops/backup.sh` refuses options (`ops/backup.sh --test …` used to fail with a
+  `mkdir` error) and points to `ops/restore.sh --test`.
+- `ops/restore.sh`: stopping the app on the other nodes is recommended, not
+  required (their connections are closed and reopen on their own).
+
+### Upgrade notes
+- Before updating, check that the **admin groups** are set if your SSO account was
+  an administrator through its email.
+- At the first start, the account of `ADMIN_BOOTSTRAP_EMAIL` /
+  `ADMIN_BOOTSTRAP_PASSWORD` is created: keep both in `.env` until you have signed
+  in at `/debug-admin` and set up the verification. Open local sessions are closed.
+- Cluster: update all nodes before using the local accounts (an older node does
+  not know them).
+- The nodes' clocks must be synchronised (NTP).
+
 ## 1.5.0 — 2026-11-30
 
 Cluster hardening. Rebuild required (Patroni image); no database change.

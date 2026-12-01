@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { api } from '../api'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
+import FileInput from './FileInput'
 
 export default function TlsForm() {
   const { t } = useTranslation()
@@ -76,11 +77,11 @@ export default function TlsForm() {
           )}
           <div>
             <label className="block text-xs font-medium text-slate-400 mb-1">{t('tls.cert_label')}</label>
-            <input type="file" accept=".pem,.crt" onChange={(e) => setCertFile(e.target.files[0] || null)} className="text-xs text-slate-400" />
+            <FileInput accept=".pem,.crt" onChange={(e) => setCertFile(e.target.files[0] || null)} />
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-400 mb-1">{t('tls.key_label')}</label>
-            <input type="file" accept=".pem,.key" onChange={(e) => setKeyFile(e.target.files[0] || null)} className="text-xs text-slate-400" />
+            <FileInput accept=".pem,.key" onChange={(e) => setKeyFile(e.target.files[0] || null)} />
           </div>
           {msg && <p className={`text-sm ${msg.startsWith(t('common.error_prefix', { msg: '' }).slice(0, 5)) ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>}
           <button

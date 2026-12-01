@@ -11,6 +11,12 @@ PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR"
 . "$PROJECT_DIR/ops/lib-db.sh"
 
+case "${1:-}" in
+  -*) echo "ops/backup.sh takes no option: ops/backup.sh [directory] [retention days]"
+      echo "To check a backup: ops/restore.sh --test <file.sql.gz>"
+      exit 1 ;;
+esac
+
 BACKUP_DIR="${1:-${PROJECT_DIR}/backups}"
 RETENTION_DAYS="${2:-30}"
 

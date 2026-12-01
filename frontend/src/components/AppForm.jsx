@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { api } from '../api'
 import { useTranslation } from 'react-i18next'
 import GroupPicker from './GroupPicker'
+import FileInput from './FileInput'
 
 export default function AppForm({ app, onDone, onCancel }) {
   const { t } = useTranslation()
@@ -111,12 +112,9 @@ export default function AppForm({ app, onDone, onCancel }) {
           className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-2"
         />
         <div className="flex items-center gap-4">
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => handleLogoFile(e.target.files[0] || null)}
-            className="text-xs text-slate-400 flex-1"
-          />
+          <div className="flex-1 min-w-0">
+            <FileInput accept="image/*" onChange={(e) => handleLogoFile(e.target.files[0] || null)} />
+          </div>
           {previewUrl && (
             <div className="w-16 h-16 rounded-xl bg-slate-800 border border-slate-600 flex items-center justify-center overflow-hidden flex-shrink-0">
               <img

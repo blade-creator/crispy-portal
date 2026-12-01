@@ -1,3 +1,5 @@
+import i18n from './i18n'
+
 const BASE = ''
 
 async function request(method, path, body, isText = false) {
@@ -16,6 +18,8 @@ async function request(method, path, body, isText = false) {
   const res = await fetch(BASE + path, opts)
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }))
+    // Errors with a code have a translation
+    if (err.code && i18n.exists(`errors.${err.code}`)) throw new Error(i18n.t(`errors.${err.code}`))
     throw new Error(err.error || res.statusText)
   }
   if (res.status === 204) return null
@@ -68,6 +72,14 @@ export const api = {
   importBackup: (text) => request('POST', '/api/backup/import', text, true),
 
   getAudit: (limit = 100) => request('GET', `/api/audit?limit=${limit}`),
+
+  getLocalAdmins: () => request('GET', '/api/local-admins'),
+  createLocalAdmin: (data) => request('POST', '/api/local-admins', data),
+  deleteLocalAdmin: (id) => request('DELETE', `/api/local-admins/${id}`),
+  resetLocalAdminOtp: (id) => request('POST', `/api/local-admins/${id}/reset-otp`),
+  resetLocalAdminPassword: (id, password) => request('POST', `/api/local-admins/${id}/reset-password`, { password }),
+  unlockLocalAdmin: (id) => request('POST', `/api/local-admins/${id}/unlock`),
+  setLocalAdminPolicy: (policy) => request('PUT', '/api/local-admins/policy', policy),
 
   getSystemHealth: () => request('GET', '/api/system/health'),
   getSystemCluster: () => request('GET', '/api/system/cluster'),

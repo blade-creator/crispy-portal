@@ -83,6 +83,7 @@ jobs:
           POSTGRES_PASSWORD=ci-test-pg-pass-$(openssl rand -hex 8)
           POSTGRES_REPL_PASSWORD=ci-test-repl-$(openssl rand -hex 8)
           POSTGRES_SUPERUSER_PASSWORD=ci-test-su-$(openssl rand -hex 8)
+          ADMIN_BOOTSTRAP_PASSWORD=ci-bootstrap-password
           EOF
           # Strong secrets (generated dynamically for CI)
           echo "SESSION_SECRET=$(openssl rand -hex 32)" >> .env
@@ -104,6 +105,13 @@ jobs:
 
       - name: Smoke tests
         run: sh ops/smoke.sh http://127.0.0.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Local administrator accounts (sign-in, OTP, lock, recovery)
+        run: node .github/tests/local-admins.js http://127.0.0.1 admin@example.com ci-bootstrap-password
 
       - name: Logs on failure
         if: failure()

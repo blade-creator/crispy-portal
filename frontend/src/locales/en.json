@@ -19,7 +19,9 @@
     "admin": "Administration",
     "access_denied": "Access denied",
     "back_to_dashboard": "← Back to dashboard",
-    "error_prefix": "Error: {{msg}}"
+    "error_prefix": "Error: {{msg}}",
+    "choose_file": "Choose a file",
+    "no_file": "No file chosen"
   },
   "navbar": {
     "logout_title": "Log out"
@@ -37,7 +39,33 @@
     "signing_in": "Signing in…",
     "back_to_sso": "← Back to SSO",
     "rate_limit_error": "Too many login attempts. Please wait a few minutes before trying again.",
-    "generic_error": "Error"
+    "generic_error": "Error",
+    "code": "Verification code",
+    "code_hint": "6-digit code of your authenticator app, or a recovery code",
+    "verify": "Verify",
+    "setup_title": "Set up two-step verification",
+    "setup_scan": "Scan this QR code with an authenticator app (Google or Microsoft Authenticator, Aegis…), then type the code it shows.",
+    "setup_manual": "Cannot scan? Enter this key in the app:",
+    "activate": "Activate",
+    "choose_password": "Choose a new password",
+    "new_password": "New password",
+    "confirm_password": "Confirm the password",
+    "password_rule": "At least {{count}} characters",
+    "password_mismatch": "The two passwords differ",
+    "codes_title": "Your recovery codes",
+    "codes_hint": "Keep them in a safe place: each one replaces the app once if you lose your phone. They will not be shown again.",
+    "codes_download": "Download the codes",
+    "codes_saved": "I have saved these codes",
+    "continue": "Continue",
+    "locked": "Account temporarily locked after too many failed attempts.",
+    "expired": "Sign-in expired, please start again.",
+    "errors": {
+      "bad_code": "Incorrect code",
+      "credentials": "Incorrect credentials, or account temporarily locked",
+      "password_short": "The new password needs at least 12 characters",
+      "password_same": "The new password must differ from the temporary one",
+      "setup_code": "Incorrect code (check the time of your phone and of the server)"
+    }
   },
   "debug": {
     "title": "Administrator login",
@@ -65,7 +93,8 @@
       "tls": "TLS / Certificate",
       "backup": "Backup",
       "audit": "Audit",
-      "system": "System"
+      "system": "System",
+      "accounts": "Local accounts"
     },
     "render_error": "Render error"
   },
@@ -269,7 +298,16 @@
       "auth_saml_login": "SAML login",
       "auth_local_login": "Local login",
       "auth_logout": "Logout",
-      "auth_local_failed": "Failed local login"
+      "auth_local_failed": "Failed local login",
+      "auth_local_locked": "Account locked",
+      "auth_local_recovery_code": "Recovery code used",
+      "auth_local_otp_enrolled": "Verification set up",
+      "admin_local_create": "Local account created",
+      "admin_local_delete": "Local account deleted",
+      "admin_local_reset_otp": "Verification reset",
+      "admin_local_reset_password": "Password reset",
+      "admin_local_unlock": "Account unlocked",
+      "admin_local_policy": "Brute-force settings"
     },
     "detail": {
       "bulk_update": "{{count}} tile(s) — {{fields}}",
@@ -410,5 +448,38 @@
     "placeholder": "SSO group name…",
     "add": "Add",
     "no_groups": "No group → visible to all authenticated users"
+  },
+  "local_admins": {
+    "intro": "Local accounts give access to the administration when single sign-on is unavailable, at the address /debug-admin. Each one is protected by a password and a verification code.",
+    "you": "you",
+    "name": "Name",
+    "generate": "Generate",
+    "temporary_label": "Temporary password (at least {{count}} characters)",
+    "temporary_hint": "Give it to the person through a safe channel: they must change it and set up verification at first sign-in.",
+    "otp_on": "Verification active",
+    "otp_pending": "Verification to set up",
+    "temporary_password": "Temporary password",
+    "locked_until": "Locked until {{date}}",
+    "unlock": "Unlock",
+    "reset_password": "Reset password",
+    "reset_otp": "Reset verification",
+    "reset_otp_confirm": "Reset the verification of {{email}}? Its sessions end and a new QR code is asked at next sign-in.",
+    "delete_confirm": "Delete the local account {{email}}?",
+    "last_one": "The last local administrator cannot be deleted",
+    "last_login": "Last sign-in: {{date}}",
+    "never": "Never signed in",
+    "codes_left_one": "{{count}} recovery code left",
+    "codes_left_other": "{{count}} recovery codes left",
+    "policy": {
+      "title": "Brute-force protection",
+      "enabled": "Lock an account after too many failed attempts",
+      "max_attempts": "Failed attempts before locking",
+      "lock_minutes": "Lock duration, minutes",
+      "hint": "Applies to local accounts. A limit on the number of attempts per address always applies."
+    }
+  },
+  "errors": {
+    "account_exists": "An account with this email already exists",
+    "last_admin": "The last local administrator cannot be deleted"
   }
 }

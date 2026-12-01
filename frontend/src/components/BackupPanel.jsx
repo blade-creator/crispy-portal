@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import { api } from '../api'
 import { useTranslation } from 'react-i18next'
+import FileInput from './FileInput'
 
 export default function BackupPanel({ onImported }) {
   const { t } = useTranslation()
@@ -55,14 +56,7 @@ export default function BackupPanel({ onImported }) {
       <div className="p-4 rounded-xl bg-slate-700/40 border border-slate-600/40">
         <h3 className="text-sm font-semibold text-white mb-1">{t('backup.import_title')}</h3>
         <p className="text-xs text-slate-400 mb-3">{t('backup.import_desc')}</p>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".enc,.json"
-          onChange={doImport}
-          disabled={importing}
-          className="text-xs text-slate-400 disabled:opacity-50"
-        />
+        <FileInput inputRef={fileRef} accept=".enc,.json" onChange={doImport} disabled={importing} />
       </div>
 
       {msg && (

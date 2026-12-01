@@ -74,7 +74,9 @@ after any change to the backup setup: an untested backup is not a backup.
 
 Run it from any node; the data goes to the primary and every node sees it.
 
-1. On the **other** nodes: `sudo docker compose stop app`
+1. Recommended, on the **other** nodes: `sudo docker compose stop app` (otherwise
+   their users get errors during the few seconds of the restore; their
+   connections are closed and they reconnect on their own)
 2. On this node:
    ```bash
    ops/restore.sh backups/backup_dashboard_YYYYMMDD_HHMMSS.sql.gz
@@ -83,7 +85,7 @@ Run it from any node; the data goes to the primary and every node sees it.
    `backups/pre-restore/`) and stops if it fails. The restore runs in a single
    transaction: if the dump is broken, the database is left empty and the script
    prints the command that puts the safety backup back.
-3. On the other nodes: `sudo docker compose start app`
+3. If you stopped them: `sudo docker compose start app` on the other nodes
 
 > Users are logged out if the dump is older than their session.
 
@@ -348,6 +350,22 @@ Checks performed:
 - Postgres passwords: present, ≥ 12 characters
 
 Returns 0 even with warnings, 1 if there are blocking errors.
+
+---
+
+### `ops/admin.sh` — Recover a local administrator
+
+**When to use it:** nobody can sign in to the administration (lost phone,
+forgotten password, locked account).
+
+```bash
+ops/admin.sh list                        # accounts, verification, locks
+ops/admin.sh unlock admin@example.com    # after too many failed attempts
+ops/admin.sh reset-otp admin@example.com # new QR code at next sign-in
+ops/admin.sh reset-password admin@example.com   # prints a temporary password
+```
+
+Runs from any node and is recorded in the audit log (user `server-cli`).
 
 ---
 

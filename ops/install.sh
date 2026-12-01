@@ -189,7 +189,9 @@ cmd_init() {
   done
   INTERFACE=$(interface_of "$IP1")
 
-  section "Administrator account"
+  section "First administrator (local account, emergency access)"
+  info "The password below is temporary: it is changed at first sign-in, where the"
+  info "two-step verification (authenticator app) is also set up."
   while :; do
     ask "Administrator e-mail" ""
     printf '%s\n' "$REPLY" | grep -Eq "^[^[:space:]@'\"]+@[^[:space:]@'\"]+\$" && break
@@ -198,7 +200,7 @@ cmd_init() {
   ADMIN_EMAIL=$REPLY
   GENERATED_PASSWORD=""
   while :; do
-    ask_secret "Administrator password (12 characters minimum, empty = generate)"
+    ask_secret "Temporary password (12 characters minimum, empty = generate)"
     if [ -z "$REPLY" ]; then GENERATED_PASSWORD=$(random_hex 10); ADMIN_PASSWORD=$GENERATED_PASSWORD; break; fi
     case "$REPLY" in *\'*) err "The single quote is not allowed"; continue ;; esac
     [ "${#REPLY}" -ge 12 ] || { err "Too short"; continue; }
@@ -298,7 +300,7 @@ cmd_init() {
   fi
 
   if [ -n "$GENERATED_PASSWORD" ]; then
-    section "Generated administrator password (shown once, also stored in .env)"
+    section "Temporary administrator password (also stored in .env)"
     printf '   %s\n' "$GENERATED_PASSWORD"
   fi
 

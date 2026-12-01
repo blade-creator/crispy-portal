@@ -19,7 +19,9 @@
     "admin": "Administration",
     "access_denied": "Accès refusé",
     "back_to_dashboard": "← Retour au dashboard",
-    "error_prefix": "Erreur : {{msg}}"
+    "error_prefix": "Erreur : {{msg}}",
+    "choose_file": "Choisir un fichier",
+    "no_file": "Aucun fichier choisi"
   },
   "navbar": {
     "logout_title": "Déconnexion"
@@ -37,7 +39,33 @@
     "signing_in": "Connexion…",
     "back_to_sso": "← Retour au SSO",
     "rate_limit_error": "Trop de tentatives de connexion. Patientez quelques minutes avant de réessayer.",
-    "generic_error": "Erreur"
+    "generic_error": "Erreur",
+    "code": "Code de vérification",
+    "code_hint": "Code à 6 chiffres de votre application d’authentification, ou un code de secours",
+    "verify": "Vérifier",
+    "setup_title": "Activer la vérification en deux étapes",
+    "setup_scan": "Scannez ce QR code avec une application d’authentification (Google ou Microsoft Authenticator, Aegis…), puis saisissez le code affiché.",
+    "setup_manual": "Scan impossible ? Saisissez cette clé dans l’application :",
+    "activate": "Activer",
+    "choose_password": "Choisissez un nouveau mot de passe",
+    "new_password": "Nouveau mot de passe",
+    "confirm_password": "Confirmez le mot de passe",
+    "password_rule": "Au moins {{count}} caractères",
+    "password_mismatch": "Les deux mots de passe sont différents",
+    "codes_title": "Vos codes de secours",
+    "codes_hint": "Conservez-les en lieu sûr : chacun remplace une fois l’application si vous perdez votre téléphone. Ils ne seront plus affichés.",
+    "codes_download": "Télécharger les codes",
+    "codes_saved": "J’ai conservé ces codes",
+    "continue": "Continuer",
+    "locked": "Compte temporairement bloqué après trop d’échecs.",
+    "expired": "Connexion expirée, recommencez.",
+    "errors": {
+      "bad_code": "Code incorrect",
+      "credentials": "Identifiants incorrects, ou compte temporairement bloqué",
+      "password_short": "Le nouveau mot de passe doit contenir au moins 12 caractères",
+      "password_same": "Le nouveau mot de passe doit être différent du mot de passe provisoire",
+      "setup_code": "Code incorrect (vérifiez l’heure de votre téléphone et du serveur)"
+    }
   },
   "debug": {
     "title": "Connexion administrateur",
@@ -65,7 +93,8 @@
       "tls": "TLS / Certificat",
       "backup": "Sauvegarde",
       "audit": "Audit",
-      "system": "Système"
+      "system": "Système",
+      "accounts": "Comptes locaux"
     },
     "render_error": "Erreur de rendu"
   },
@@ -269,7 +298,16 @@
       "auth_saml_login": "Connexion SAML",
       "auth_local_login": "Connexion locale",
       "auth_logout": "Déconnexion",
-      "auth_local_failed": "Échec de connexion locale"
+      "auth_local_failed": "Échec de connexion locale",
+      "auth_local_locked": "Compte bloqué",
+      "auth_local_recovery_code": "Code de secours utilisé",
+      "auth_local_otp_enrolled": "Vérification activée",
+      "admin_local_create": "Compte local créé",
+      "admin_local_delete": "Compte local supprimé",
+      "admin_local_reset_otp": "Vérification réinitialisée",
+      "admin_local_reset_password": "Mot de passe réinitialisé",
+      "admin_local_unlock": "Compte débloqué",
+      "admin_local_policy": "Réglage anti force brute"
     },
     "detail": {
       "bulk_update": "{{count}} vignette(s) — {{fields}}",
@@ -410,5 +448,38 @@
     "placeholder": "Nom du groupe SSO…",
     "add": "Ajouter",
     "no_groups": "Aucun groupe → visible par tous les authentifiés"
+  },
+  "local_admins": {
+    "intro": "Les comptes locaux donnent accès à l’administration quand le SSO est indisponible, à l’adresse /debug-admin. Chacun est protégé par un mot de passe et un code de vérification.",
+    "you": "vous",
+    "name": "Nom",
+    "generate": "Générer",
+    "temporary_label": "Mot de passe provisoire (au moins {{count}} caractères)",
+    "temporary_hint": "Transmettez-le par un canal sûr : la personne devra le changer et activer la vérification à sa première connexion.",
+    "otp_on": "Vérification active",
+    "otp_pending": "Vérification à activer",
+    "temporary_password": "Mot de passe provisoire",
+    "locked_until": "Bloqué jusqu’au {{date}}",
+    "unlock": "Débloquer",
+    "reset_password": "Réinitialiser le mot de passe",
+    "reset_otp": "Réinitialiser la vérification",
+    "reset_otp_confirm": "Réinitialiser la vérification de {{email}} ? Ses sessions sont fermées et un nouveau QR code sera demandé à la prochaine connexion.",
+    "delete_confirm": "Supprimer le compte local {{email}} ?",
+    "last_one": "Le dernier administrateur local ne peut pas être supprimé",
+    "last_login": "Dernière connexion : {{date}}",
+    "never": "Jamais connecté",
+    "codes_left_one": "{{count}} code de secours restant",
+    "codes_left_other": "{{count}} codes de secours restants",
+    "policy": {
+      "title": "Protection contre la force brute",
+      "enabled": "Bloquer un compte après trop d’échecs",
+      "max_attempts": "Échecs avant blocage",
+      "lock_minutes": "Durée du blocage, en minutes",
+      "hint": "S’applique aux comptes locaux. Une limite du nombre d’essais par adresse reste toujours active."
+    }
+  },
+  "errors": {
+    "account_exists": "Un compte avec cet email existe déjà",
+    "last_admin": "Le dernier administrateur local ne peut pas être supprimé"
   }
 }

@@ -50,7 +50,9 @@ Open `http://<NODE_IP>` in your browser.
 On first access, if no SSO is configured, use the emergency local login:
 `http://<NODE_IP>/debug-admin`
 
-Credentials are `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` from `.env`.
+The first sign-in uses `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` from
+`.env`, then asks for a new password and sets up two-step verification
+(authenticator app).
 
 ---
 

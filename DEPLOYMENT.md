@@ -90,8 +90,8 @@ the variables (section 1.3), run `sh ops/check-env.sh .env`, then
 |----------|------|
 | `SESSION_SECRET` | Signs session cookies (≥ 32 random characters) |
 | `APP_SECRET_KEY` | AES-256 encryption of the secrets in the database and of exports |
-| `ADMIN_BOOTSTRAP_EMAIL` | Email of the emergency admin account (before SSO) |
-| `ADMIN_BOOTSTRAP_PASSWORD` | Bootstrap password (remove after SSO setup) |
+| `ADMIN_BOOTSTRAP_EMAIL` | Email of the first local administrator |
+| `ADMIN_BOOTSTRAP_PASSWORD` | Its temporary password (used once, then removable) |
 | `NODE_ENV=production` | Enables the strict security checks |
 | `SECURE_COOKIES` | `false` over HTTP, `true` as soon as access uses HTTPS |
 | `APP_BASE_URL` | Public URL, required for SSO callbacks |
@@ -128,12 +128,19 @@ openssl rand -hex 32   # one value for SESSION_SECRET, another for APP_SECRET_KE
 
 ### 1.4 First login
 
-1. Open `http://<VM-IP>`
-2. Click **"Initial setup (local admin)"**
-3. Sign in with `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD`
-4. Configure SSO (**Authentication** tab — see `ADMINISTRATION.md`)
-5. Once SSO works: remove `ADMIN_BOOTSTRAP_PASSWORD` from `.env`, then run
+1. Open `http://<VM-IP>/debug-admin` (or click **"Initial setup (local admin)"**)
+2. Sign in with `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD`
+3. Choose your own password and set up two-step verification with an
+   authenticator app; keep the 10 recovery codes in a safe place
+4. Configure SSO (**Authentication** tab — see `ADMINISTRATION.md`), with at
+   least one **admin group**
+5. Remove `ADMIN_BOOTSTRAP_PASSWORD` from `.env`, then run
    `sudo docker compose up -d` to reload
+
+The `.env` account is created only while no local administrator exists: changing
+these variables later has no effect. Further accounts are created in the
+**Local accounts** tab. The one-time codes depend on the time: keep the nodes
+synchronised (NTP).
 
 ---
 

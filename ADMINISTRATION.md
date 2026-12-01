@@ -4,7 +4,7 @@ This guide covers day-to-day use of the web interface. For server installation a
 operations, see `DEPLOYMENT.md`.
 
 Admin access is reserved for users whose SSO groups include one of the configured
-**admin groups**, or for the `ADMIN_BOOTSTRAP_EMAIL` account. The administration
+**admin groups**, and for the **local accounts** (section 8). The administration
 panel opens from its icon in the top bar (route `/admin`).
 
 ---
@@ -125,7 +125,32 @@ logins and logouts.
 
 ---
 
-## 8. Common troubleshooting
+## 8. Local accounts
+
+Local accounts are administrators that do not depend on SSO, to keep access when
+the identity provider is down. They sign in at `/debug-admin` with a password
+(12 characters minimum) **and** a code from an authenticator app.
+
+**Local accounts** tab:
+
+- **Add**: enter the email and a temporary password (the **Generate** button
+  creates one), and give it to the person through a safe channel. At first
+  sign-in they choose their password, scan a QR code and receive **10 recovery
+  codes**, each usable once instead of the app.
+- **Reset password** / **Reset verification** (lost phone): ends the account's
+  sessions; the person sets it up again at next sign-in.
+- **Delete**: the last local account cannot be deleted.
+- **Brute-force protection**: after a number of failures (3–10, default 5) the
+  account is locked for a duration (default 15 minutes). **Unlock** removes the
+  lock at once. A limit on attempts per address always applies as well.
+
+If nobody can sign in, use the server (any node): `ops/admin.sh` (see
+`OPERATIONS.md`). Local accounts are not part of the configuration export; they
+are included in database backups (`ops/backup.sh`).
+
+---
+
+## 9. Common troubleshooting
 
 | Symptom | What to check |
 |---------|---------------|

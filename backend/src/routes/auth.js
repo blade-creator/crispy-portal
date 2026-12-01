@@ -7,7 +7,7 @@ const { SamlProvider } = require('../auth/saml');
 const { computeIsAdmin } = require('../auth/middleware');
 const { log } = require('../lib/audit');
 const { serverError } = require('../lib/errors');
-const { createHash, timingSafeEqual } = require('node:crypto');
+const { renewSession } = require('../lib/session');
 
 const router = express.Router();
 const oidcProvider = new OidcProvider();
@@ -50,66 +50,16 @@ router.post('/saml/callback', express.urlencoded({ extended: false }), async (re
   }
 });
 
-// ── Login local bootstrap ─────────────────────────────────────────────────────
-// Constant-time comparison: the response time reveals nothing about the password
-function sameSecret(a, b) {
-  const digest = (v) => createHash('sha256').update(String(v ?? '')).digest();
-  return timingSafeEqual(digest(a), digest(b));
-}
-
-router.post('/local/login', express.json(), async (req, res) => {
-  const bootstrapEmail = process.env.ADMIN_BOOTSTRAP_EMAIL;
-  const bootstrapPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD;
-  if (!bootstrapEmail || !bootstrapPassword) return res.status(403).json({ error: 'Local login not enabled' });
-  const { email, password } = req.body || {};
-  const valid = sameSecret(email, bootstrapEmail) & sameSecret(password, bootstrapPassword);
-  if (!valid) {
-    log(typeof email === 'string' ? email.slice(0, 200) : 'unknown', 'auth.local.failed');
-    return res.status(401).json({ error: 'Incorrect credentials' });
-  }
-  try {
-    await startSession(req, { sub: 'local-bootstrap', email: bootstrapEmail, name: 'Admin Bootstrap', groups: [], isAdmin: true });
-  } catch (err) {
-    return serverError(res, err);
-  }
-  log(bootstrapEmail, 'auth.local.login');
-  res.json({ ok: true });
-});
-
-// ── Is the bootstrap login available? ────────────────────────────────────────────────────
-router.get('/local/available', async (req, res) => {
-  try {
-    const s = await getSettings(['oidc_issuer', 'oidc_client_id', 'saml_entrypoint', 'saml_issuer']);
-    const oidcConfigured = !!(s.oidc_issuer && s.oidc_client_id);
-    const samlConfigured = !!(s.saml_entrypoint && s.saml_issuer);
-    res.json({
-      available: !!(process.env.ADMIN_BOOTSTRAP_EMAIL && process.env.ADMIN_BOOTSTRAP_PASSWORD),
-      sso_configured: oidcConfigured || samlConfigured,
-    });
-  } catch (err) {
-    serverError(res, err);
-  }
-});
+// ── Local administrators ──────────────────────────────────────────────────────
+router.use('/local', express.json(), require('./local-auth'));
 
 // ── Common ────────────────────────────────────────────────────────────────────
-// A new session ID at login: an ID planted before authentication becomes useless
-function startSession(req, user, extra = {}) {
-  return new Promise((resolve, reject) => {
-    req.session.regenerate((err) => {
-      if (err) return reject(err);
-      Object.assign(req.session, extra, { user });
-      req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
-    });
-  });
-}
-
 async function finalizeLogin(req, res, mode, getProfile) {
   const { _idToken, ...profile } = await getProfile();
   const s = await getSettings(['admin_groups']);
   const adminGroups = JSON.parse(s.admin_groups || '[]');
-  const bootstrapEmail = process.env.ADMIN_BOOTSTRAP_EMAIL || '';
-  const isAdmin = computeIsAdmin(profile.groups, adminGroups, bootstrapEmail, profile.email);
-  await startSession(req, { ...profile, isAdmin }, _idToken ? { idToken: _idToken } : {});
+  const isAdmin = computeIsAdmin(profile.groups, adminGroups);
+  await renewSession(req, { user: { ...profile, isAdmin }, ...(_idToken ? { idToken: _idToken } : {}) });
   log(profile, `auth.${mode}.login`);
   res.redirect('/');
 }
@@ -119,7 +69,7 @@ router.post('/logout', async (req, res) => {
   let logoutUrl = null;
   try {
     const mode = (await getSetting('auth_mode')) || 'oidc';
-    if (mode === 'oidc' && user && user.sub !== 'local-bootstrap') {
+    if (mode === 'oidc' && user && !user.local) {
       logoutUrl = oidcProvider.buildLogoutUrl(req);
     }
   } catch (_) {}

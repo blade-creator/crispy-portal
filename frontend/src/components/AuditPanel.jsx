@@ -48,6 +48,7 @@ function formatDetail(action, detailJson, t) {
   }
   if (action === 'settings.logo_upload' || action === 'settings.background_upload') return ''
   if (action?.startsWith('auth.')) return ''
+  if (action?.startsWith('admin.local.')) return d.account || ''
   // Fallback: truncated raw JSON
   const raw = JSON.stringify(d)
   return raw.length > 60 ? raw.slice(0, 57) + '…' : raw
@@ -91,6 +92,15 @@ export default function AuditPanel() {
     'auth.local_login':            t('audit.actions.auth_local_login'),
     'auth.local.failed':           t('audit.actions.auth_local_failed'),
     'auth.logout':                 t('audit.actions.auth_logout'),
+    'auth.local.locked': t('audit.actions.auth_local_locked'),
+    'auth.local.recovery_code': t('audit.actions.auth_local_recovery_code'),
+    'auth.local.otp_enrolled': t('audit.actions.auth_local_otp_enrolled'),
+    'admin.local.create': t('audit.actions.admin_local_create'),
+    'admin.local.delete': t('audit.actions.admin_local_delete'),
+    'admin.local.reset_otp': t('audit.actions.admin_local_reset_otp'),
+    'admin.local.reset_password': t('audit.actions.admin_local_reset_password'),
+    'admin.local.unlock': t('audit.actions.admin_local_unlock'),
+    'admin.local.policy': t('audit.actions.admin_local_policy'),
   }
 
   useEffect(() => {

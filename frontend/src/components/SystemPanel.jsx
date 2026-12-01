@@ -2,25 +2,19 @@ import { useState, useEffect } from 'react'
 import { api } from '../api'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
+import Icon from './Icons'
+import { StatusBanner, StatusPill } from './Status'
 
 function StatusBadge({ ok, label }) {
-  return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${
-      ok ? 'bg-emerald-900/40 text-emerald-400 border border-emerald-800/50'
-         : 'bg-red-900/40 text-red-400 border border-red-800/50'
-    }`}>
-      <span>{ok ? '✅' : '✘'}</span>
-      {label}
-    </span>
-  )
+  return <StatusPill tone={ok ? 'success' : 'danger'}>{label}</StatusPill>
 }
 
 function InfoRow({ label, value, mono = false }) {
   if (value === null || value === undefined) return null
   return (
-    <div className="flex items-start justify-between gap-4 py-2 border-b border-slate-800/60">
-      <span className="text-sm text-slate-400 shrink-0">{label}</span>
-      <span className={`text-sm text-slate-200 text-right break-all ${mono ? 'font-mono text-xs' : ''}`}>
+    <div className="flex items-start justify-between gap-4 py-2.5 border-b border-border last:border-0">
+      <span className="text-sm text-text-muted shrink-0">{label}</span>
+      <span className={`text-sm text-right break-all ${mono ? 'tech text-[13px]' : ''}`}>
         {value}
       </span>
     </div>
@@ -29,10 +23,10 @@ function InfoRow({ label, value, mono = false }) {
 
 function Card({ title, children }) {
   return (
-    <div className="bg-slate-900/60 border border-slate-800/60 rounded-xl p-4">
-      <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">{title}</h3>
+    <section className="card">
+      <h3 className="eyebrow mb-3">{title}</h3>
       {children}
-    </div>
+    </section>
   )
 }
 
@@ -44,17 +38,17 @@ function NoFixAlert({ result }) {
   if (critical + high === 0) return null
   const rows = (result.components || []).filter(c => c.nofix_critical + c.nofix_high > 0)
   return (
-    <div role="alert" className="p-4 rounded-xl border-2 border-amber-500/70 bg-amber-900/20">
-      <p className="text-sm font-semibold text-amber-300">
-        ⚠️ {t('system.cve.nofix_title', { critical, high })}
+    <StatusBanner tone="warning" role="alert">
+      <p className="text-sm font-semibold">
+        {t('system.cve.nofix_title', { critical, high })}
       </p>
-      <p className="text-xs text-amber-200/80 mt-1">{t('system.cve.nofix_desc')}</p>
+      <p className="text-[13px] mt-1">{t('system.cve.nofix_desc')}</p>
       <ul className="mt-3 space-y-2">
         {rows.map(c => (
-          <li key={c.name} className="border-t border-amber-700/40 pt-2">
+          <li key={c.name} className="border-t border-border-status-warning pt-2">
             <div className="flex items-center justify-between gap-3 flex-wrap">
-              <span className="font-mono text-xs text-slate-200">{c.name}</span>
-              <span className="text-xs text-amber-300">
+              <span className="tech text-[13px]">{c.name}</span>
+              <span className="text-[13px] font-medium">
                 {t('system.cve.nofix_count', {
                   critical: c.nofix_critical, high: c.nofix_high,
                   totalCritical: c.critical, totalHigh: c.high,
@@ -62,14 +56,14 @@ function NoFixAlert({ result }) {
               </span>
             </div>
             {c.nofix_packages && (
-              <p className="font-mono text-xs text-slate-400 mt-1 break-all">
+              <p className="tech text-[13px] mt-1 break-all">
                 {c.nofix_packages.split(',').join(', ')}
               </p>
             )}
           </li>
         ))}
       </ul>
-    </div>
+    </StatusBanner>
   )
 }
 
@@ -104,53 +98,55 @@ function CveList({ result }) {
   return (
     <Card title={t('system.cve.list_title')}>
       {rows.length === 0 ? (
-        <p className="text-xs text-amber-400">{t('system.cve.list_missing')}</p>
+        <p className="text-[13px] font-medium text-warn">{t('system.cve.list_missing')}</p>
       ) : (
         <>
-          <div className="flex items-center gap-4 flex-wrap mb-3">
+          <div className="flex items-center gap-4 flex-wrap mb-4">
             <input
               type="search" value={search} onChange={e => setSearch(e.target.value)}
               placeholder={t('system.cve.search')} aria-label={t('system.cve.search')}
-              className="flex-1 min-w-48 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="field flex-1 min-w-48"
             />
-            <label className="flex items-center gap-2 text-xs text-slate-300">
+            <label className="flex items-center gap-2 min-h-11 text-sm cursor-pointer">
               <input type="checkbox" checked={noFixOnly} onChange={e => setNoFixOnly(e.target.checked)} />
               {t('system.cve.nofix_only')}
             </label>
-            <span className="text-xs text-slate-500">
+            <span className="text-[13px] text-text-muted">
               {t('system.cve.shown', { shown: shown.length, total: rows.length })}
             </span>
           </div>
-          <div className="max-h-96 overflow-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="sticky top-0 bg-slate-900 text-slate-500">
+          <div className="max-h-96 overflow-auto rounded-nav border border-border">
+            <table className="data-table text-[13px]">
+              <thead className="sticky top-0 bg-surface">
                 <tr>
                   {['col_id', 'col_severity', 'col_component', 'col_package', 'col_installed', 'col_fixed'].map(k => (
-                    <th key={k} className="py-2 pr-3 font-medium">{t(`system.cve.${k}`)}</th>
+                    <th key={k}>{t(`system.cve.${k}`)}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {shown.map(v => (
-                  <tr key={`${v.component}|${v.id}|${v.package}|${v.installed}|${v.fixed}`} className="border-t border-slate-800/60 align-top">
-                    <td className="py-1.5 pr-3 font-mono whitespace-nowrap">
+                  <tr key={`${v.component}|${v.id}|${v.package}|${v.installed}|${v.fixed}`} className="align-top">
+                    <td className="tech whitespace-nowrap">
                       {advisoryUrl(v.id) ? (
                         <a href={advisoryUrl(v.id)} target="_blank" rel="noopener noreferrer"
-                          className="text-indigo-400 hover:underline">{v.id}</a>
-                      ) : <span className="text-slate-300">{v.id}</span>}
+                          className="link">{v.id}</a>
+                      ) : <span>{v.id}</span>}
                     </td>
-                    <td className={`py-1.5 pr-3 font-semibold ${v.severity === 'CRITICAL' ? 'text-red-400' : 'text-orange-300'}`}>{v.severity}</td>
-                    <td className="py-1.5 pr-3 text-slate-300">{v.component}</td>
-                    <td className="py-1.5 pr-3 font-mono text-slate-200 break-all">{v.package}</td>
-                    <td className="py-1.5 pr-3 font-mono text-slate-400 break-all">
+                    <td>
+                      <StatusPill tone={v.severity === 'CRITICAL' ? 'danger' : 'warning'}>{v.severity}</StatusPill>
+                    </td>
+                    <td>{v.component}</td>
+                    <td className="tech break-all">{v.package}</td>
+                    <td className="tech break-all">
                       {v.installed}
                       {actualVersion(v.installed) && (
-                        <span title={t('system.cve.actual_hint')} className="block mt-0.5 font-sans font-semibold text-sky-300 cursor-help">
+                        <span title={t('system.cve.actual_hint')} className="block mt-0.5 font-sans font-semibold text-navy-600 cursor-help">
                           {t('system.cve.actual_version', { version: actualVersion(v.installed) })}
                         </span>
                       )}
                     </td>
-                    <td className={`py-1.5 break-all ${v.fixed ? 'font-mono text-emerald-400' : 'text-amber-300 font-medium'}`}>
+                    <td className={`break-all ${v.fixed ? 'tech text-ok' : 'text-warn font-semibold'}`}>
                       {v.fixed || t('system.cve.no_fix')}
                     </td>
                   </tr>
@@ -159,7 +155,7 @@ function CveList({ result }) {
             </table>
           </div>
           {(result.components || []).some(c => (c.cves || []).length >= 300) && (
-            <p className="text-xs text-slate-500 mt-2">{t('system.cve.truncated')}</p>
+            <p className="hint mt-2">{t('system.cve.truncated')}</p>
           )}
         </>
       )}
@@ -168,10 +164,10 @@ function CveList({ result }) {
 }
 
 const CLUSTER_STYLES = {
-  operational: { icon: '✅', box: 'border-emerald-800/50 bg-emerald-900/20', text: 'text-emerald-400' },
-  degraded:    { icon: '⚠️', box: 'border-amber-500/70 bg-amber-900/20', text: 'text-amber-300' },
-  down:        { icon: '✘', box: 'border-red-700/60 bg-red-900/20', text: 'text-red-400' },
-  unknown:     { icon: '❔', box: 'border-slate-700 bg-slate-900/60', text: 'text-slate-300' },
+  operational: { icon: 'check', tone: 'success' },
+  degraded:    { icon: 'alert', tone: 'warning' },
+  down:        { icon: 'xmark', tone: 'danger' },
+  unknown:     { icon: 'info',  tone: 'neutral' },
 }
 
 function ClusterCard({ cluster, error }) {
@@ -179,45 +175,45 @@ function ClusterCard({ cluster, error }) {
   if (!cluster) {
     return error ? (
       <Card title={t('system.cluster.title')}>
-        <p className="text-xs text-red-400">{t('system.cluster.load_error')} — {error}</p>
+        <p className="text-[13px] font-medium text-bad">{t('system.cluster.load_error')} — <span className="tech">{error}</span></p>
       </Card>
     ) : null
   }
   const style = CLUSTER_STYLES[cluster.status] || CLUSTER_STYLES.unknown
   const { checks } = cluster
   const upDown = ok => (
-    <span className={ok ? 'text-emerald-400' : 'text-red-400 font-semibold'}>
+    <span className={ok ? 'text-ok font-medium' : 'text-bad font-semibold'}>
       {ok ? t('system.cluster.up') : t('system.cluster.down')}
     </span>
   )
   const known = (group, value) => t(`system.cluster.${group}.${String(value).replace(/ /g, '_')}`, { defaultValue: value })
 
   return (
-    <div className={`rounded-xl border p-4 ${style.box}`}>
+    <section className="card space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">{t('system.cluster.title')}</h3>
-        <span className="text-xs px-2 py-0.5 rounded border border-slate-600 text-slate-200">
+        <h3 className="eyebrow">{t('system.cluster.title')}</h3>
+        <span className="pill tone-neutral">
           {cluster.mode === 'cluster'
             ? t('system.cluster.mode_cluster', { nodes: cluster.nodes.length })
             : t('system.cluster.mode_standalone')}
         </span>
       </div>
-      <p role="status" className={`mt-2 text-sm font-semibold ${style.text}`}>
-        {style.icon} {t(`system.cluster.status_${cluster.status}`)}
-      </p>
+      <StatusBanner tone={style.tone} icon={style.icon} role="status" className="font-semibold">
+        {t(`system.cluster.status_${cluster.status}`)}
+      </StatusBanner>
       {cluster.mode === 'standalone' && (
-        <p className="text-xs text-slate-400 mt-1">{t('system.cluster.standalone_hint')}</p>
+        <p className="hint">{t('system.cluster.standalone_hint')}</p>
       )}
 
-      <div className="mt-3 flex gap-x-5 gap-y-1 flex-wrap text-xs text-slate-300">
-        <span>{t('system.cluster.leader')} : <strong className="font-mono">{checks.leader || '—'}</strong></span>
+      <div className="flex gap-x-6 gap-y-1 flex-wrap text-[13px]">
+        <span>{t('system.cluster.leader')} : <strong className="tech">{checks.leader || '—'}</strong></span>
         <span>{t('system.cluster.etcd_summary', checks.etcd)}</span>
         <span>{t('system.cluster.db_summary', checks.db)}</span>
         <span>{t('system.cluster.app_summary', checks.app)}</span>
       </div>
 
       {cluster.problems.length > 0 && (
-        <ul className="mt-3 space-y-1 list-disc list-inside text-xs text-amber-200">
+        <ul className="space-y-1 list-disc list-inside text-[13px] text-warn">
           {cluster.problems.map((p, i) => (
             <li key={`${p.code}-${p.node || i}`}>
               {t(`system.cluster.problem.${p.code}`, {
@@ -228,35 +224,35 @@ function ClusterCard({ cluster, error }) {
         </ul>
       )}
 
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-xs text-left">
-          <thead className="text-slate-500">
+      <div className="overflow-x-auto rounded-nav border border-border">
+        <table className="data-table text-[13px]">
+          <thead>
             <tr>
               {['node', 'app', 'etcd', 'role', 'state', 'lag'].map(k => (
-                <th key={k} className="py-1.5 pr-3 font-medium">{t(`system.cluster.col_${k}`)}</th>
+                <th key={k}>{t(`system.cluster.col_${k}`)}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {cluster.nodes.map(n => (
-              <tr key={n.ip || n.name} className="border-t border-slate-800/60 align-top">
-                <td className="py-1.5 pr-3">
-                  <span className="font-mono text-slate-200">{n.name}</span>
+              <tr key={n.ip || n.name} className="align-top">
+                <td>
+                  <span className="tech">{n.name}</span>
                   {n.local && cluster.mode === 'cluster' && (
                     <span
-                      className="ml-2 text-sky-300 underline decoration-dotted underline-offset-2 cursor-help"
+                      className="pill tone-neutral !text-[11px] !py-0 ml-2 cursor-help"
                       title={t('system.cluster.served_by_hint')}
                     >
                       {t('system.cluster.served_by')}
                     </span>
                   )}
-                  {n.ip && n.ip !== n.name && <span className="block font-mono text-slate-500">{n.ip}</span>}
+                  {n.ip && n.ip !== n.name && <span className="block tech text-text-muted">{n.ip}</span>}
                 </td>
-                <td className="py-1.5 pr-3">{upDown(n.app)}</td>
-                <td className="py-1.5 pr-3">{upDown(n.etcd)}</td>
-                <td className="py-1.5 pr-3 text-slate-200">{n.db ? known('role_name', n.db.role) : '—'}</td>
-                <td className="py-1.5 pr-3 text-slate-300">{n.db ? known('state', n.db.state) : '—'}</td>
-                <td className="py-1.5 font-mono text-slate-400">
+                <td>{upDown(n.app)}</td>
+                <td>{upDown(n.etcd)}</td>
+                <td>{n.db ? known('role_name', n.db.role) : '—'}</td>
+                <td>{n.db ? known('state', n.db.state) : '—'}</td>
+                <td className="tech">
                   {n.db?.lag === null || n.db?.lag === undefined ? '—'
                     : n.db.lag === 'unknown' ? t('system.cluster.lag_unknown')
                     : t('system.cluster.lag_bytes', { bytes: n.db.lag })}
@@ -267,9 +263,9 @@ function ClusterCard({ cluster, error }) {
         </table>
       </div>
       {cluster.mode === 'cluster' && (
-        <p className="text-xs text-slate-500 mt-3">{t('system.cluster.vip_note')}</p>
+        <p className="hint">{t('system.cluster.vip_note')}</p>
       )}
-    </div>
+    </section>
   )
 }
 
@@ -313,18 +309,18 @@ export default function SystemPanel() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-32">
-        <div className="w-5 h-5 border-2 border-slate-600 border-t-slate-300 rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-navy-800 border-t-transparent rounded-full animate-spin" />
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="bg-red-900/20 border border-red-700/50 rounded-xl p-4">
-        <p className="text-red-400 text-sm font-semibold">{t('system.load_error')}</p>
-        <p className="text-red-300 text-xs font-mono mt-1">{error}</p>
-        <button onClick={load} className="mt-3 text-xs text-slate-400 hover:text-white underline">{t('system.retry')}</button>
-      </div>
+      <StatusBanner tone="danger" role="alert">
+        <p className="text-sm font-semibold">{t('system.load_error')}</p>
+        <p className="text-[13px] tech mt-1">{error}</p>
+        <button onClick={load} className="btn-secondary btn-sm mt-3">{t('system.retry')}</button>
+      </StatusBanner>
     )
   }
 
@@ -342,30 +338,22 @@ export default function SystemPanel() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-4">
+    <div className="space-y-4">
 
       {/* Global status header */}
-      <div className={`flex items-center justify-between p-4 rounded-xl border ${
-        health.ok
-          ? 'bg-emerald-900/20 border-emerald-800/50'
-          : 'bg-red-900/20 border-red-700/50'
-      }`}>
+      <div className={`banner items-center justify-between ${health.ok ? 'tone-success' : 'tone-danger'}`}>
         <div className="flex items-center gap-3">
-          <span className="text-2xl">{health.ok ? '✅' : '⚠️'}</span>
+          <Icon name={health.ok ? 'check' : 'alert'} size={24} />
           <div>
-            <p className="text-sm font-semibold text-white">
+            <p className="text-sm font-semibold">
               {health.ok ? t('system.status_ok') : t('system.status_error')}
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-[13px]">
               {t('system.uptime', { h: uptimeH, m: uptimeM })}
             </p>
           </div>
         </div>
-        <button
-          onClick={load}
-          disabled={refreshing}
-          className="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-slate-700 hover:border-slate-500 transition-colors disabled:opacity-50"
-        >
+        <button onClick={load} disabled={refreshing} className="btn-secondary btn-sm">
           {refreshing ? t('system.refreshing') : t('system.refresh')}
         </button>
       </div>
@@ -394,11 +382,11 @@ export default function SystemPanel() {
           </div>
           {db?.ok && <InfoRow label={t('system.db.migrations')} value={db.migrations} />}
           {db?.error && (
-            <p className="text-xs text-red-400 font-mono bg-red-900/20 p-2 rounded">{db.error}</p>
+            <p className="text-[13px] tech text-bad bg-status-danger p-2 rounded-nav">{db.error}</p>
           )}
           {!db?.ok && (
-            <p className="text-xs text-slate-400 mt-2">
-              <span className="font-mono">{t('system.db.error_hint')}</span>
+            <p className="hint mt-2">
+              <span className="tech">{t('system.db.error_hint')}</span>
             </p>
           )}
         </Card>
@@ -415,7 +403,7 @@ export default function SystemPanel() {
           ) : (
             <>
               <StatusBadge ok={false} label={t('system.backup.none')} />
-              <p className="text-xs text-slate-400 mt-2">
+              <p className="hint mt-2">
                 {t('system.backup.run_hint')}<br />
                 {t('system.backup.schedule_hint')}
               </p>
@@ -450,12 +438,12 @@ export default function SystemPanel() {
           })() : (
             <>
               <StatusBadge ok={false} label={t('system.cve.none')} />
-              <p className="text-xs text-slate-400 mt-2">
+              <p className="hint mt-2">
                 {t('system.cve.run_hint')}
               </p>
             </>
           )}
-          <p className="text-xs text-slate-500 mt-3 border-t border-slate-800/60 pt-2">
+          <p className="hint mt-3 border-t border-border pt-3">
             {t('system.cve.scan_desc')}
           </p>
         </Card>
@@ -468,13 +456,13 @@ export default function SystemPanel() {
       <Card title={t('system.card.images')}>
         <div className="space-y-1">
           {health.images && Object.entries(health.images).map(([name, info]) => (
-            <div key={name} className="flex items-center justify-between py-1.5 border-b border-slate-800/40 last:border-0">
-              <span className="text-sm text-slate-400 capitalize">{name}</span>
-              <span className="font-mono text-xs text-slate-300">{info.image}:{info.tag}</span>
+            <div key={name} className="flex items-center justify-between py-2.5 border-b border-border last:border-0">
+              <span className="text-sm text-text-muted capitalize">{name}</span>
+              <span className="tech text-[13px]">{info.image}:{info.tag}</span>
             </div>
           ))}
         </div>
-        <p className="text-xs text-slate-500 mt-3">
+        <p className="hint mt-3">
           {t('system.images.update_hint')}
         </p>
       </Card>

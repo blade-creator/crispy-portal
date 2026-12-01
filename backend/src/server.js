@@ -5,6 +5,7 @@ const { validateConfig } = require('./lib/validate-config');
 validateConfig();   // fail-fast: exit(1) with a clear message if .env is invalid
 
 const express = require('express');
+const session = require('express-session');
 const ConnectPgSimple = require('connect-pg-simple')(session);
 const helmet = require('helmet');
 const compression = require('compression');

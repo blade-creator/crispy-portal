@@ -2,6 +2,7 @@ import { useState, useRef } from 'react'
 import { api } from '../api'
 import { useTranslation } from 'react-i18next'
 import FileInput from './FileInput'
+import { StatusBanner } from './Status'
 
 export default function BackupPanel({ onImported }) {
   const { t } = useTranslation()
@@ -40,28 +41,25 @@ export default function BackupPanel({ onImported }) {
     }
   }
 
+  const failed = msg.startsWith(t('common.error_prefix', { msg: '' }).slice(0, 5))
+
   return (
-    <div className="space-y-6">
-      <div className="p-4 rounded-xl bg-slate-700/40 border border-slate-600/40">
-        <h3 className="text-sm font-semibold text-white mb-1">{t('backup.export_title')}</h3>
-        <p className="text-xs text-slate-400 mb-3">{t('backup.export_desc')}</p>
-        <button
-          onClick={doExport}
-          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-medium text-white transition-colors"
-        >
+    <div className="space-y-5">
+      <section className="card space-y-3">
+        <h2 className="card-title">{t('backup.export_title')}</h2>
+        <p className="hint">{t('backup.export_desc')}</p>
+        <button onClick={doExport} className="btn-primary">
           {t('backup.export_btn')}
         </button>
-      </div>
+      </section>
 
-      <div className="p-4 rounded-xl bg-slate-700/40 border border-slate-600/40">
-        <h3 className="text-sm font-semibold text-white mb-1">{t('backup.import_title')}</h3>
-        <p className="text-xs text-slate-400 mb-3">{t('backup.import_desc')}</p>
+      <section className="card space-y-3">
+        <h2 className="card-title">{t('backup.import_title')}</h2>
+        <p className="hint">{t('backup.import_desc')}</p>
         <FileInput inputRef={fileRef} accept=".enc,.json" onChange={doImport} disabled={importing} />
-      </div>
+      </section>
 
-      {msg && (
-        <p className={`text-sm ${msg.startsWith(t('common.error_prefix', { msg: '' }).slice(0, 5)) ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
-      )}
+      {msg && <StatusBanner tone={failed ? 'danger' : 'success'} role="status">{msg}</StatusBanner>}
     </div>
   )
 }

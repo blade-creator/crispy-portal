@@ -3,10 +3,9 @@ import { api } from '../api'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 import FileInput from './FileInput'
+import { StatusBanner } from './Status'
 
-const card = 'p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-3'
-const primaryButton = 'px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg text-sm font-medium text-white transition-colors'
-const labelClass = 'block text-xs font-medium text-slate-400 mb-1'
+const labelClass = 'field-label'
 
 const date = (value) => new Date(value).toLocaleDateString(i18n.language, { year: 'numeric', month: 'long', day: 'numeric' })
 
@@ -18,7 +17,7 @@ export default function TlsForm() {
   useEffect(() => { load() }, [])
 
   const { t } = useTranslation()
-  if (!tls) return <p className="text-slate-400 text-sm">{error || t('common.loading')}</p>
+  if (!tls) return <p className="hint">{error || t('common.loading')}</p>
 
   return (
     <div className="space-y-5">
@@ -33,7 +32,7 @@ function Certificate({ tls, onChange }) {
   const { t } = useTranslation()
   const [error, setError] = useState('')
   const cert = tls.certificate
-  if (!cert) return <div className={card}><p className="text-sm text-slate-400">{t('tls.no_cert')}</p></div>
+  if (!cert) return <section className="card"><p className="hint">{t('tls.no_cert')}</p></section>
 
   const reset = async () => {
     if (!window.confirm(t('tls.reset_confirm'))) return
@@ -46,28 +45,28 @@ function Certificate({ tls, onChange }) {
     }
   }
 
-  const row = (label, value) => (
+  const row = (label, value, technical = true) => (
     <div className="flex gap-3 text-sm">
-      <span className="w-32 flex-shrink-0 text-slate-500">{label}</span>
-      <span className="text-slate-200 break-all">{value}</span>
+      <span className="w-32 flex-shrink-0 text-text-muted">{label}</span>
+      <span className={`break-all ${technical ? 'tech text-[13px]' : ''}`}>{value}</span>
     </div>
   )
 
   return (
-    <div className={card}>
-      <h2 className="text-sm font-semibold text-white">{t('tls.current_cert')}</h2>
+    <section className="card space-y-3">
+      <h2 className="card-title">{t('tls.current_cert')}</h2>
       {row(t('tls.subject'), cert.subject)}
       {row(t('tls.names'), cert.names.join(', ') || '—')}
-      {row(t('tls.issuer'), cert.selfSigned ? t('tls.self_signed') : cert.issuer)}
-      {row(t('tls.expires'), date(cert.validTo))}
-      {cert.source === 'self-signed' && <p className="text-xs text-amber-300">{t('tls.self_signed_hint')}</p>}
+      {row(t('tls.issuer'), cert.selfSigned ? t('tls.self_signed') : cert.issuer, !cert.selfSigned)}
+      {row(t('tls.expires'), date(cert.validTo), false)}
+      {cert.source === 'self-signed' && <StatusBanner tone="warning">{t('tls.self_signed_hint')}</StatusBanner>}
       {cert.source === 'uploaded' && (
-        <button type="button" onClick={reset} className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs text-slate-200">
+        <button type="button" onClick={reset} className="btn-secondary">
           {t('tls.reset_btn')}
         </button>
       )}
-      {error && <p className="text-red-400 text-sm">{error}</p>}
-    </div>
+      {error && <StatusBanner tone="danger" role="alert">{error}</StatusBanner>}
+    </section>
   )
 }
 
@@ -111,11 +110,11 @@ function Upload({ onChange }) {
   )
 
   return (
-    <form onSubmit={submit} className={card}>
-      <h2 className="text-sm font-semibold text-white">{t('tls.upload_title')}</h2>
+    <form onSubmit={submit} className="card space-y-4">
+      <h2 className="card-title">{t('tls.upload_title')}</h2>
       <div className="flex flex-wrap gap-4">
         {['pem', 'pfx'].map((value) => (
-          <label key={value} className="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
+          <label key={value} className="flex items-center gap-2 min-h-11 text-sm cursor-pointer">
             <input type="radio" name="cert_format" checked={format === value}
               onChange={() => { setFormat(value); clear(); setError('') }} />
             {t(`tls.format_${value}`)}
@@ -131,11 +130,11 @@ function Upload({ onChange }) {
       <div>
         <label className={labelClass}>{t(format === 'pem' ? 'tls.key_password' : 'tls.pfx_password')}</label>
         <input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="off"
-          className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+          className="field" />
       </div>
-      {error && <p className="text-red-400 text-sm">{error}</p>}
-      {done && <p className="text-green-400 text-sm">{t('tls.applied')}</p>}
-      <button type="submit" disabled={busy || needed.some((name) => !files[name])} className={primaryButton}>
+      {error && <StatusBanner tone="danger" role="alert">{error}</StatusBanner>}
+      {done && <StatusBanner tone="success" role="status">{t('tls.applied')}</StatusBanner>}
+      <button type="submit" disabled={busy || needed.some((name) => !files[name])} className="btn-primary">
         {busy ? t('tls.applying') : t('tls.apply_btn')}
       </button>
     </form>
@@ -171,31 +170,31 @@ function Options({ tls, onChange }) {
   }
 
   const checkbox = (checked, set, disabled, label, hint) => (
-    <label className={`flex items-start gap-2 text-sm ${disabled ? 'text-slate-500' : 'text-slate-300 cursor-pointer'}`}>
+    <label className={`flex items-start gap-2 text-sm ${disabled ? 'text-text-muted' : 'cursor-pointer'}`}>
       <input type="checkbox" className="mt-1" checked={checked} disabled={disabled} onChange={(e) => set(e.target.checked)} />
-      <span>{label}<span className="block text-xs text-slate-500 mt-0.5">{hint}</span></span>
+      <span>{label}<span className="block hint mt-0.5">{hint}</span></span>
     </label>
   )
 
   return (
-    <form onSubmit={submit} className={card}>
-      <h2 className="text-sm font-semibold text-white">{t('tls.options_title')}</h2>
+    <form onSubmit={submit} className="card space-y-4">
+      <h2 className="card-title">{t('tls.options_title')}</h2>
       {!tls.secureConnection && !tls.redirect && (
-        <p className="text-xs text-amber-300">
+        <StatusBanner tone="warning">
           {t('tls.need_https')}{' '}
-          <a className="underline" href={httpsUrl}>{httpsUrl}</a>
-        </p>
+          <a className="underline tech text-[13px]" href={httpsUrl}>{httpsUrl}</a>
+        </StatusBanner>
       )}
       <div>
         <label htmlFor="tls_port" className={labelClass}>{t('tls.port')}</label>
         <input id="tls_port" type="number" min="1" max="65535" required value={port} onChange={(e) => setPort(e.target.value)}
-          className="w-32 bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500" />
-        <p className="text-xs text-slate-500 mt-1">{t('tls.port_hint')}</p>
+          className="field !w-32 tech" />
+        <p className="hint mt-1.5">{t('tls.port_hint')}</p>
       </div>
       {checkbox(redirect, setRedirect, redirectLocked, t('tls.redirect'), t('tls.redirect_hint'))}
       {checkbox(redirect && hsts, setHsts, hstsLocked, t('tls.hsts'), t('tls.hsts_hint'))}
-      {error && <p className="text-red-400 text-sm">{error}</p>}
-      <button type="submit" disabled={!validPort || unchanged} className={primaryButton}>
+      {error && <StatusBanner tone="danger" role="alert">{error}</StatusBanner>}
+      <button type="submit" disabled={!validPort || unchanged} className="btn-secondary">
         {t('common.save')}
       </button>
     </form>

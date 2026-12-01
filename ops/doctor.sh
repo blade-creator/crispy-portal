@@ -106,6 +106,19 @@ echo "$READYZ" | grep -q '"ok":true' && ok "/readyz → DB reachable" || { err "
 VER=$(curl -sL --max-time 5 "http://${NODE_IP}/version" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('version','?'))" 2>/dev/null || echo "?")
 ok "App version: ${VER}"
 
+# The container reads .env only when it is created: after editing APP_BASE_URL a
+# plain "restart" keeps the old value (SSO then keeps redirecting to the old name)
+FILE_URL=$(sed -n 's/^APP_BASE_URL=//p' .env 2>/dev/null | tail -1 | tr -d '"'"'"' \r')
+RUN_URL=$(sudo docker compose exec -T app printenv APP_BASE_URL 2>/dev/null | tr -d '\r')
+if [ -n "$FILE_URL" ] || [ -n "$RUN_URL" ]; then
+  if [ "$FILE_URL" = "$RUN_URL" ]; then
+    ok "APP_BASE_URL applied: ${RUN_URL}"
+  else
+    err "APP_BASE_URL differs: .env has '${FILE_URL}', the running app uses '${RUN_URL}'"
+    hint "sudo docker compose up -d --force-recreate app   (a restart does not re-read .env)"
+  fi
+fi
+
 # ── Disk space ────────────────────────────────────────────────────────────────
 section "Disk space"
 DISK_USAGE=$(df -h . | awk 'NR==2{print $5}' | tr -d '%')

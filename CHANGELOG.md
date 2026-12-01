@@ -41,6 +41,9 @@ database migration. Sign-in, routes and permissions work as before.
   secondary buttons with a navy border, status pills and banners with an icon
   and a text, technical values in IBM Plex Mono, wider tables. Presentation only:
   no behaviour, text or translation changed.
+- `ops/doctor.sh` warns when `APP_BASE_URL` in `.env` differs from the value the
+  running application uses (a `restart` does not re-read `.env`); the HTTPS
+  documentation now says to recreate the container.
 - The active sidebar item no longer shows a white outline after a click; the
   outline remains for keyboard navigation.
 

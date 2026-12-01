@@ -428,7 +428,9 @@ Everything is done in the web interface, **HTTPS / Certificate** tab (see
 2. Open `https://<name>/admin` and upload the certificate: PEM files (certificate
    with its intermediate certificates, and key) or a PFX / P12 file.
 3. Set `APP_BASE_URL=https://<name>` in the `.env` of every node, declare the new
-   callback URL in the identity provider, then `sudo docker compose up -d`.
+   callback URL in the identity provider, then recreate the app container with
+   `sudo docker compose up -d --force-recreate app` (a `restart` does not re-read
+   `.env`; `sh ops/doctor.sh` warns when the running value differs).
 4. Enable **Redirect HTTP to HTTPS** (only possible from an HTTPS page). When
    everything works, **HSTS** can be enabled as well.
 

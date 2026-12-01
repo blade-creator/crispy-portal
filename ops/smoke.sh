@@ -30,11 +30,12 @@ CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "${BASE}/version" 2>/
 
 # Login page served (HTML)
 # (-f: an HTML error page, such as a 503 from HAProxy, does not count)
-BODY=$(curl -sf --max-time 5 "${BASE}/" 2>/dev/null)
+# -L -k: follow the HTTPS redirect, whatever the certificate
+BODY=$(curl -sfkL --max-time 5 "${BASE}/" 2>/dev/null)
 echo "$BODY" | grep -qi 'html' && pass "/ → HTML served" || fail "/ → HTML not received"
 
 # /api/* without auth → 401
-CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "${BASE}/api/apps" 2>/dev/null)
+CODE=$(curl -skL -o /dev/null -w "%{http_code}" --max-time 5 "${BASE}/api/apps" 2>/dev/null)
 [ "$CODE" = "401" ] && pass "/api/apps unauthenticated → 401" || fail "/api/apps → ${CODE} (expected 401)"
 
 echo ""

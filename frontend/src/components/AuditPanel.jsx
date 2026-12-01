@@ -42,6 +42,11 @@ function formatDetail(action, detailJson, t) {
     return parts.join(', ')
   }
   if (action === 'backup.export') return ''
+  if (action === 'tls.cert_upload') return d.subject || ''
+  if (action === 'tls.options') {
+    const state = (on) => t(on ? 'audit.detail.on' : 'audit.detail.off')
+    return t('audit.detail.tls_options', { redirect: state(d.redirect), hsts: state(d.hsts) })
+  }
   if (action === 'settings.update') {
     const keys = d.keys || []
     return keys.length ? keys.join(', ') : ''
@@ -92,6 +97,9 @@ export default function AuditPanel() {
     'auth.local_login':            t('audit.actions.auth_local_login'),
     'auth.local.failed':           t('audit.actions.auth_local_failed'),
     'auth.logout':                 t('audit.actions.auth_logout'),
+    'tls.cert_upload': t('audit.actions.tls_cert_upload'),
+    'tls.cert_reset': t('audit.actions.tls_cert_reset'),
+    'tls.options': t('audit.actions.tls_options'),
     'auth.local.locked': t('audit.actions.auth_local_locked'),
     'auth.local.recovery_code': t('audit.actions.auth_local_recovery_code'),
     'auth.local.otp_enrolled': t('audit.actions.auth_local_otp_enrolled'),

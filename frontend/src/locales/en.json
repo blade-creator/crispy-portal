@@ -90,7 +90,7 @@
       "categories": "Categories",
       "appearance": "Appearance",
       "auth": "Authentication",
-      "tls": "TLS / Certificate",
+      "tls": "HTTPS / Certificate",
       "backup": "Backup",
       "audit": "Audit",
       "system": "System",
@@ -236,7 +236,7 @@
   },
   "backup": {
     "export_title": "Export configuration",
-    "export_desc": "Tiles, groups, appearance and SSO settings. Secrets are encrypted with your APP_SECRET_KEY. TLS certificates excluded (host-specific).",
+    "export_desc": "Tiles, groups, appearance and SSO settings. Secrets are encrypted with your APP_SECRET_KEY. The HTTPS certificate and options are not restored by an import.",
     "export_btn": "Download config",
     "import_title": "Import a configuration",
     "import_desc": "Replaces all tiles and settings. The same APP_SECRET_KEY is required to decrypt secrets.",
@@ -252,17 +252,33 @@
     }
   },
   "tls": {
-    "mode_label": "TLS mode",
-    "proxy": "Behind reverse proxy (internal HTTP)",
-    "native": "Native HTTPS (Node)",
-    "proxy_hint": "TLS is managed by your Traefik/Nginx/ingress. No certificate needed here.",
     "current_cert": "Current certificate",
-    "expires": "Expires:",
-    "cert_label": "Certificate (cert.pem)",
-    "key_label": "Private key (key.pem)",
-    "cert_key_required": "cert.pem and key.pem are required",
+    "no_cert": "No certificate yet: wait a few seconds and open this tab again.",
+    "subject": "Issued to",
+    "names": "Names covered",
+    "issuer": "Issued by",
+    "self_signed": "Self-signed",
+    "expires": "Valid until",
+    "self_signed_hint": "Generated at installation: browsers show a warning. Upload your own certificate below.",
+    "reset_btn": "Back to the self-signed certificate",
+    "reset_confirm": "Remove your certificate and go back to the self-signed one?",
+    "upload_title": "Upload a certificate",
+    "format_pem": "PEM files (certificate + key)",
+    "format_pfx": "PFX / P12 file",
+    "cert_label": "Certificate, with its intermediate certificates (.crt, .pem)",
+    "key_label": "Private key (.key, .pem)",
+    "pfx_label": "PFX / P12 file",
+    "key_password": "Password of the private key (if it has one)",
+    "pfx_password": "Password of the file",
     "apply_btn": "Apply certificate",
-    "applying": "Applying…"
+    "applying": "Applying…",
+    "applied": "Certificate saved. All nodes use it within a few seconds.",
+    "options_title": "Options",
+    "need_https": "To enable these options, sign in over HTTPS:",
+    "redirect": "Redirect HTTP to HTTPS",
+    "redirect_hint": "In an emergency, on a node: ops/admin.sh https-redirect off",
+    "hsts": "Require HTTPS in browsers (HSTS)",
+    "hsts_hint": "Browsers that visited the portal refuse HTTP for one year. Needs the redirect and a certificate that is not self-signed."
   },
   "audit": {
     "syslog_title": "Syslog forwarding",
@@ -307,7 +323,10 @@
       "admin_local_reset_otp": "Verification reset",
       "admin_local_reset_password": "Password reset",
       "admin_local_unlock": "Account unlocked",
-      "admin_local_policy": "Brute-force settings"
+      "admin_local_policy": "Brute-force settings",
+      "tls_cert_upload": "Certificate uploaded",
+      "tls_cert_reset": "Certificate removed",
+      "tls_options": "HTTPS options"
     },
     "detail": {
       "bulk_update": "{{count}} tile(s) — {{fields}}",
@@ -317,7 +336,10 @@
         "tiles": "{{count}} tile(s)",
         "categories": "{{count}} category(ies)",
         "images": "{{count}} image(s)"
-      }
+      },
+      "tls_options": "redirect: {{redirect}}, HSTS: {{hsts}}",
+      "on": "on",
+      "off": "off"
     }
   },
   "system": {
@@ -480,6 +502,16 @@
   },
   "errors": {
     "account_exists": "An account with this email already exists",
-    "last_admin": "The last local administrator cannot be deleted"
+    "last_admin": "The last local administrator cannot be deleted",
+    "tls_files": "Provide a PFX file, or a certificate file and a key file",
+    "tls_invalid_cert": "This certificate or key cannot be used (check the files and their format)",
+    "tls_key_mismatch": "The private key does not match the certificate",
+    "tls_passphrase": "Wrong or missing password",
+    "tls_expired": "The certificate is expired or not yet valid",
+    "tls_rejected": "The web server refuses this certificate (see the application logs)",
+    "tls_need_https": "Open the portal over HTTPS to enable this option",
+    "tls_need_real_cert": "HSTS cannot be used with a self-signed certificate",
+    "tls_hsts_needs_redirect": "HSTS needs the HTTPS redirect",
+    "tls_hsts_on": "Disable HSTS before using a self-signed certificate"
   }
 }

@@ -2,13 +2,15 @@
 
 // Server-side recovery of local administrator accounts (see ops/admin.sh).
 // Usage: node src/cli-admin.js list | unlock EMAIL | reset-otp EMAIL | reset-password EMAIL
+//        | https-redirect off
 
 const { randomBytes } = require('node:crypto');
 const { pool } = require('./db');
 const admins = require('./lib/local-admins');
 const { log } = require('./lib/audit');
+const https = require('./lib/https');
 
-const USAGE = 'Usage: ops/admin.sh list | unlock EMAIL | reset-otp EMAIL | reset-password EMAIL';
+const USAGE = 'Usage: ops/admin.sh list | unlock EMAIL | reset-otp EMAIL | reset-password EMAIL | https-redirect off';
 
 async function main([command, email]) {
   if (command === 'list') {
@@ -16,6 +18,12 @@ async function main([command, email]) {
       console.log(`${a.email}  otp=${a.totp_enabled ? 'yes' : 'no'}  recovery-codes=${a.recovery_codes_left}`
         + `${a.locked ? '  LOCKED' : ''}${a.must_change_password ? '  temporary-password' : ''}`);
     }
+    return 0;
+  }
+  if (command === 'https-redirect' && email === 'off') {
+    await https.disableRedirect();
+    console.log('HTTPS redirect and HSTS disabled (effective within 5 seconds).');
+    await log('server-cli', 'tls.options', { redirect: false, hsts: false });
     return 0;
   }
   const actions = { unlock: 'admin.local.unlock', 'reset-otp': 'admin.local.reset_otp', 'reset-password': 'admin.local.reset_password' };

@@ -1,77 +1,74 @@
 'use strict';
 
-const express = require('express');
-const fs = require('node:fs');
-const path = require('node:path');
-const { z } = require('zod');
-const { setSetting, getSetting } = require('../db');
-const { requireAdmin } = require('../auth/middleware');
-const { log } = require('../lib/audit');
-const { serverError } = require('../lib/errors');
-const { certUpload } = require('../lib/upload');
-const { reloadHttps } = require('../https');
+// Certificate and HTTPS options (see lib/https.js)
 
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '../../data');
-const CERTS_DIR = path.join(DATA_DIR, 'certs');
+const express = require('express');
+const { z } = require('zod');
+const https = require('../lib/https');
+const { fromPem, fromPfx, describe } = require('../lib/certificates');
+const { requireAdmin } = require('../auth/middleware');
+const { certUpload } = require('../lib/upload');
+const { log } = require('../lib/audit');
+const { serverError, UserError } = require('../lib/errors');
 
 const router = express.Router();
+router.use(requireAdmin);
 
-// GET /api/tls
-router.get('/', requireAdmin, async (req, res) => {
+const handle = (fn) => async (req, res) => {
   try {
-    const mode = (await getSetting('tls_mode')) || 'proxy';
-    const certPath = path.join(CERTS_DIR, 'cert.pem');
-    let certExpiry = null;
-    if (fs.existsSync(certPath)) {
-      try {
-        const { execSync } = require('node:child_process');
-        const out = execSync(`openssl x509 -enddate -noout -in "${certPath}" 2>/dev/null`).toString();
-        const match = out.match(/notAfter=(.+)/);
-        if (match) certExpiry = new Date(match[1]).toISOString();
-      } catch {}
-    }
-    res.json({ mode, certExpiry, hasCert: fs.existsSync(certPath) });
+    await fn(req, res);
   } catch (err) {
+    if (err instanceof UserError) return res.status(err.status).json({ error: err.message, code: err.code });
     serverError(res, err);
   }
-});
+};
 
-// PUT /api/tls/mode
-router.put('/mode', requireAdmin, async (req, res) => {
-  const schema = z.object({ mode: z.enum(['proxy', 'native']) });
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.format() });
-  try {
-    await setSetting('tls_mode', parsed.data.mode);
-    log(req.session.user, 'tls.mode_change', { mode: parsed.data.mode });
-    res.json({ ok: true });
-  } catch (err) {
-    serverError(res, err);
+router.get('/', handle(async (req, res) => {
+  let row = await https.storedCertificate();
+  if (!row) { await https.sync(); row = await https.storedCertificate(); }
+  const { redirect, hsts } = await https.getOptions({ fresh: true });
+  res.json({
+    certificate: row && {
+      ...describe(row.cert), source: row.source, updatedAt: row.updated_at, updatedBy: row.updated_by,
+    },
+    redirect, hsts,
+    secureConnection: req.secure,
+  });
+}));
+
+// Either "pfx", or "cert" and "key"; "passphrase" if the PFX or the key has one
+router.post('/cert', certUpload, handle(async (req, res) => {
+  const file = (name) => req.files?.[name]?.[0]?.buffer;
+  const passphrase = typeof req.body?.passphrase === 'string' ? req.body.passphrase : '';
+  let certificate;
+  if (file('pfx')) {
+    certificate = await fromPfx(file('pfx'), passphrase);
+  } else if (file('cert') && file('key')) {
+    certificate = fromPem(file('cert').toString('utf8'), file('key').toString('utf8'), passphrase);
+  } else {
+    throw new UserError('Provide a PFX file, or a certificate file and a key file', 400, 'tls_files');
   }
-});
+  await https.install(certificate, req.session.user.email);
+  const { subject, validTo } = describe(certificate.cert);
+  log(req.session.user, 'tls.cert_upload', { subject, validTo });
+  res.status(204).end();
+}));
 
-// POST /api/tls/cert — upload cert.pem + key.pem (memoryStorage → write to data/certs/)
-router.post('/cert', requireAdmin, certUpload.fields([
-  { name: 'cert', maxCount: 1 },
-  { name: 'key', maxCount: 1 },
-]), async (req, res) => {
-  const files = req.files;
-  if (!files?.cert?.[0] || !files?.key?.[0]) return res.status(400).json({ error: 'cert and key are required' });
+// Back to the self-signed certificate
+router.delete('/cert', handle(async (req, res) => {
+  await https.reset();
+  log(req.session.user, 'tls.cert_reset');
+  res.status(204).end();
+}));
 
-  try {
-    fs.mkdirSync(CERTS_DIR, { recursive: true });
-    const destCert = path.join(CERTS_DIR, 'cert.pem');
-    const destKey  = path.join(CERTS_DIR, 'key.pem');
-    fs.writeFileSync(destCert, files.cert[0].buffer, { mode: 0o600 });
-    fs.writeFileSync(destKey, files.key[0].buffer, { mode: 0o600 });
+const Options = z.object({ redirect: z.boolean(), hsts: z.boolean() });
 
-    await setSetting('tls_mode', 'native');
-    log(req.session.user, 'tls.cert_upload');
-    await reloadHttps();
-    res.json({ ok: true, message: 'Certificate applied, HTTPS reloaded.' });
-  } catch (err) {
-    serverError(res, err);
-  }
-});
+router.put('/options', handle(async (req, res) => {
+  const parsed = Options.safeParse(req.body);
+  if (!parsed.success) throw new UserError('Invalid options');
+  await https.setOptions(parsed.data, { secure: req.secure });
+  log(req.session.user, 'tls.options', parsed.data);
+  res.status(204).end();
+}));
 
 module.exports = router;

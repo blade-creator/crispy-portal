@@ -4,18 +4,15 @@
 const { validateConfig } = require('./lib/validate-config');
 validateConfig();   // fail-fast: exit(1) with a clear message if .env is invalid
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 const express = require('express');
 const session = require('express-session');
 const ConnectPgSimple = require('connect-pg-simple')(session);
 const helmet = require('helmet');
 const compression = require('compression');
 const path = require('node:path');
-const http = require('node:http');
-const { pool, migrate, waitForDatabase, getSetting } = require('./db');
+const { pool, migrate, waitForDatabase } = require('./db');
 const { limit } = require('./lib/rate-limit-pg-store');
-const { startHttps } = require('./https');
+const https = require('./lib/https');
 const { serverError } = require('./lib/errors');
 const { checkLocalSession } = require('./auth/middleware');
 const localAdmins = require('./lib/local-admins');
@@ -45,8 +42,11 @@ app.use(helmet({
     },
   },
   crossOriginEmbedderPolicy: false,
-  hsts: isProduction ? { maxAge: 31536000, includeSubDomains: true } : false,
+  hsts: false,   // chosen by the administrator: see lib/https.js
 }));
+
+// HTTP → HTTPS redirect and HSTS, when enabled in the administration
+app.use(https.httpsPolicy);
 
 // ── Rate limiting — shared store (PostgreSQL) ─────────────────────────────────
 const TOO_MANY = 'Too many requests, please wait before retrying.';
@@ -72,25 +72,30 @@ app.use('/api', (req, res, next) => {
 // ── Session ───────────────────────────────────────────────────────────────────
 const SESSION_MAX_AGE = parseInt(process.env.SESSION_MAX_AGE_HOURS || '8', 10) * 3600_000;
 
-app.use(session({
-  store: new ConnectPgSimple({
-    pool,
-    tableName: 'session',
-    createTableIfMissing: false,
-    pruneSessionInterval: 15 * 60,
-  }),
-  secret: process.env.SESSION_SECRET,   // presence checked by validateConfig()
-  name: 'sso.sid',
-  resave: false,
-  saveUninitialized: false,
-  rolling: true,
-  cookie: {
-    httpOnly: true,
-    secure: process.env.SECURE_COOKIES === 'true',
-    sameSite: 'lax',
-    maxAge: SESSION_MAX_AGE,
-  },
-}));
+const sessionStore = new ConnectPgSimple({
+  pool,
+  tableName: 'session',
+  createTableIfMissing: false,
+  pruneSessionInterval: 15 * 60,
+});
+function sessions(name, secure) {
+  const handler = session({
+    store: sessionStore,
+    secret: process.env.SESSION_SECRET,   // presence checked by validateConfig()
+    name,
+    resave: false,
+    saveUninitialized: false,
+    rolling: true,
+    cookie: { httpOnly: true, secure, sameSite: 'lax', maxAge: SESSION_MAX_AGE },
+  });
+  return (req, res, next) => { req.sessionCookieName = name; handler(req, res, next); };
+}
+// Over HTTPS the cookie is marked secure. It then needs its own name: a browser
+// refuses that a plain HTTP page replaces a secure cookie (sign-in loop).
+// SECURE_COOKIES=true forces secure cookies for every request.
+const plainSession = process.env.SECURE_COOKIES === 'true' ? null : sessions('sso.sid', false);
+const secureSession = sessions(plainSession ? 'sso.sids' : 'sso.sid', true);
+app.use((req, res, next) => (plainSession && !req.secure ? plainSession : secureSession)(req, res, next));
 
 app.use(['/auth', '/api'], checkLocalSession);
 
@@ -163,28 +168,14 @@ app.use((err, req, res, _next) => {
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
 async function boot() {
+  await https.ensureLocalCertificate();
   await waitForDatabase();
   await migrate();
   await localAdmins.bootstrap();
+  https.startSync();
 
-  const tlsMode = (await getSetting('tls_mode')) || 'proxy';
-
-  if (tlsMode === 'native') {
-    try {
-      const srv = await startHttps(app, PORT);
-      srv.__meta = { app, port: PORT };
-      console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'start', mode: 'https', port: PORT }));
-    } catch (err) {
-      console.error(`HTTPS failed (${err.message}), falling back to HTTP`);
-      http.createServer(app).listen(PORT, () =>
-        console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'start', mode: 'http-fallback', port: PORT }))
-      );
-    }
-  } else {
-    http.createServer(app).listen(PORT, () =>
-      console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'start', mode: 'http', port: PORT }))
-    );
-  }
+  app.listen(PORT, () =>
+    console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'start', mode: 'http', port: PORT })));
 }
 
 boot().catch((err) => { console.error(err); process.exit(1); });

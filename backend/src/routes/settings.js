@@ -50,7 +50,8 @@ router.put('/', requireAdmin, async (req, res) => {
 
   try {
     for (const [key, value] of Object.entries(parsed.data)) {
-      if (value === null || value === '••••••••') continue;
+      // HTTPS options have their own checks (routes/tls.js)
+      if (value === null || value === '••••••••' || key.startsWith('tls_')) continue;
       const toStore = SENSITIVE_KEYS.has(key) && value ? encrypt(value) : value;
       await setSetting(key, toStore);
     }

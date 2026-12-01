@@ -19,7 +19,7 @@ Compose starts 4 containers on each machine:
 
 | Container | Role | Image | Port |
 |-----------|------|-------|------|
-| `haproxy` | Single entry point (web + database routing) | `haproxy:3.2-alpine` | **80** ← this is where you connect |
+| `haproxy` | Single entry point (web + database routing) | `haproxy:3.2-alpine` | **80** and **443** ← this is where you connect |
 | `app`     | The application (Node + React interface) | built locally | 3000 (internal) |
 | `patroni` | PostgreSQL 16 managed for high availability | built locally (based on `postgres:16`) | 5432 (internal) |
 | `etcd`    | Cluster coordination (primary election) | `quay.io/coreos/etcd` (official) | 2379 (internal) |
@@ -76,7 +76,8 @@ sh ops/install.sh start    # checks, starts, then follows the startup
 `init` generates the secrets and passwords and writes `.env`. Docker commands ask
 for confirmation before using `sudo`.
 
-The application is then available at **`http://<VM-IP>`** (port 80).
+The application is then available at **`http://<VM-IP>`** and
+**`https://<VM-IP>`** (self-signed certificate until you upload yours, section 3).
 
 **Manual installation** (without the assistant): `cp .env.example .env`, fill in
 the variables (section 1.3), run `sh ops/check-env.sh .env`, then
@@ -93,7 +94,7 @@ the variables (section 1.3), run `sh ops/check-env.sh .env`, then
 | `ADMIN_BOOTSTRAP_EMAIL` | Email of the first local administrator |
 | `ADMIN_BOOTSTRAP_PASSWORD` | Its temporary password (used once, then removable) |
 | `NODE_ENV=production` | Enables the strict security checks |
-| `SECURE_COOKIES` | `false` over HTTP, `true` as soon as access uses HTTPS |
+| `SECURE_COOKIES` | Optional: cookies are secure automatically over HTTPS; `true` forces it |
 | `APP_BASE_URL` | Public URL, required for SSO callbacks |
 
 **Database** — Patroni and etcd run even in standalone mode (1 member):
@@ -152,7 +153,7 @@ synchronised (NTP).
                    ┌───────────────────────────────────┐
                    │  VIP: 192.168.1.10 (keepalived)   │  ← single entry point
                    └─────────────────┬─────────────────┘
-                                     │ :80
+                                     │ :80 / :443
                    ┌─────────────────▼─────────────────┐
                    │  HAProxy of the node currently    │
                    │  holding the VIP                  │
@@ -187,15 +188,15 @@ curl -fsSL https://get.docker.com | sh
 # keepalived — installed on the host (not in Docker)
 sudo apt-get install -y keepalived curl
 
-# Check that port 80 is free
-sudo ss -tlnp | grep ':80' || echo "port 80 is free"
+# Check that ports 80 and 443 are free
+sudo ss -tlnp | grep -E ':(80|443) ' || echo "ports 80 and 443 are free"
 ```
 
 ### 2.3 Ports to open between the 3 nodes (firewall)
 
 | Port | Protocol | Use |
 |------|----------|-----|
-| 80 | TCP | HAProxy — incoming web traffic (VIP) |
+| 80, 443 | TCP | HAProxy — incoming web traffic (VIP) |
 | 3000 | TCP | App — load balancing between nodes |
 | 5432 | TCP | PostgreSQL — replication + HAProxy checks |
 | 8008 | TCP | Patroni REST API — HAProxy health checks |
@@ -335,8 +336,8 @@ each node. The keepalived virtual IP is not checked there.
 
 Two options:
 
-- **External load balancer** (NSX-T, F5…): it balances across port 80 of the
-  3 nodes, checks `/healthz`, and **nothing is installed on the nodes**.
+- **External load balancer** (NSX-T, F5…): it balances across port 80 (or 443,
+  in TCP mode) of the 3 nodes, checks `/healthz`, and **nothing is installed on the nodes**.
 - **keepalived on the nodes**, configured by the assistant, on each of the 3:
 
 ```bash
@@ -413,37 +414,37 @@ Two other protections need no action:
 
 ---
 
-## 3. TLS (HTTPS)
+## 3. HTTPS
 
-| Mode | When to use it | How |
-|------|----------------|-----|
-| **Reverse proxy** (recommended) | An NGINX / Traefik / F5 is already in front | Point the proxy to `<VIP_IP>:80` (or `<IP>:80` in standalone mode) and set `SECURE_COOKIES=true` in every `.env`. Nothing else. |
-| **Native HAProxy TLS** | No reverse proxy | See below |
+HAProxy listens on **80** and **443** on every node. At installation, port 443
+uses a **self-signed** certificate (browsers show a warning).
 
-**Native TLS:**
+### With your own certificate (no reverse proxy)
 
-```bash
-# Concatenate certificate + private key
-cat certificate.crt private.key > ha/certs/dashboard.pem
-# HAProxy runs unprivileged: give the file to its user, readable by it only
-sudo chown "$(sudo docker compose exec -T haproxy id -u)" ha/certs/dashboard.pem
-sudo chmod 400 ha/certs/dashboard.pem
-```
+Everything is done in the web interface, **HTTPS / Certificate** tab (see
+`ADMINISTRATION.md` §6): no file to copy on the nodes, no restart.
 
-Then:
-1. `ha/haproxy.cfg` → uncomment the `frontend https-front` block
-2. `docker-compose.yml` → uncomment the `- "443:443"` line and the `./ha/certs`
-   volume
-3. `sudo docker compose up -d` to reload
+1. Make sure the portal's name (DNS) points to the virtual IP (or to the node).
+2. Open `https://<name>/admin` and upload the certificate: PEM files (certificate
+   with its intermediate certificates, and key) or a PFX / P12 file.
+3. Set `APP_BASE_URL=https://<name>` in the `.env` of every node, declare the new
+   callback URL in the identity provider, then `sudo docker compose up -d`.
+4. Enable **Redirect HTTP to HTTPS** (only possible from an HTTPS page). When
+   everything works, **HSTS** can be enabled as well.
 
-> **Do not use the `native` mode of the TLS tab with this Docker stack.**
-> That mode makes the Node application listen over HTTPS on port 3000, while
-> HAProxy and the Docker health check query it over HTTP: the application would be
-> reported unavailable after a restart. Moreover, certificates uploaded through
-> that tab (`/app/data/certs`) are not stored in a volume and are lost when the
-> container is recreated. Keep `proxy` mode and terminate TLS in HAProxy or in the
-> reverse proxy. Uploading a certificate in the tab switches to `native` mode
-> automatically: avoid that too.
+The certificate is stored in the database (private key encrypted with
+`APP_SECRET_KEY`) and each node hands it to its own HAProxy within about
+10 seconds. A node that starts later receives it the same way.
+
+If the redirect locks you out: `ops/admin.sh https-redirect off` on any node.
+Browsers that received HSTS keep requiring HTTPS: repair the certificate.
+
+### Behind a reverse proxy (NGINX, Traefik, F5…)
+
+Point the proxy to `<VIP_IP>:80` (or `<IP>:80` in standalone mode). It must send
+the header `X-Forwarded-Proto: https`: session cookies are then marked secure.
+Set `APP_BASE_URL` to the public `https://` address. The certificate and HSTS are
+managed on the proxy; nothing to upload in the portal.
 
 ---
 

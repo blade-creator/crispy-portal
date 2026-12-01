@@ -14,7 +14,7 @@ A self-hosted application portal with SSO authentication (OIDC/SAML), tile manag
 - **Tile management** — add, reorder, categorise shortcuts with logos and group-based access control; bulk actions and CSV import; per-user favorites
 - **Bilingual UI** — English/French language switcher (EN by default)
 - **High availability** — 3-node Patroni/etcd cluster + keepalived VIP (optional), with a firewall for the cluster ports
-- **TLS** — terminated by an external reverse proxy (Traefik, Nginx…) or by the bundled HAProxy
+- **HTTPS** — certificate (PEM or PFX) uploaded in the web interface and applied to every node without restart, optional redirect and HSTS; or an external reverse proxy
 - **Ops tooling** — `ops/doctor.sh`, `ops/backup.sh`, `ops/restore.sh`, `ops/admin.sh`, `ops/scan.sh` (Trivy + npm audit), `ops/update.sh` with automatic rollback
 - **Audit log** — every login, tile access, and admin action is recorded; optional Syslog forwarding
 - **Config backup/restore** — encrypted JSON export/import (AES-256 via `APP_SECRET_KEY`)
@@ -46,7 +46,7 @@ any order. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ### 3. Access
 
-Open `http://<NODE_IP>` in your browser.
+Open `http://<NODE_IP>` (or `https://`, self-signed at first) in your browser.
 
 On first access, if no SSO is configured, use the emergency local login:
 `http://<NODE_IP>/debug-admin`

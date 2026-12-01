@@ -7,16 +7,12 @@ const { pool, withTransaction, getSettings, setSetting } = require('../db');
 const { hashPassword, verifyPassword } = require('./password');
 const { encrypt, decrypt } = require('./crypto');
 const { matchTotp, base32Encode } = require('./totp');
+const { UserError } = require('./errors');
 
 const RECOVERY_CODE_COUNT = 10;
 const POLICY_LIMITS = { maxAttempts: [3, 10], lockMinutes: [1, 1440] };
 
 const normalizeEmail = (email) => String(email ?? '').trim().toLowerCase();
-
-// An error to show to the user; "code" lets the interface translate it
-class UserError extends Error {
-  constructor(message, status = 400, code = undefined) { super(message); this.status = status; this.code = code; }
-}
 
 // ── Anti brute force ─────────────────────────────────────────────────────────
 async function getPolicy() {

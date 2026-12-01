@@ -113,6 +113,9 @@ jobs:
       - name: Local administrator accounts (sign-in, OTP, lock, recovery)
         run: node .github/tests/local-admins.js http://127.0.0.1 admin@example.com ci-bootstrap-password
 
+      - name: HTTPS (certificate upload, redirect, HSTS, HAProxy restart)
+        run: node .github/tests/https.js 127.0.0.1 admin@example.com
+
       - name: Logs on failure
         if: failure()
         run: |

@@ -90,7 +90,7 @@
       "categories": "Catégories",
       "appearance": "Apparence",
       "auth": "Authentification",
-      "tls": "TLS / Certificat",
+      "tls": "HTTPS / Certificat",
       "backup": "Sauvegarde",
       "audit": "Audit",
       "system": "Système",
@@ -236,7 +236,7 @@
   },
   "backup": {
     "export_title": "Exporter la configuration",
-    "export_desc": "Vignettes, groupes, apparence et paramètres SSO. Les secrets sont chiffrés avec votre APP_SECRET_KEY. Certificats TLS exclus (spécifiques à l'hôte).",
+    "export_desc": "Vignettes, groupes, apparence et paramètres SSO. Les secrets sont chiffrés avec votre APP_SECRET_KEY. Le certificat et les options HTTPS ne sont pas restaurés par un import.",
     "export_btn": "Télécharger la config",
     "import_title": "Importer une configuration",
     "import_desc": "Remplace toutes les vignettes et paramètres. La même APP_SECRET_KEY est nécessaire pour déchiffrer les secrets.",
@@ -252,17 +252,33 @@
     }
   },
   "tls": {
-    "mode_label": "Mode TLS",
-    "proxy": "Derrière reverse proxy (HTTP interne)",
-    "native": "HTTPS natif (Node)",
-    "proxy_hint": "Le TLS est géré par votre Traefik/Nginx/ingress. Aucun certificat nécessaire ici.",
     "current_cert": "Certificat actuel",
-    "expires": "Expire le :",
-    "cert_label": "Certificat (cert.pem)",
-    "key_label": "Clé privée (key.pem)",
-    "cert_key_required": "cert.pem et key.pem requis",
+    "no_cert": "Pas encore de certificat : patientez quelques secondes puis rouvrez cet onglet.",
+    "subject": "Délivré à",
+    "names": "Noms couverts",
+    "issuer": "Délivré par",
+    "self_signed": "Auto-signé",
+    "expires": "Valable jusqu’au",
+    "self_signed_hint": "Généré à l’installation : les navigateurs affichent un avertissement. Déposez votre certificat ci-dessous.",
+    "reset_btn": "Revenir au certificat auto-signé",
+    "reset_confirm": "Retirer votre certificat et revenir au certificat auto-signé ?",
+    "upload_title": "Déposer un certificat",
+    "format_pem": "Fichiers PEM (certificat + clé)",
+    "format_pfx": "Fichier PFX / P12",
+    "cert_label": "Certificat, avec ses certificats intermédiaires (.crt, .pem)",
+    "key_label": "Clé privée (.key, .pem)",
+    "pfx_label": "Fichier PFX / P12",
+    "key_password": "Mot de passe de la clé privée (si elle en a un)",
+    "pfx_password": "Mot de passe du fichier",
     "apply_btn": "Appliquer le certificat",
-    "applying": "Application…"
+    "applying": "Application…",
+    "applied": "Certificat enregistré. Tous les nœuds l’utilisent d’ici quelques secondes.",
+    "options_title": "Options",
+    "need_https": "Pour activer ces options, connectez-vous en HTTPS :",
+    "redirect": "Rediriger HTTP vers HTTPS",
+    "redirect_hint": "En cas de blocage, sur un nœud : ops/admin.sh https-redirect off",
+    "hsts": "Imposer HTTPS aux navigateurs (HSTS)",
+    "hsts_hint": "Les navigateurs venus sur le portail refusent HTTP pendant un an. Nécessite la redirection et un certificat non auto-signé."
   },
   "audit": {
     "syslog_title": "Transfert Syslog",
@@ -307,7 +323,10 @@
       "admin_local_reset_otp": "Vérification réinitialisée",
       "admin_local_reset_password": "Mot de passe réinitialisé",
       "admin_local_unlock": "Compte débloqué",
-      "admin_local_policy": "Réglage anti force brute"
+      "admin_local_policy": "Réglage anti force brute",
+      "tls_cert_upload": "Certificat déposé",
+      "tls_cert_reset": "Certificat retiré",
+      "tls_options": "Options HTTPS"
     },
     "detail": {
       "bulk_update": "{{count}} vignette(s) — {{fields}}",
@@ -317,7 +336,10 @@
         "tiles": "{{count}} vignette(s)",
         "categories": "{{count}} catégorie(s)",
         "images": "{{count}} image(s)"
-      }
+      },
+      "tls_options": "redirection : {{redirect}}, HSTS : {{hsts}}",
+      "on": "activé",
+      "off": "désactivé"
     }
   },
   "system": {
@@ -480,6 +502,16 @@
   },
   "errors": {
     "account_exists": "Un compte avec cet email existe déjà",
-    "last_admin": "Le dernier administrateur local ne peut pas être supprimé"
+    "last_admin": "Le dernier administrateur local ne peut pas être supprimé",
+    "tls_files": "Fournissez un fichier PFX, ou un fichier certificat et un fichier clé",
+    "tls_invalid_cert": "Ce certificat ou cette clé est inutilisable (vérifiez les fichiers et leur format)",
+    "tls_key_mismatch": "La clé privée ne correspond pas au certificat",
+    "tls_passphrase": "Mot de passe incorrect ou manquant",
+    "tls_expired": "Le certificat est expiré ou pas encore valable",
+    "tls_rejected": "Le serveur web refuse ce certificat (voir les journaux de l’application)",
+    "tls_need_https": "Ouvrez le portail en HTTPS pour activer cette option",
+    "tls_need_real_cert": "HSTS est impossible avec un certificat auto-signé",
+    "tls_hsts_needs_redirect": "HSTS nécessite la redirection HTTPS",
+    "tls_hsts_on": "Désactivez HSTS avant d’utiliser un certificat auto-signé"
   }
 }

@@ -12,7 +12,35 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
-## Unreleased
+## 1.7.0 — 2026-12-01
+
+HTTPS managed from the web interface. Rebuild required; the database receives
+migration 006.
+
+### Upgrade notes
+- **Port 443 must be free** on every node: HAProxy now always listens on it.
+- The **native TLS mode** is removed, as well as the commented HTTPS block of
+  `ha/haproxy.cfg`. A certificate installed that way must be uploaded again in
+  the **HTTPS / Certificate** tab.
+- `SECURE_COOKIES` is no longer needed. Remove the line from `.env`, or leave
+  `false`; `true` still forces secure cookies (no sign-in over HTTP then).
+- Behind a reverse proxy, it must send `X-Forwarded-Proto: https`.
+- HSTS is no longer sent by default; enable it in the HTTPS tab if wanted.
+- Users on HTTPS have to sign in again once.
+- During a rolling update, only the updated nodes answer on port 443.
+
+### Added
+- Port 443 open at installation with a self-signed certificate.
+- Upload of a certificate (PEM, or PFX/P12 with password) in the interface,
+  stored in the database (key encrypted) and applied to the HAProxy of every
+  node without restart.
+- HTTP → HTTPS redirect (enabled from an HTTPS page only) and separate HSTS
+  option; `ops/admin.sh https-redirect off` for emergencies.
+- Session cookies marked secure automatically over HTTPS.
+
+### Changed
+- `ops/doctor.sh` checks the certificate presented on port 443.
+- The application image includes `openssl`.
 
 ### Fixed
 - `ops/doctor.sh` always reported "No backup recorded". It now shows, on every

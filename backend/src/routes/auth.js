@@ -74,7 +74,7 @@ router.post('/logout', async (req, res) => {
     }
   } catch (_) {}
   req.session.destroy(() => {
-    res.clearCookie('sso.sid');
+    res.clearCookie(req.sessionCookieName);
     log(user?.email, 'auth.logout');
     res.redirect(logoutUrl || '/login');
   });

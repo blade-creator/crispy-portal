@@ -26,4 +26,11 @@ if [ -n "$SELF" ]; then
   sed -i "/^ *server node[123]  *${SELF}:3000 /d" /tmp/haproxy.cfg
 fi
 
+# The application writes the certificate at its first start (self-signed until
+# one is uploaded); it starts right after this container
+if [ ! -s /certs/portal.pem ]; then
+  echo "haproxy-entrypoint: waiting for the certificate (written by the app container)"
+  while [ ! -s /certs/portal.pem ]; do sleep 1; done
+fi
+
 exec haproxy -f /tmp/haproxy.cfg "$@"

@@ -63,7 +63,7 @@ function validateConfig() {
     try {
       const u = new URL(BASE_URL);
       if (isProduction && u.protocol === 'http:') {
-        warnings.push(`APP_BASE_URL uses HTTP in production (${BASE_URL}) — set SECURE_COOKIES=false or switch to HTTPS`);
+        warnings.push(`APP_BASE_URL uses HTTP in production (${BASE_URL}) — switch to HTTPS`);
       }
     } catch {
       errors.push(`APP_BASE_URL "${BASE_URL}" is not a valid URL (e.g. https://dashboard.example.com)`);

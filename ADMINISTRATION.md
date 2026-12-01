@@ -122,21 +122,31 @@ category does not delete its tiles (they move back to "General").
 - **Import**: replaces the whole current configuration. The same `APP_SECRET_KEY`
   is required to decrypt the SSO secrets. The users' favorites are cleared.
 
-The export contains neither the local accounts nor the audit log.
+The export contains neither the local accounts nor the audit log. The HTTPS
+certificate is not exported and an import does not change the HTTPS options.
 
 See `DEPLOYMENT.md`, section "Backup and restore", for the complete strategy.
 
 ---
 
-## 6. TLS
+## 6. HTTPS / Certificate
 
-**TLS / Certificate** tab: switches between `proxy` and `native` mode, and uploads
-the `cert.pem` / `key.pem` pair (native mode).
+**HTTPS / Certificate** tab. See `DEPLOYMENT.md` §3 for the complete procedure.
 
-> **With the Docker deployment, stay in `proxy` mode** and do not upload a
-> certificate here (uploading enables `native` mode, which is incompatible with
-> HAProxy and the health check). HTTPS is configured in HAProxy or in a reverse
-> proxy: see `DEPLOYMENT.md`, section "TLS (HTTPS)".
+- **Current certificate**: names covered, issuer, expiry date.
+- **Upload a certificate**: either two PEM files (certificate followed by its
+  intermediate certificates, and private key) or a PFX / P12 file, with the
+  password if there is one. The key must match the certificate, which must be
+  valid at that date. It is applied to all nodes without restart.
+- **Back to the self-signed certificate**: removes yours.
+- **Redirect HTTP to HTTPS**: can only be enabled when the page is open over
+  HTTPS. The health checks (`/healthz`, `/readyz`, `/version`) stay on HTTP.
+- **HSTS**: browsers then refuse HTTP for this address for one year. Needs the
+  redirect and a certificate that is not self-signed. Disabling it tells
+  returning browsers to forget it, but only if they can still reach the portal
+  over HTTPS.
+
+Over HTTPS you sign in separately from HTTP: the session cookies differ.
 
 ---
 
@@ -152,7 +162,7 @@ Recorded actions:
 - tiles opened by users, and creation, change, deletion, bulk change and CSV
   import of tiles;
 - categories, settings, logo and background changes;
-- certificate upload, TLS mode change, configuration export and import;
+- certificate upload and removal, HTTPS options, configuration export and import;
 - SSO and local sign-ins, sign-outs;
 - local accounts: failed sign-ins, locks, recovery code used, verification set
   up, and every management action (including `ops/admin.sh`).
@@ -212,6 +222,7 @@ are included in database backups (`ops/backup.sh`).
 | Lost phone and no recovery code | Another administrator uses **Reset verification**, or run `ops/admin.sh reset-otp <email>`. |
 | "Too many login attempts" | Limit of failed attempts reached: wait 15 minutes (see `OPERATIONS.md`). |
 | Groups are not received | Wrong claim or attribute name. With OIDC, set `OIDC_DEBUG_CLAIMS=1` to see the received claims in the logs; also check the mapper on the IdP side. |
-| Immediate logout / login loop | Over HTTPS, `SECURE_COOKIES` must be `true`; over HTTP, `false`. |
+| Immediate logout / login loop | `SECURE_COOKIES=true` in `.env` while the page is on HTTP: remove the line. Behind a reverse proxy, it must send `X-Forwarded-Proto`. |
+| SSO sign-in fails after switching to HTTPS | Set `APP_BASE_URL` to the `https://` address, declare that callback URL on the IdP and enable the redirect. |
 | SSO callback error (invalid URL) | Set `APP_BASE_URL` and declare the exact callback URL on the IdP side. |
-| "File too large" on upload | Limits: logos 5 MB, background 25 MB, certificates 64 KB. |
+| "File too large" on upload | Limits: logos 5 MB, background 25 MB, certificate files 64 KB. |

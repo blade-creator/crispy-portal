@@ -64,8 +64,12 @@ npm run dev
 
 Continuous integration (`.github/workflows/ci.yml`) runs `npm audit`, builds and
 scans the images, then runs `ops/smoke.sh` and
-`.github/tests/local-admins.js` (local administrator accounts) against a fresh
-stack. The latter modifies the accounts: never run it on a real installation.
+`.github/tests/local-admins.js` (local administrator accounts) and
+`.github/tests/https.js` (certificates, redirect) against a fresh stack. These two
+modify the installation: never run them on a real one.
+
+In dev mode there is no HAProxy: certificate handling is inactive unless
+`TLS_DIR` names a writable folder.
 
 ### Project layout
 
@@ -73,7 +77,7 @@ stack. The latter modifies the accounts: never run it on a real installation.
 |-----------|----------|
 | `backend/src/routes/` | Express route handlers |
 | `backend/src/auth/` | OIDC and SAML providers |
-| `backend/src/lib/` | Crypto, audit, rate limits, local accounts, TOTP, outbound address checks |
+| `backend/src/lib/` | Crypto, audit, rate limits, local accounts, TOTP, HTTPS certificates, outbound address checks |
 | `backend/src/db/migrations/` | SQL migrations, applied in order at startup |
 | `frontend/src/pages/` | Login, Dashboard, Admin, DebugAdmin |
 | `frontend/src/components/` | Reusable UI components |

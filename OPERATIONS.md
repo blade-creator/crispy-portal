@@ -317,7 +317,8 @@ Checks, in order:
 6. `dashboard` database present
 7. Application endpoints `/healthz` and `/readyz`
 8. Disk space (warning at 75%, critical at 90%)
-9. TLS certificate validity (warning < 30 days, critical < 14 days)
+9. Certificate presented on port 443 (warning < 30 days, error when expired
+   or when HTTPS does not answer)
 10. Last recorded backup: date, node that holds the file, and its path. The same
     answer is given on every node (the information is stored in the database)
 
@@ -350,16 +351,17 @@ Returns 0 even with warnings, 1 if there are blocking errors.
 
 ---
 
-### `ops/admin.sh` — Recover a local administrator
+### `ops/admin.sh` — Recover the access to the administration
 
 **When to use it:** nobody can sign in to the administration (lost phone,
-forgotten password, locked account).
+forgotten password, locked account, HTTPS redirect that locks everyone out).
 
 ```bash
 ops/admin.sh list                        # accounts, verification, locks
 ops/admin.sh unlock admin@example.com    # after too many failed attempts
 ops/admin.sh reset-otp admin@example.com # new QR code at next sign-in
 ops/admin.sh reset-password admin@example.com   # prints a temporary password
+ops/admin.sh https-redirect off          # HTTP again (redirect and HSTS off)
 ```
 
 Runs from any node and is recorded in the audit log (user `server-cli`).
@@ -558,5 +560,5 @@ crontab -l | grep -v 'ops/backup.sh' | crontab -   # uninstall
 | Safe update | `ops/update.sh` |
 | CVE scan | `ops/scan.sh` |
 | Backup / restore | `ops/backup.sh` · `ops/restore.sh` |
-| Local administrator recovery | `ops/admin.sh` |
+| Administration access recovery | `ops/admin.sh` |
 | `.env` validation | `ops/check-env.sh` |

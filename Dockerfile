@@ -33,7 +33,12 @@ ENV BUILD_VERSION=${BUILD_VERSION} \
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
            /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 
-RUN mkdir -p /app/data/certs && chown -R node:node /app
+# openssl: reads uploaded PFX files and creates the self-signed certificate
+RUN apk add --no-cache openssl
+
+# Volume shared with HAProxy (user 99, group "node"). The file makes Docker copy
+# the owner and mode to the new volume.
+RUN mkdir -p /certs && touch /certs/.keep && chown -R node:node /certs && chmod 770 /certs
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY backend/ ./

@@ -55,7 +55,8 @@ export const api = {
   uploadBackground: (fd) => request('POST', '/api/settings/background', fd),
 
   getTls: () => request('GET', '/api/tls'),
-  setTlsMode: (mode) => request('PUT', '/api/tls/mode', { mode }),
+  setTlsOptions: (options) => request('PUT', '/api/tls/options', options),
+  resetCert: () => request('DELETE', '/api/tls/cert'),
   uploadCert: (fd) => request('POST', '/api/tls/cert', fd),
 
   exportBackup: async () => {

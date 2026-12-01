@@ -124,8 +124,10 @@ services:
   haproxy:
     image: haproxy:3.2-alpine@sha256:7816a9801a6846b912bc37e48529808e2fa87c3c47992441940f68e393ebcfeb
     restart: unless-stopped
-    # Runs as the image's unprivileged "haproxy" user, with no capability.
-    # The sysctl (limited to this container) lets it listen on port 80.
+    # Runs as the image's unprivileged "haproxy" user (99), with no capability.
+    # Group 1000 is the application's: it shares the certificate volume.
+    # The sysctl (limited to this container) lets it listen on ports 80 and 443.
+    user: "99:1000"
     sysctls:
       - net.ipv4.ip_unprivileged_port_start=0
     cap_drop:
@@ -136,18 +138,19 @@ services:
     env_file: .env
     ports:
       - "80:80"
-      # - "443:443"   # Native TLS — uncomment + enable frontend https-front
+      - "443:443"
     volumes:
       - ./ha/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg.template:ro
       - ./ha/haproxy-entrypoint.sh:/haproxy-entrypoint.sh:ro
-      # - ./ha/certs:/etc/haproxy/certs:ro
+      # nocopy: the application image gives the volume its owner
+      - haproxy_certs:/certs:nocopy
     networks:
       - net
     depends_on:
       patroni:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "nc -z 127.0.0.1 80 || exit 1"]
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 80 && nc -z 127.0.0.1 443 || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -175,6 +178,9 @@ services:
     ports:
       # Exposed on NODE_IP for inter-node load balancing (HA)
       - "${NODE_IP}:3000:3000"
+    volumes:
+      # Certificate and admin socket of this node's HAProxy
+      - haproxy_certs:/certs
     networks:
       - net
     depends_on:
@@ -194,3 +200,4 @@ networks:
 volumes:
   etcd_data:
   pg_data:
+  haproxy_certs:

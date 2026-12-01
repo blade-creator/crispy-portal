@@ -127,24 +127,31 @@ if [ -n "$VOL" ]; then
   ok "pg_data volume: ${PG_SIZE} (${VOL})"
 fi
 
-# ── TLS certificate (if native mode) ──────────────────────────────────────────
-section "TLS"
-CERT_PATH="data/certs/server.crt"
-if [ -f "$CERT_PATH" ]; then
-  EXP=$(openssl x509 -enddate -noout -in "$CERT_PATH" 2>/dev/null | cut -d= -f2)
-  EXP_TS=$(date -d "$EXP" +%s 2>/dev/null || date -j -f "%b %e %H:%M:%S %Y %Z" "$EXP" +%s 2>/dev/null || echo 0)
-  NOW=$(date +%s)
-  DAYS=$(( (EXP_TS - NOW) / 86400 ))
-  if [ "$DAYS" -lt 14 ]; then
-    err "TLS certificate expires in ${DAYS} day(s) (${EXP})"
-    hint "Renew the certificate via the TLS tab in the admin panel"
-  elif [ "$DAYS" -lt 30 ]; then
-    warn "TLS certificate expires in ${DAYS} day(s) — renew soon"
-  else
-    ok "TLS certificate valid (expires in ${DAYS} days)"
-  fi
+# ── TLS certificate (the one HAProxy presents) ───────────────────────────────
+section "HTTPS"
+if ! command -v openssl >/dev/null 2>&1; then
+  warn "openssl not available on this machine: certificate not checked"
 else
-  ok "Proxy mode (no local cert — normal if behind external reverse proxy)"
+  CERT=$(echo | timeout 8 openssl s_client -connect "${NODE_IP}:443" 2>/dev/null | openssl x509 2>/dev/null)
+  if [ -z "$CERT" ]; then
+    err "No HTTPS answer on ${NODE_IP}:443"
+    hint "sudo docker compose logs haproxy app"
+  else
+    EXP=$(printf '%s\n' "$CERT" | openssl x509 -noout -enddate | cut -d= -f2)
+    if ! printf '%s\n' "$CERT" | openssl x509 -noout -checkend 0 >/dev/null; then
+      err "TLS certificate expired (${EXP})"
+      hint "Upload a new certificate: administration, HTTPS tab"
+    elif ! printf '%s\n' "$CERT" | openssl x509 -noout -checkend 2592000 >/dev/null; then
+      warn "TLS certificate expires within 30 days (${EXP})"
+      hint "Upload a new certificate: administration, HTTPS tab"
+    else
+      ok "TLS certificate valid until ${EXP}"
+    fi
+    # Same subject and issuer: the certificate generated at installation
+    SUBJECT=$(printf '%s\n' "$CERT" | openssl x509 -noout -subject | sed 's/^subject=//')
+    ISSUER=$(printf '%s\n' "$CERT" | openssl x509 -noout -issuer | sed 's/^issuer=//')
+    [ "$SUBJECT" != "$ISSUER" ] || hint "Self-signed certificate: browsers show a warning"
+  fi
 fi
 
 # ── Last backup ───────────────────────────────────────────────────────────────

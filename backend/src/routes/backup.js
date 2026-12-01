@@ -141,6 +141,7 @@ router.post('/import', requireAdmin, express.text({ type: '*/*', limit: '50mb' }
 
       // 5 — Restore settings
       for (const [k, v] of Object.entries(settings)) {
+        if (k.startsWith('tls_')) continue;   // HTTPS options belong to this installation
         await client.query(
           'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
           [k, v]

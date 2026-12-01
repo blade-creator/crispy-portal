@@ -19,7 +19,7 @@ CLUSTER_FILE="$PROJECT_DIR/cluster.env"
 KEEPALIVED_CONF="${KEEPALIVED_CONF:-/etc/keepalived/keepalived.conf}"
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-900}"
 WAIT_INTERVAL="${WAIT_INTERVAL:-5}"
-PORTS="80 3000 5432 8008 2379 2380"
+PORTS="80 443 3000 5432 8008 2379 2380"
 
 GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; CYAN='\033[0;36m'; NC='\033[0m'
 ok()      { printf "${GREEN}✅ %s${NC}\n" "$1"; }
@@ -217,7 +217,6 @@ cmd_init() {
     err "The URL must start with http:// or https://"
   done
   BASE_URL=$REPLY
-  case "$BASE_URL" in https://*) SECURE=true ;; *) SECURE=false ;; esac
 
   VIP=""; PREFIX=""; VRID=""
   if [ "$NODES" -eq 3 ]; then
@@ -264,7 +263,6 @@ cmd_init() {
     echo "ADMIN_BOOTSTRAP_EMAIL=$ADMIN_EMAIL"
     echo "ADMIN_BOOTSTRAP_PASSWORD='$ADMIN_PASSWORD'"
     echo "NODE_ENV=production"
-    echo "SECURE_COOKIES=$SECURE"
     [ -n "$BASE_URL" ] && echo "APP_BASE_URL=$BASE_URL"
     i=1
     while [ "$i" -le "$NODES" ]; do

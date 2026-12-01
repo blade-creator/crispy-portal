@@ -12,10 +12,30 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.8.1 — 2026-12-01
+
+The remaining administration screens get the new look. Rebuild required; no
+database migration. Presentation only: no behaviour, text or translation changed.
+
+### Changed
+- The other eight administration screens (Tiles, Categories, Authentication,
+  Local accounts, HTTPS / Certificate, Backup, Audit, System) now share the look
+  of **Appearance**: white cards on cream, 48 px fields, amber primary button,
+  secondary buttons with a navy border, status pills and banners with an icon
+  and a text, technical values in IBM Plex Mono, wider tables. Presentation only:
+  no behaviour, text or translation changed.
+- `ops/doctor.sh` warns when `APP_BASE_URL` in `.env` differs from the value the
+  running application uses (a `restart` does not re-read `.env`); the HTTPS
+  documentation now says to recreate the container and to include the public
+  port in `APP_BASE_URL` when it is not 443.
+- The active sidebar item no longer shows a white outline after a click; the
+  outline remains for keyboard navigation.
+
 ## 1.8.0 — 2026-12-01
 
-New look of the portal and of every administration screen. Rebuild required; no
-database migration. Sign-in, routes and permissions work as before.
+New look of the portal and the sign-in pages, steps 1 and 2 of the redesign.
+Rebuild required; no database migration. Sign-in, routes and permissions work
+as before.
 
 ### Upgrade notes
 - The new design applies to existing installations. A page background or accent
@@ -35,18 +55,9 @@ database migration. Sign-in, routes and permissions work as before.
 - **Appearance** screen: name, logo, logo size, structure and accent colours,
   page background, welcome banner, sign-in subtitle and button label, with a
   preview. Colours are adjusted to stay readable.
-- The other eight administration screens (Tiles, Categories, Authentication,
-  Local accounts, HTTPS / Certificate, Backup, Audit, System) now share the look
-  of **Appearance**: white cards on cream, 48 px fields, amber primary button,
-  secondary buttons with a navy border, status pills and banners with an icon
-  and a text, technical values in IBM Plex Mono, wider tables. Presentation only:
-  no behaviour, text or translation changed.
-- `ops/doctor.sh` warns when `APP_BASE_URL` in `.env` differs from the value the
-  running application uses (a `restart` does not re-read `.env`); the HTTPS
-  documentation now says to recreate the container and to include the public
-  port in `APP_BASE_URL` when it is not 443.
-- The active sidebar item no longer shows a white outline after a click; the
-  outline remains for keyboard navigation.
+
+The other administration screens keep their former look, in a dark frame.
+
 
 ## 1.7.1 — 2026-12-01
 

@@ -11,11 +11,11 @@ function UserGroups({ raw }) {
   const visible = groups.slice(0, 3)
   const extra = groups.length - visible.length
   return (
-    <div className="flex flex-wrap gap-0.5 mt-0.5">
+    <div className="flex flex-wrap gap-1 mt-1">
       {visible.map((g) => (
-        <span key={g} className="px-1 py-px rounded bg-slate-700/60 text-slate-400 text-[10px] leading-tight truncate max-w-[80px]" title={g}>{g}</span>
+        <span key={g} className="pill tone-neutral tech !text-[11px] !px-1.5 !py-0 truncate max-w-[96px] block" title={g}>{g}</span>
       ))}
-      {extra > 0 && <span className="px-1 py-px rounded bg-slate-700/40 text-slate-500 text-[10px] leading-tight">+{extra}</span>}
+      {extra > 0 && <span className="pill tone-neutral !text-[11px] !px-1.5 !py-0">+{extra}</span>}
     </div>
   )
 }
@@ -61,8 +61,8 @@ function formatDetail(action, detailJson, t) {
 }
 
 function SortIcon({ col, sortCol, sortDir }) {
-  if (sortCol !== col) return <span className="ml-1 text-slate-600">↕</span>
-  return <span className="ml-1 text-indigo-400">{sortDir === 'asc' ? '↑' : '↓'}</span>
+  if (sortCol !== col) return <span className="ml-1 opacity-50">↕</span>
+  return <span className="ml-1 text-navy-600">{sortDir === 'asc' ? '↑' : '↓'}</span>
 }
 
 export default function AuditPanel() {
@@ -164,52 +164,53 @@ export default function AuditPanel() {
     return result
   }, [logs, search, sortCol, sortDir])
 
-  const thClass = "px-3 py-2 text-left font-medium text-slate-400 cursor-pointer select-none hover:text-white transition-colors whitespace-nowrap"
+  const thClass = 'th-sort'
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-slate-700/50 bg-slate-800/30 p-4 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-200">{t('audit.syslog_title')}</h3>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <span className="text-xs text-slate-400">{syslog.syslog_enabled === '1' ? t('audit.syslog_enabled') : t('audit.syslog_disabled')}</span>
+    <div className="space-y-5">
+      <section className="card space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="card-title">{t('audit.syslog_title')}</h2>
+          <label className="flex items-center gap-3 cursor-pointer">
+            <span className="text-sm">{syslog.syslog_enabled === '1' ? t('audit.syslog_enabled') : t('audit.syslog_disabled')}</span>
             <div
               onClick={() => setSyslog(s => ({ ...s, syslog_enabled: s.syslog_enabled === '1' ? '0' : '1' }))}
-              className={`relative w-9 h-5 rounded-full transition-colors cursor-pointer ${syslog.syslog_enabled === '1' ? 'bg-indigo-500' : 'bg-slate-600'}`}
+              data-on={syslog.syslog_enabled === '1'}
+              className="switch cursor-pointer"
             >
-              <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-transform ${syslog.syslog_enabled === '1' ? 'translate-x-4' : 'translate-x-0.5'}`} />
+              <span />
             </div>
           </label>
         </div>
 
         {syslog.syslog_enabled === '1' && (
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-4">
             <div className="col-span-2">
-              <label className="block text-xs text-slate-400 mb-1">{t('audit.host')}</label>
+              <label className="field-label">{t('audit.host')}</label>
               <input
                 type="text"
                 value={syslog.syslog_host}
                 onChange={e => setSyslog(s => ({ ...s, syslog_host: e.target.value }))}
                 placeholder="192.168.1.100"
-                className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="field tech"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">{t('audit.port')}</label>
+              <label className="field-label">{t('audit.port')}</label>
               <input
                 type="number"
                 value={syslog.syslog_port}
                 onChange={e => setSyslog(s => ({ ...s, syslog_port: e.target.value }))}
                 min="1" max="65535"
-                className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="field tech"
               />
             </div>
             <div>
-              <label className="block text-xs text-slate-400 mb-1">{t('audit.protocol')}</label>
+              <label className="field-label">{t('audit.protocol')}</label>
               <select
                 value={syslog.syslog_protocol}
                 onChange={e => setSyslog(s => ({ ...s, syslog_protocol: e.target.value }))}
-                className="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="field"
               >
                 <option value="udp">UDP</option>
                 <option value="tcp">TCP</option>
@@ -218,14 +219,10 @@ export default function AuditPanel() {
           </div>
         )}
 
-        <button
-          onClick={saveSyslog}
-          disabled={saving}
-          className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg text-sm font-medium text-white transition-colors"
-        >
+        <button onClick={saveSyslog} disabled={saving} className="btn-primary">
           {saved ? t('audit.saved') : saving ? t('common.saving') : t('common.save')}
         </button>
-      </div>
+      </section>
 
       <div className="flex items-center gap-3">
         <input
@@ -233,16 +230,17 @@ export default function AuditPanel() {
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder={t('audit.search_placeholder')}
-          className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          aria-label={t('audit.search_placeholder')}
+          className="field flex-1"
         />
-        <span className="text-xs text-slate-500 whitespace-nowrap">
+        <span className="text-[13px] text-text-muted whitespace-nowrap">
           {t('audit.entries', { filtered: filtered.length, total: logs.length })}
         </span>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-700/50">
-        <table className="w-full text-xs">
-          <thead className="bg-slate-800/60">
+      <div className="card !p-0 overflow-x-auto">
+        <table className="data-table">
+          <thead>
             <tr>
               <th className={thClass} onClick={() => toggleSort('ts')}>
                 {t('audit.col.timestamp')} <SortIcon col="ts" sortCol={sortCol} sortDir={sortDir} />
@@ -253,30 +251,30 @@ export default function AuditPanel() {
               <th className={thClass} onClick={() => toggleSort('action')}>
                 {t('audit.col.action')} <SortIcon col="action" sortCol={sortCol} sortDir={sortDir} />
               </th>
-              <th className="px-3 py-2 text-left font-medium text-slate-400">{t('audit.col.detail')}</th>
+              <th>{t('audit.col.detail')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-700/40">
+          <tbody>
             {filtered.length === 0 ? (
-              <tr><td colSpan={4} className="px-3 py-6 text-center text-slate-500">
+              <tr><td colSpan={4} className="!py-10 text-center text-text-muted">
                 {search ? t('audit.no_results') : t('audit.no_entries')}
               </td></tr>
             ) : filtered.map((l) => (
-              <tr key={l.id} className="hover:bg-slate-800/40">
-                <td className="px-3 py-2 text-slate-400 whitespace-nowrap font-mono">
+              <tr key={l.id}>
+                <td className="whitespace-nowrap tech text-[13px]">
                   {new Date(l.ts).toLocaleString(i18n.language)}
                 </td>
-                <td className="px-3 py-2 max-w-[180px]">
-                  <div className="truncate text-slate-200">{l.user_name || l.user_email}</div>
-                  {l.user_name && <div className="truncate text-slate-500 text-[10px]">{l.user_email}</div>}
+                <td className="max-w-[220px]">
+                  <div className="truncate font-semibold">{l.user_name || l.user_email}</div>
+                  {l.user_name && <div className="truncate text-[13px] text-text-muted">{l.user_email}</div>}
                   <UserGroups raw={l.user_groups} />
                 </td>
-                <td className="px-3 py-2 whitespace-nowrap">
-                  <span className="px-1.5 py-0.5 rounded bg-indigo-900/40 text-indigo-300 font-mono">
+                <td className="whitespace-nowrap">
+                  <span className="pill tone-neutral tech">
                     {ACTION_LABEL[l.action] || l.action}
                   </span>
                 </td>
-                <td className="px-3 py-2 text-slate-400 max-w-[200px] truncate" title={formatDetail(l.action, l.detail, t)}>
+                <td className="text-text-muted max-w-[280px] truncate" title={formatDetail(l.action, l.detail, t)}>
                   {formatDetail(l.action, l.detail, t)}
                 </td>
               </tr>

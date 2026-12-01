@@ -16,30 +16,27 @@ export default function GroupPicker({ value = [], onChange }) {
 
   return (
     <div>
-      <div className="flex gap-2 mb-2">
+      <div className="flex gap-2 mb-3">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())}
           placeholder={t('groups.placeholder')}
-          className="flex-1 bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          aria-label={t('groups.placeholder')}
+          className="field flex-1"
         />
-        <button
-          type="button"
-          onClick={add}
-          className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm text-white font-medium transition-colors"
-        >
+        <button type="button" onClick={add} className="btn-secondary flex-shrink-0">
           {t('groups.add')}
         </button>
       </div>
       {value.length === 0 ? (
-        <p className="text-xs text-slate-500">{t('groups.no_groups')}</p>
+        <p className="hint">{t('groups.no_groups')}</p>
       ) : (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {value.map((g) => (
-            <span key={g} className="inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-900/50 text-indigo-300 rounded-full text-xs font-medium">
+            <span key={g} className="pill tone-neutral tech text-[13px] !py-1">
               {g}
-              <button type="button" onClick={() => remove(g)} className="hover:text-white ml-0.5">×</button>
+              <button type="button" onClick={() => remove(g)} aria-label={`${t('common.delete')} ${g}`} className="px-1 -mr-1 text-[15px] leading-none">×</button>
             </span>
           ))}
         </div>

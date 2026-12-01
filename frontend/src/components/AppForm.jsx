@@ -3,6 +3,7 @@ import { api } from '../api'
 import { useTranslation } from 'react-i18next'
 import GroupPicker from './GroupPicker'
 import FileInput from './FileInput'
+import { StatusBanner } from './Status'
 
 export default function AppForm({ app, onDone, onCancel }) {
   const { t } = useTranslation()
@@ -74,49 +75,30 @@ export default function AppForm({ app, onDone, onCancel }) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="card space-y-5">
       <div>
-        <label className="block text-xs font-medium text-slate-400 mb-1">{t('apps.form.name')}</label>
-        <input
-          value={form.name}
-          onChange={(e) => set('name', e.target.value)}
-          required
-          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
+        <label htmlFor="app_name" className="field-label">{t('apps.form.name')}</label>
+        <input id="app_name" value={form.name} onChange={(e) => set('name', e.target.value)} required className="field" />
       </div>
       <div>
-        <label className="block text-xs font-medium text-slate-400 mb-1">{t('apps.form.url')}</label>
-        <input
-          type="url"
-          value={form.url}
-          onChange={(e) => set('url', e.target.value)}
-          required
-          placeholder="https://…"
-          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
+        <label htmlFor="app_url" className="field-label">{t('apps.form.url')}</label>
+        <input id="app_url" type="url" value={form.url} onChange={(e) => set('url', e.target.value)} required
+          placeholder="https://…" className="field tech" />
       </div>
       <div>
-        <label className="block text-xs font-medium text-slate-400 mb-1">{t('apps.form.description')}</label>
-        <input
-          value={form.description}
-          onChange={(e) => set('description', e.target.value)}
-          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        />
+        <label htmlFor="app_description" className="field-label">{t('apps.form.description')}</label>
+        <input id="app_description" value={form.description} onChange={(e) => set('description', e.target.value)} className="field" />
       </div>
       <div>
-        <label className="block text-xs font-medium text-slate-400 mb-1">{t('apps.form.logo')}</label>
-        <input
-          value={form.logo_url}
-          onChange={(e) => handleLogoUrlChange(e.target.value)}
-          placeholder={t('apps.form.logo_placeholder')}
-          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-2"
-        />
+        <label htmlFor="app_logo" className="field-label">{t('apps.form.logo')}</label>
+        <input id="app_logo" value={form.logo_url} onChange={(e) => handleLogoUrlChange(e.target.value)}
+          placeholder={t('apps.form.logo_placeholder')} className="field tech mb-3" />
         <div className="flex items-center gap-4">
           <div className="flex-1 min-w-0">
             <FileInput accept="image/*" onChange={(e) => handleLogoFile(e.target.files[0] || null)} />
           </div>
           {previewUrl && (
-            <div className="w-16 h-16 rounded-xl bg-slate-800 border border-slate-600 flex items-center justify-center overflow-hidden flex-shrink-0">
+            <div className="w-16 h-16 rounded-control bg-cream-50 border border-border flex items-center justify-center overflow-hidden flex-shrink-0">
               <img
                 src={previewUrl}
                 alt={t('apps.form.logo_preview')}
@@ -128,48 +110,31 @@ export default function AppForm({ app, onDone, onCancel }) {
         </div>
       </div>
       <div>
-        <label className="block text-xs font-medium text-slate-400 mb-1">{t('apps.form.category')}</label>
-        <select
-          value={form.category_id}
-          onChange={(e) => set('category_id', e.target.value)}
-          className="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        >
+        <label htmlFor="app_category" className="field-label">{t('apps.form.category')}</label>
+        <select id="app_category" value={form.category_id} onChange={(e) => set('category_id', e.target.value)} className="field">
           <option value="">{t('apps.form.no_category')}</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
       </div>
-      <div className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          id="new_tab"
-          checked={!!form.open_new_tab}
-          onChange={(e) => set('open_new_tab', e.target.checked ? 1 : 0)}
-          className="rounded"
-        />
-        <label htmlFor="new_tab" className="text-sm text-slate-300">{t('apps.form.open_new_tab')}</label>
+      <div className="flex items-center gap-2 min-h-11">
+        <input type="checkbox" id="new_tab" checked={!!form.open_new_tab}
+          onChange={(e) => set('open_new_tab', e.target.checked ? 1 : 0)} className="w-4 h-4" />
+        <label htmlFor="new_tab" className="text-sm cursor-pointer">{t('apps.form.open_new_tab')}</label>
       </div>
       <div>
-        <label className="block text-xs font-medium text-slate-400 mb-2">{t('apps.form.allowed_groups')}</label>
+        <p className="field-label">{t('apps.form.allowed_groups')}</p>
         <GroupPicker value={form.groups} onChange={(g) => set('groups', g)} />
       </div>
 
-      {error && <p className="text-red-400 text-sm">{error}</p>}
+      {error && <StatusBanner tone="danger" role="alert">{error}</StatusBanner>}
 
       <div className="flex gap-2 pt-2">
-        <button
-          type="submit"
-          disabled={loading}
-          className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg text-sm font-medium text-white transition-colors"
-        >
+        <button type="submit" disabled={loading} className="btn-primary">
           {loading ? t('apps.form.saving') : app ? t('common.update') : t('common.create')}
         </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm text-slate-300 transition-colors"
-        >
+        <button type="button" onClick={onCancel} className="btn-secondary">
           {t('common.cancel')}
         </button>
       </div>

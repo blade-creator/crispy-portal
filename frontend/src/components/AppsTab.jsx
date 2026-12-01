@@ -3,6 +3,7 @@ import { api } from '../api'
 import { useTranslation } from 'react-i18next'
 import AppForm from './AppForm'
 import GroupPicker from './GroupPicker'
+import { StatusBanner } from './Status'
 
 export default function AppsTab() {
   const { t } = useTranslation()
@@ -102,14 +103,14 @@ export default function AppsTab() {
   }
 
   if (editing === 'new') return (
-    <div>
-      <button onClick={() => setEditing(null)} className="text-sm text-slate-400 hover:text-white mb-6 transition-colors">{t('common.back')}</button>
+    <div className="space-y-5 max-w-3xl">
+      <button onClick={() => setEditing(null)} className="btn-secondary btn-sm">{t('common.back')}</button>
       <AppForm onDone={() => { load(); setEditing(null) }} onCancel={() => setEditing(null)} />
     </div>
   )
   if (editing) return (
-    <div>
-      <button onClick={() => setEditing(null)} className="text-sm text-slate-400 hover:text-white mb-6 transition-colors">{t('common.back')}</button>
+    <div className="space-y-5 max-w-3xl">
+      <button onClick={() => setEditing(null)} className="btn-secondary btn-sm">{t('common.back')}</button>
       <AppForm app={editing} onDone={() => { load(); setEditing(null) }} onCancel={() => setEditing(null)} />
     </div>
   )
@@ -117,25 +118,25 @@ export default function AppsTab() {
   const selectedIds = [...selected]
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-slate-400 mr-auto">{t('apps.count', { count: apps.length })}</span>
-        <button onClick={() => api.downloadCsvTemplate().catch(() => {})} className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs text-slate-300 transition-colors">
+        <span className="text-sm text-text-muted mr-auto">{t('apps.count', { count: apps.length })}</span>
+        <button onClick={() => api.downloadCsvTemplate().catch(() => {})} className="btn-secondary">
           {t('apps.csv_template')}
         </button>
-        <label className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 rounded-lg text-xs text-slate-300 transition-colors cursor-pointer">
+        <label className="btn-secondary">
           {t('apps.csv_import')}
-          <input ref={csvInputRef} type="file" accept=".csv,text/csv" onChange={handleCsv} className="hidden" />
+          <input ref={csvInputRef} type="file" accept=".csv,text/csv" onChange={handleCsv} className="sr-only" />
         </label>
-        <button onClick={() => setEditing('new')} className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-medium text-white transition-colors">
+        <button onClick={() => setEditing('new')} className={apps.length === 0 ? 'btn-secondary' : 'btn-primary'}>
           {t('common.add')}
         </button>
       </div>
 
       {csvMsg && (
-        <p className={`text-xs px-3 py-2 rounded-lg ${csvMsg.startsWith(t('common.error_prefix', { msg: '' }).slice(0, 5)) ? 'bg-red-900/30 text-red-400' : 'bg-green-900/30 text-green-400'}`}>
+        <StatusBanner tone={csvMsg.startsWith(t('common.error_prefix', { msg: '' }).slice(0, 5)) ? 'danger' : 'success'} role="status">
           {csvMsg}
-        </p>
+        </StatusBanner>
       )}
 
       {selected.size > 0 && (
@@ -149,98 +150,96 @@ export default function AppsTab() {
       )}
 
       {apps.length === 0 ? (
-        <div className="text-center py-16 text-slate-500 border border-dashed border-slate-700 rounded-xl">
-          <p className="text-lg mb-1">{t('apps.no_tiles')}</p>
-          <p className="text-sm">{t('apps.no_tiles_hint')}</p>
+        <div className="card text-center py-14">
+          <p className="font-serif font-semibold text-2xl text-navy-800 mb-2">{t('apps.no_tiles')}</p>
+          <p className="text-sm text-text-muted mb-5">{t('apps.no_tiles_hint')}</p>
+          <button onClick={() => setEditing('new')} className="btn-primary">{t('common.add')}</button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-700/50">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-800/60 text-xs">
+        <div className="card !p-0 overflow-x-auto">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-3 py-2 w-8">
-                  <input type="checkbox" checked={allFilteredSelected} onChange={toggleAll}
-                    className="rounded border-slate-500 bg-slate-700" />
+                <th className="w-10">
+                  <input type="checkbox" checked={allFilteredSelected} onChange={toggleAll} className="w-4 h-4" />
                 </th>
-                <th className="px-2 py-2 w-10"></th>
+                <th className="w-12"></th>
                 <ThSort col="name" sortCol={sortCol} sortDir={sortDir} onSort={toggleSort}>{t('apps.col.name')}</ThSort>
-                <th className="px-3 py-2 text-left font-medium text-slate-400">{t('apps.col.url')}</th>
+                <th>{t('apps.col.url')}</th>
                 <ThSort col="category" sortCol={sortCol} sortDir={sortDir} onSort={toggleSort}>{t('apps.col.category')}</ThSort>
-                <th className="px-3 py-2 text-left font-medium text-slate-400">{t('apps.col.groups')}</th>
-                <th className="px-3 py-2 w-28"></th>
+                <th>{t('apps.col.groups')}</th>
+                <th className="w-44"></th>
               </tr>
-              <tr className="border-t border-slate-700/40">
-                <td colSpan={2} />
-                <td className="px-2 py-1">
+              <tr>
+                <td colSpan={2} className="!border-t-0" />
+                <td className="!border-t-0 !py-1">
                   <input value={filterName} onChange={e => setFilterName(e.target.value)} placeholder={t('common.filter')}
-                    className="w-full bg-slate-700 border border-slate-600 rounded px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+                    aria-label={t('apps.col.name')} className="field field-sm" />
                 </td>
-                <td className="px-2 py-1">
+                <td className="!border-t-0 !py-1">
                   <input value={filterUrl} onChange={e => setFilterUrl(e.target.value)} placeholder={t('common.filter')}
-                    className="w-full bg-slate-700 border border-slate-600 rounded px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+                    aria-label={t('apps.col.url')} className="field field-sm" />
                 </td>
-                <td className="px-2 py-1">
-                  <select value={filterCat} onChange={e => setFilterCat(e.target.value)}
-                    className="w-full bg-slate-700 border border-slate-600 rounded px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                <td className="!border-t-0 !py-1">
+                  <select value={filterCat} onChange={e => setFilterCat(e.target.value)} aria-label={t('apps.col.category')} className="field field-sm">
                     <option value="">{t('apps.filter.all_categories')}</option>
                     <option value="__none__">{t('apps.filter.no_category')}</option>
                     {categories.map(c => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
                   </select>
                 </td>
-                <td colSpan={2} />
+                <td colSpan={2} className="!border-t-0" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-700/40">
+            <tbody>
               {filtered.map((app) => {
                 const cat = catById.get(String(app.category_id))
                 return (
-                  <tr key={app.id} className={`hover:bg-slate-800/40 ${selected.has(app.id) ? 'bg-indigo-900/10' : ''}`}>
-                    <td className="px-3 py-2">
-                      <input type="checkbox" checked={selected.has(app.id)} onChange={() => toggleOne(app.id)}
-                        className="rounded border-slate-500 bg-slate-700" />
+                  <tr key={app.id} className={selected.has(app.id) ? '!bg-badge' : ''}>
+                    <td>
+                      <input type="checkbox" checked={selected.has(app.id)} onChange={() => toggleOne(app.id)} className="w-4 h-4" />
                     </td>
-                    <td className="px-2 py-2">
+                    <td className="!px-2">
                       {app.logo_url
-                        ? <img src={app.logo_url} alt="" className="w-8 h-8 object-contain rounded-lg" />
-                        : <div className="w-8 h-8 rounded-lg bg-indigo-900 flex items-center justify-center text-xs font-bold text-white">{app.name[0]?.toUpperCase()}</div>
+                        ? <img src={app.logo_url} alt="" className="w-9 h-9 object-contain rounded-nav" />
+                        : <div className="w-9 h-9 rounded-nav bg-badge text-navy-800 flex items-center justify-center text-sm font-semibold">{app.name[0]?.toUpperCase()}</div>
                       }
                     </td>
-                    <td className="px-3 py-2 font-medium text-white max-w-[160px]">
-                      <span className="truncate block">{app.name}</span>
-                      {app.description && <span className="text-xs text-slate-500 truncate block">{app.description}</span>}
+                    <td className="max-w-[200px]">
+                      <span className="truncate block font-semibold">{app.name}</span>
+                      {app.description && <span className="text-[13px] text-text-muted truncate block">{app.description}</span>}
                     </td>
-                    <td className="px-3 py-2 text-slate-400 max-w-[200px]">
-                      <span className="truncate block text-xs">{app.url}</span>
+                    <td className="max-w-[240px]">
+                      <span className="truncate block tech text-[13px]">{app.url}</span>
                     </td>
-                    <td className="px-3 py-2 text-slate-400 whitespace-nowrap">
+                    <td className="whitespace-nowrap">
                       {cat ? (
-                        <span className="inline-flex items-center gap-1">
-                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cat.color }} />
-                          <span className="text-xs">{cat.name}</span>
+                        <span className="inline-flex items-center gap-2">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: cat.color }} />
+                          <span className="text-[13px]">{cat.name}</span>
                         </span>
-                      ) : <span className="text-xs text-slate-600">—</span>}
+                      ) : <span className="text-[13px] text-text-muted">—</span>}
                     </td>
-                    <td className="px-3 py-2 max-w-[160px]">
+                    <td className="max-w-[200px]">
                       {app.groups?.length > 0
-                        ? <div className="flex flex-wrap gap-0.5">
+                        ? <div className="flex flex-wrap gap-1">
                             {app.groups.slice(0, 2).map(g => (
-                              <span key={g} className="px-1 py-px rounded bg-indigo-900/40 text-indigo-300 text-[10px]">{g}</span>
+                              <span key={g} className="pill tone-neutral tech text-[11px] !py-px">{g}</span>
                             ))}
-                            {app.groups.length > 2 && <span className="px-1 py-px rounded bg-slate-700/40 text-slate-500 text-[10px]">+{app.groups.length - 2}</span>}
+                            {app.groups.length > 2 && <span className="pill tone-neutral text-[11px] !py-px">+{app.groups.length - 2}</span>}
                           </div>
-                        : <span className="text-[10px] text-slate-600">{t('apps.all_authenticated')}</span>
+                        : <span className="text-[13px] text-text-muted">{t('apps.all_authenticated')}</span>
                       }
                     </td>
-                    <td className="px-3 py-2">
-                      <div className="flex items-center gap-1">
+                    <td>
+                      <div className="flex items-center gap-1.5">
                         <button onClick={() => move(app, -1)} disabled={apps.indexOf(app) === 0}
-                          className="px-1.5 py-1 bg-slate-800 hover:bg-slate-700 rounded text-xs text-slate-400 disabled:opacity-30">↑</button>
+                          className="btn-secondary btn-sm btn-icon">↑</button>
                         <button onClick={() => move(app, 1)} disabled={apps.indexOf(app) === apps.length - 1}
-                          className="px-1.5 py-1 bg-slate-800 hover:bg-slate-700 rounded text-xs text-slate-400 disabled:opacity-30">↓</button>
-                        <button onClick={() => setEditing(app)}
-                          className="px-2 py-1 bg-slate-800 hover:bg-slate-700 rounded text-xs text-slate-300 hover:text-white transition-colors">✎</button>
-                        <button onClick={() => del(app)}
-                          className="px-2 py-1 bg-slate-800 hover:bg-red-900/40 rounded text-xs text-slate-300 hover:text-red-400 transition-colors">✕</button>
+                          className="btn-secondary btn-sm btn-icon">↓</button>
+                        <button onClick={() => setEditing(app)} aria-label={`${t('common.edit')} ${app.name}`}
+                          className="btn-secondary btn-sm btn-icon">✎</button>
+                        <button onClick={() => del(app)} aria-label={`${t('common.delete')} ${app.name}`}
+                          className="btn-danger btn-sm btn-icon">✕</button>
                       </div>
                     </td>
                   </tr>
@@ -256,12 +255,9 @@ export default function AppsTab() {
 
 function ThSort({ col, sortCol, sortDir, onSort, children }) {
   return (
-    <th
-      className="px-3 py-2 text-left font-medium text-slate-400 cursor-pointer select-none hover:text-white transition-colors whitespace-nowrap"
-      onClick={() => onSort(col)}
-    >
+    <th className="th-sort" onClick={() => onSort(col)}>
       {children}
-      <span className="ml-1">{sortCol === col ? (sortDir === 'asc' ? '↑' : '↓') : <span className="text-slate-600">↕</span>}</span>
+      <span className="ml-1">{sortCol === col ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-50">↕</span>}</span>
     </th>
   )
 }
@@ -333,37 +329,35 @@ function BulkActionBar({ ids, categories, onDone, msg, setMsg }) {
     } finally { setSaving(false) }
   }
 
+  const chip = (active) => `inline-flex items-center min-h-9 px-4 rounded-full border text-[13px] font-semibold ${
+    active ? 'bg-navy-800 border-navy-800 text-surface' : 'bg-surface border-border-chip text-navy-800 hover:border-navy-800'}`
+
   return (
-    <div className="rounded-xl border border-indigo-700/50 bg-indigo-900/10 p-3 space-y-3">
+    <div className="note space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-indigo-300">{t('apps.bulk.selected', { count: ids.length })}</span>
-        <button onClick={() => setMode(mode === 'category' ? null : 'category')}
-          className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${mode === 'category' ? 'bg-indigo-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-300'}`}>
+        <span className="text-sm font-semibold mr-1">{t('apps.bulk.selected', { count: ids.length })}</span>
+        <button onClick={() => setMode(mode === 'category' ? null : 'category')} className={chip(mode === 'category')}>
           {t('apps.bulk.category')}
         </button>
-        <button onClick={() => setMode(mode === 'groups' ? null : 'groups')}
-          className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${mode === 'groups' ? 'bg-indigo-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-300'}`}>
+        <button onClick={() => setMode(mode === 'groups' ? null : 'groups')} className={chip(mode === 'groups')}>
           {t('apps.bulk.groups')}
         </button>
-        <label className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${saving ? 'opacity-50' : 'bg-slate-700 hover:bg-slate-600 text-slate-300'}`}>
+        <label className={`${chip(false)} ${saving ? 'opacity-50' : 'cursor-pointer'}`}>
           {t('apps.bulk.logo')}
-          <input ref={logoInputRef} type="file" accept="image/*" onChange={handleLogoBulk} className="hidden" disabled={saving} />
+          <input ref={logoInputRef} type="file" accept="image/*" onChange={handleLogoBulk} className="sr-only" disabled={saving} />
         </label>
-        <button onClick={delBulk} disabled={saving}
-          className="px-3 py-1 rounded-lg text-xs font-medium bg-slate-700 hover:bg-red-900/40 text-slate-300 hover:text-red-400 transition-colors disabled:opacity-50 ml-auto">
+        <button onClick={delBulk} disabled={saving} className="btn-danger btn-sm ml-auto">
           {t('apps.bulk.delete')}
         </button>
       </div>
 
       {mode === 'category' && (
         <div className="flex items-center gap-2">
-          <select value={catVal} onChange={e => setCatVal(e.target.value)}
-            className="bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+          <select value={catVal} onChange={e => setCatVal(e.target.value)} aria-label={t('apps.bulk.category')} className="field !w-auto min-w-56">
             <option value="">{t('apps.form.no_category')}</option>
             {categories.map(c => <option key={c.id} value={String(c.id)}>{c.name}</option>)}
           </select>
-          <button onClick={apply} disabled={saving}
-            className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg text-xs font-medium text-white transition-colors">
+          <button onClick={apply} disabled={saving} className="btn-secondary">
             {saving ? '…' : t('apps.bulk.apply')}
           </button>
         </div>
@@ -371,28 +365,25 @@ function BulkActionBar({ ids, categories, onDone, msg, setMsg }) {
 
       {mode === 'groups' && (
         <div className="space-y-3">
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-2">
             {GROUP_MODES.map(m => (
-              <button key={m.value} type="button"
-                onClick={() => setGroupsMode(m.value)}
-                className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${groupsMode === m.value ? 'bg-indigo-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-300'}`}>
+              <button key={m.value} type="button" onClick={() => setGroupsMode(m.value)} className={chip(groupsMode === m.value)}>
                 {m.label}
               </button>
             ))}
           </div>
-          <p className="text-xs text-slate-500 italic">
+          <p className="hint">
             {GROUP_MODES.find(m => m.value === groupsMode)?.hint}
           </p>
           <GroupPicker value={groups} onChange={setGroups} />
-          <button onClick={apply} disabled={saving || groups.length === 0}
-            className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg text-xs font-medium text-white transition-colors">
+          <button onClick={apply} disabled={saving || groups.length === 0} className="btn-secondary">
             {saving ? '…' : t('apps.bulk.apply')}
           </button>
         </div>
       )}
 
       {msg && (
-        <p className={`text-xs ${msg.startsWith(t('common.error_prefix', { msg: '' }).slice(0, 5)) ? 'text-red-400' : 'text-green-400'}`}>{msg}</p>
+        <p className={`text-sm font-medium ${msg.startsWith(t('common.error_prefix', { msg: '' }).slice(0, 5)) ? 'text-bad' : 'text-ok'}`}>{msg}</p>
       )}
     </div>
   )

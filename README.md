@@ -1,5 +1,7 @@
 # Crispy Portal
 
+<img width="1376" height="768" alt="Crispy-portal-HD" src="https://github.com/user-attachments/assets/9e96bfde-0acc-4083-a969-e2693c5b0d8e" />
+
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![CI](https://github.com/blade-creator/crispy-portal/actions/workflows/ci.yml/badge.svg)](https://github.com/blade-creator/crispy-portal/actions)
 

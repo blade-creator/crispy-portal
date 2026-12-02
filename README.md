@@ -95,6 +95,14 @@ Website: [crispyportal.com](https://crispyportal.com)
 
 ---
 
+##SCREENSHOTS
+
+<img width="1863" height="949" alt="image" src="https://github.com/user-attachments/assets/0291f0b7-46ed-4d7c-81cd-23b4d42df4c2" />
+<img width="1857" height="945" alt="image" src="https://github.com/user-attachments/assets/31a1b16f-45cb-4462-a4b7-0cb911eb36a2" />
+<img width="1859" height="947" alt="image" src="https://github.com/user-attachments/assets/89c4aad6-5474-4220-a7e9-99ceab4a65b0" />
+
+
+
 ## Licence
 
 Crispy Portal (this repository) is free to use and licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0).

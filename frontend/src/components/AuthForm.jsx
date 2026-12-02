@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import Icon from './Icons'
 import { StatusBanner } from './Status'
 import FileInput from './FileInput'
+import CopyLine from './CopyLine'
 
 const SAML_FIELDS = [
   { key: 'saml_entrypoint', label: 'IdP Entry Point', placeholder: 'https://keycloak.example.com/realms/myrealm/protocol/saml' },
@@ -11,22 +12,6 @@ const SAML_FIELDS = [
   { key: 'saml_cert', label: 'IdP Certificate (PEM)', placeholder: 'MIID…', multiline: true },
   { key: 'saml_groups_attr', label: 'Groups attribute', placeholder: 'groups' },
 ]
-
-function CopyLine({ label, value, copyTitle }) {
-  // The clipboard is missing on a page that is not served over HTTPS
-  const copy = () => { navigator.clipboard?.writeText(value).catch(() => {}) }
-  return (
-    <div>
-      <p className="hint mb-1">{label}</p>
-      <div className="flex items-center gap-2">
-        <code className="code-block flex-1 bg-surface">{value}</code>
-        <button type="button" onClick={copy} title={copyTitle} aria-label={copyTitle} className="btn-secondary btn-sm btn-icon flex-shrink-0">
-          <Icon name="copy" size={16} />
-        </button>
-      </div>
-    </div>
-  )
-}
 
 function KeycloakConfig({ t }) {
   const origin = window.location.origin

@@ -291,7 +291,67 @@
     "port_hint": "Port par lequel les navigateurs accèdent au portail en HTTPS : 443, sauf si un routeur ou un pare-feu redirige un autre port vers lui. La redirection l’utilise.",
     "redirect_hint": "En cas de blocage, sur un nœud : ops/admin.sh https-redirect off",
     "hsts": "Imposer HTTPS aux navigateurs (HSTS)",
-    "hsts_hint": "Les navigateurs venus sur le portail refusent HTTP pendant un an. Nécessite la redirection et un certificat non auto-signé."
+    "hsts_hint": "Les navigateurs venus sur le portail refusent HTTP pendant un an. Nécessite la redirection et un certificat non auto-signé.",
+    "acme": {
+      "title": "Certificat automatique (Let’s Encrypt ou autre autorité ACME)",
+      "intro": "Le portail obtient un certificat reconnu par les navigateurs et le renouvelle avant son expiration. Pour prouver que le domaine vous appartient, vous créez un enregistrement DNS chez votre hébergeur de domaine : le portail n’a besoin d’aucun accès à votre DNS et n’a pas à être joignable depuis Internet. Le nom doit être un domaine public (pas .local ni .lan), et il apparaîtra dans les registres publics des certificats.",
+      "state_off": "Désactivé",
+      "state_on": "Actif",
+      "state_ok": "Actif · renouvellement le {{date}}",
+      "state_action": "Action requise",
+      "state_error": "Erreur",
+      "authority": "Autorité de certification",
+      "authority_letsencrypt": "Let’s Encrypt",
+      "authority_letsencrypt_hint": "Gratuite, reconnue par tous les navigateurs. Certificats de 90 jours.",
+      "authority_staging": "Let’s Encrypt (test)",
+      "authority_staging_hint": "Pour essayer sans limite : les navigateurs ne reconnaissent pas ces certificats.",
+      "authority_custom": "Autre autorité ACME",
+      "authority_custom_hint": "Autorité interne de l’entreprise (step-ca…) ou autre autorité publique (ZeroSSL…).",
+      "url": "Adresse ACME (directory)",
+      "ca_cert": "Certificat de l’autorité (facultatif)",
+      "ca_cert_hint": "Seulement si le serveur ACME présente un certificat d’une autorité interne : collez le certificat racine (PEM).",
+      "ca_cert_saved": "Certificat enregistré.",
+      "ca_cert_remove": "Le remplacer ou le retirer",
+      "eab_kid": "Identifiant EAB (facultatif)",
+      "eab_hmac": "Clé HMAC EAB",
+      "eab_saved": "Enregistrée : laisser vide pour la garder",
+      "eab_hint": "Certaines autorités (ZeroSSL, autorités commerciales) fournissent ces deux valeurs pour relier le portail à votre compte chez elles.",
+      "eab_key_needed": "Donnez la clé HMAC qui va avec cet identifiant EAB.",
+      "names": "Noms du certificat (un par ligne)",
+      "names_hint": "Le nom de l’adresse du portail, et d’autres si besoin. Un joker comme *.exemple.fr est possible.",
+      "email": "E-mail de contact (facultatif)",
+      "email_hint": "Donné à l’autorité, qui peut l’utiliser pour ses propres avertissements.",
+      "saved": "Réglages enregistrés.",
+      "summary": "{{names}} · {{authority}}",
+      "edit_settings": "Modifier les réglages",
+      "request_btn": "Demander le certificat",
+      "renew_btn": "Renouveler maintenant",
+      "requesting": "Demande en cours…",
+      "records_ready": "Créez les enregistrements ci-dessous, puis cliquez sur « Vérifier ».",
+      "records_title": "Enregistrements DNS à créer",
+      "records_intro": "Chez votre hébergeur de domaine, créez ces enregistrements, puis cliquez sur « Vérifier ». Vous pouvez supprimer les anciens enregistrements _acme-challenge.",
+      "record_name": "Nom",
+      "record_type": "Type :",
+      "record_value": "Valeur",
+      "records_until": "Ces valeurs sont valables jusqu’au {{date}}. Après, le portail en demande de nouvelles.",
+      "records_auto": "Le portail vérifie aussi de lui-même toutes les heures : dès qu’il voit les enregistrements, il obtient le certificat.",
+      "verify_btn": "Vérifier",
+      "verifying": "Vérification… (jusqu’à une minute)",
+      "new_request_btn": "Nouvelle demande",
+      "missing": "Le portail ne voit pas encore ces enregistrements :",
+      "missing_hint": "Une modification DNS peut mettre quelques minutes à se propager. Si votre réseau utilise un DNS interne différent du DNS public, le portail peut ne jamais les voir : demandez alors directement à l’autorité.",
+      "force_btn": "Demander quand même à l’autorité",
+      "waiting": "L’autorité n’a pas encore fini sa vérification. Cliquez de nouveau sur « Vérifier » dans un instant.",
+      "renewed": "La demande précédente avait expiré : voici de nouvelles valeurs à créer.",
+      "issued": "Certificat obtenu. Tous les nœuds l’utilisent d’ici quelques secondes.",
+      "last_error": "La dernière demande a échoué :",
+      "stop_btn": "Arrêter le renouvellement automatique",
+      "stop_confirm": "Arrêter le renouvellement automatique ? Le certificat actuel reste en place jusqu’à son expiration.",
+      "upload_stops": "Déposer un certificat arrête le renouvellement automatique.",
+      "alert_records": "Le certificat HTTPS doit être renouvelé : un enregistrement DNS est à créer.",
+      "alert_error": "Le renouvellement automatique du certificat HTTPS a échoué.",
+      "alert_link": "Ouvrir l’onglet HTTPS"
+    }
   },
   "audit": {
     "syslog_title": "Transfert Syslog",
@@ -339,7 +399,14 @@
       "admin_local_policy": "Réglage anti force brute",
       "tls_cert_upload": "Certificat déposé",
       "tls_cert_reset": "Certificat retiré",
-      "tls_options": "Options HTTPS"
+      "tls_options": "Options HTTPS",
+      "tls_acme_settings": "Certificat automatique : réglages",
+      "tls_acme_action_required": "Certificat automatique : enregistrement DNS à créer",
+      "tls_acme_issued": "Certificat automatique obtenu",
+      "tls_acme_failed": "Certificat automatique : échec",
+      "tls_acme_reminder": "Certificat automatique : rappel",
+      "tls_acme_expired": "Certificat automatique : expiré",
+      "tls_acme_disabled": "Certificat automatique arrêté"
     },
     "detail": {
       "bulk_update": "{{count}} vignette(s) — {{fields}}",
@@ -353,7 +420,9 @@
       "tls_options": "redirection : {{redirect}}, HSTS : {{hsts}}",
       "tls_port": "port : {{port}}",
       "on": "activé",
-      "off": "désactivé"
+      "off": "désactivé",
+      "acme_days_one": "expire dans {{count}} jour",
+      "acme_days_other": "expire dans {{count}} jours"
     }
   },
   "system": {
@@ -369,7 +438,8 @@
       "database": "Base de données",
       "backups": "Sauvegardes",
       "security": "Sécurité / CVE",
-      "images": "Images déployées"
+      "images": "Images déployées",
+      "acme": "Certificat automatique"
     },
     "db": {
       "reachable": "Joignable",
@@ -478,6 +548,14 @@
         "db_state": "{{node}} : état de la base « {{state}} »",
         "db_lag": "{{node}} : réplication en retard ({{lag}})"
       }
+    },
+    "acme": {
+      "ok": "À jour",
+      "action": "Action requise",
+      "error": "Erreur",
+      "valid_to": "Expire le",
+      "renew_at": "Renouvellement prévu",
+      "hint": "Voir l’onglet HTTPS de l’administration."
     }
   },
   "groups": {
@@ -527,7 +605,14 @@
     "tls_need_https": "Ouvrez le portail en HTTPS pour activer cette option",
     "tls_need_real_cert": "HSTS est impossible avec un certificat auto-signé",
     "tls_hsts_needs_redirect": "HSTS nécessite la redirection HTTPS",
-    "tls_hsts_on": "Désactivez HSTS avant d’utiliser un certificat auto-signé"
+    "tls_hsts_on": "Désactivez HSTS avant d’utiliser un certificat auto-signé",
+    "acme_busy": "Une autre opération sur le certificat est en cours : réessayez dans un instant.",
+    "acme_names": "Nom de domaine invalide : un nom public complet est attendu, par exemple portail.exemple.fr (20 noms au plus).",
+    "acme_url": "L’adresse ACME doit commencer par https://",
+    "acme_ca_cert": "Le certificat de l’autorité est illisible (format PEM attendu).",
+    "acme_invalid": "Réglages invalides : vérifiez l’adresse ACME, l’e-mail et les noms.",
+    "acme_not_configured": "Enregistrez d’abord les réglages.",
+    "acme_no_order": "Aucune demande n’attend d’enregistrement DNS."
   },
   "shell": {
     "navigation": "Navigation principale",

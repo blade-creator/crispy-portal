@@ -49,7 +49,9 @@ the day-to-day operations (diagnosis, backup, update, vulnerability scan).
 - Tiles: logos, categories, visibility by group, bulk actions, CSV import
 - Appearance: name, logo, brand colours, page background, welcome banner, sign-in
   page — with a live preview; colours are adjusted to stay readable
-- **HTTPS**: upload a certificate (PEM or PFX), applied to every node without
+- **HTTPS**: upload a certificate (PEM or PFX), or get one automatically from
+  Let's Encrypt or another ACME authority, proven by a DNS record you create
+  (no access to your DNS, no port to open); applied to every node without
   restart; HTTP → HTTPS redirect and HSTS; works on another port than 443 or
   behind a reverse proxy
 - Audit log of sign-ins, tile accesses and admin actions, with Syslog forwarding
@@ -144,7 +146,7 @@ other nodes and run `sh ops/install.sh join cluster.env` there: see
 | [Documentation index](docs/README.md) | How it works, and where to look |
 | [Standalone installation](docs/install-standalone.md) | One server, `.env` reference, first login |
 | [Cluster installation](docs/install-cluster.md) | Three servers, virtual IP, firewall, failover test |
-| [HTTPS](docs/https.md) | Your certificate, another port, reverse proxy |
+| [HTTPS](docs/https.md) | Your certificate, automatic certificate (ACME), another port, reverse proxy |
 | [Administration](docs/administration.md) | The web interface: SSO, tiles, appearance, local accounts… |
 | [Updating](docs/updating.md) | New versions, cluster update step by step, CVEs |
 | [Backup and restore](docs/backup-restore.md) | Backups, restore tests, restore |
@@ -174,7 +176,9 @@ Feedback on Entra ID, Authentik, Okta or ADFS is welcome: open an issue.
 Ideas being considered, without dates:
 
 - SAML: signed authentication requests
-- Automatic certificate renewal (ACME / Let's Encrypt)
+- Automatic certificate: DNS records created through the API of the domain host
+  (OVH, Cloudflare, Gandi, IONOS), as an option; one permanent record
+  (`dns-persist-01`) once Let's Encrypt offers it
 - A simpler update procedure
 
 ---

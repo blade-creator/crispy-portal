@@ -4,6 +4,7 @@ const express = require('express');
 const { requireAdmin } = require('../auth/middleware');
 const { pool } = require('../db');
 const { getClusterStatus } = require('../lib/cluster');
+const { state: acmeState } = require('../lib/acme');
 
 const { serverError } = require('../lib/errors');
 
@@ -89,6 +90,17 @@ router.get('/health', requireAdmin, async (req, res) => {
     result.lastScanResult = rows[0]?.value ? JSON.parse(rows[0].value) : null;
   } catch {
     result.lastScanResult = null;
+  }
+
+  // ── Certificate from a certification authority (ACME) ────────────────────
+  try {
+    const acme = await acmeState();
+    result.acme = acme && acme.enabled ? {
+      status: acme.status, actionRequired: acme.actionRequired, validTo: acme.validTo,
+      renewAt: acme.renewAt, lastError: acme.lastError,
+    } : null;
+  } catch {
+    result.acme = null;
   }
 
   result.node = process.version;

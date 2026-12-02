@@ -190,7 +190,12 @@ See [Backup and restore](backup-restore.md) for the complete strategy.
   intermediate certificates, and private key) or a PFX / P12 file, with the
   password if there is one. The key must match the certificate, which must be
   valid at that date. It is applied to all nodes without restart.
-- **Back to the self-signed certificate**: removes yours.
+- **Automatic certificate**: gets a certificate from Let's Encrypt or another
+  ACME authority, proven by DNS records that you create, and renews it; a banner
+  asks for the new records at each renewal. See
+  [HTTPS — Automatic certificate](https.md#automatic-certificate-lets-encrypt-or-another-acme-authority).
+- **Back to the self-signed certificate**: removes yours (and stops the automatic
+  renewal).
 - **Public HTTPS port**: the port on which browsers reach the portal over HTTPS.
   Keep 443 unless a router or firewall forwards another port (for example 8443)
   to the portal.

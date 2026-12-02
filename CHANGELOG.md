@@ -12,9 +12,33 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
-## Unreleased
+## 1.10.0 — 2026-12-02
+
+Automatic certificate from Let's Encrypt or another ACME authority. Usual update
+(`ops/update.sh`, one node at a time in a cluster); the database migration
+(`007_acme.sql`) runs by itself. Nothing changes until the feature is used.
 
 ### Added
+- **Automatic certificate (ACME)**, HTTPS tab: the portal gets a certificate
+  from Let's Encrypt (or its test service, or any ACME authority, internal or
+  public, with EAB credentials when required), installs it on every node and
+  renews it when a third of its lifetime is left. The domain is proven by DNS
+  TXT records that the administrator creates (`dns-01`): the portal gets no
+  access to the DNS and needs no port open to the Internet.
+  - One node at a time acts (database lock); the account, the request in
+    progress and the records are in the database, so any node can continue.
+    Account key and EAB key are encrypted with `APP_SECRET_KEY`.
+  - **Check** looks for the records first (no attempt wasted at the
+    authority), with **Ask the authority anyway** for an internal DNS that does
+    not see the public one. Every hour, the portal also checks by itself and gets
+    the certificate as soon as the records are visible.
+  - Reminders: banner on every administration screen, **System** screen,
+    `ops/doctor.sh`, and audit events (also sent to Syslog):
+    `tls.acme_action_required`, `tls.acme_reminder` (14, 7, 3, 1 days before
+    expiry), `tls.acme_expired`, `tls.acme_issued`, `tls.acme_failed`.
+  - Own ACME client (RFC 8555) built on Node.js and openssl: no new dependency.
+    Tested in the continuous integration against Pebble, the test authority of
+    Let's Encrypt.
 - `SECURITY.md`: how to report a vulnerability privately, supported versions,
   scope.
 - Releases are published automatically when a version tag is pushed: archive,
@@ -27,6 +51,11 @@ The version shown by the application comes from `backend/package.json`
   reminder to remove secrets) and idea; security problems are sent to private
   reporting.
 
+### Changed
+- **Back to the self-signed certificate** is also offered for an ACME
+  certificate; uploading a certificate stops the automatic renewal.
+- The copy line component is shared between the sign-in and HTTPS screens.
+
 ### Fixed
 - `LICENSE` is now the official, unmodified text of the GNU AGPL v3.0 (the
   licence forbids changing it, and GitHub could not recognise the edited copy);
@@ -37,6 +66,8 @@ The version shown by the application comes from `backend/package.json`
   archive's fingerprint.
 - README: the offer of a commercial licence is withdrawn; Crispy Portal is
   distributed under the AGPL-3.0 only.
+- HTTPS guide: automatic certificate (before you start, first certificate,
+  renewal, internal authority and EAB, problems).
 
 ## 1.9.3 — 2026-12-02
 

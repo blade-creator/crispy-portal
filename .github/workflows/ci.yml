@@ -145,7 +145,34 @@ jobs:
       - name: Local administrator accounts (sign-in, OTP, lock, recovery)
         run: node .github/tests/local-admins.js http://127.0.0.1 admin@example.com ci-bootstrap-password
 
-      - name: HTTPS (certificate upload, redirect, HSTS, HAProxy restart)
+      # Pebble: the test authority of Let's Encrypt, with its DNS server
+      # (pebble-challtestsrv) where the test creates the records. On the
+      # network of the stack, so that the application reaches it as "pebble".
+      - name: Start Pebble (test ACME authority)
+        run: |
+          set -eu
+          NET=$(sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$(sudo docker compose ps -q app)" | awk '{print $1}')
+          sudo docker run -d --name challtestsrv --network "$NET" -p 127.0.0.1:8055:8055 \
+            ghcr.io/letsencrypt/pebble-challtestsrv:2.10.3@sha256:0152c8cb506e2ecba2900ed47d23932e27e3e6575a7d2c8ef93c7719ee3dea4c \
+            -defaultIPv6 "" -defaultIPv4 127.0.0.1
+          DNS=$(sudo docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" challtestsrv)
+          sudo docker run -d --name pebble --network "$NET" --network-alias pebble \
+            -e PEBBLE_VA_NOSLEEP=1 -e PEBBLE_AUTHZREUSE=0 \
+            ghcr.io/letsencrypt/pebble:2.10.3@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef \
+            -config test/config/pebble-config.json -strict -dnsserver "$DNS:8053"
+          sudo docker cp pebble:/test/certs/pebble.minica.pem /tmp/pebble-ca.pem
+          sudo chmod 644 /tmp/pebble-ca.pem
+          # Both start in about a second; the ACME part of the test comes minutes later
+          for i in $(seq 1 30); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8055/)" != "000" ] && break
+            sleep 1
+          done
+
+      - name: HTTPS (certificate upload, redirect, HSTS, HAProxy restart, ACME)
+        env:
+          ACME_DIRECTORY: https://pebble:14000/dir
+          ACME_CA: /tmp/pebble-ca.pem
+          DNS_API: http://127.0.0.1:8055
         run: node .github/tests/https.js 127.0.0.1 admin@example.com
 
       - name: Logs on failure
@@ -153,6 +180,7 @@ jobs:
         run: |
           sudo docker compose ps
           sudo docker compose logs --tail=50
+          sudo docker logs --tail=50 pebble || true
 
       - name: Stop the stack
         if: always()

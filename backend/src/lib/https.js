@@ -149,7 +149,8 @@ async function checkReplaceable(cert) {
 }
 
 // HAProxy of this node first: a certificate it refuses is not stored
-const install = (certificate, user) => serialised(async () => {
+// source: 'uploaded' (administrator) or 'acme' (certification authority)
+const install = (certificate, user, source = 'uploaded') => serialised(async () => {
   await checkReplaceable(certificate.cert);
   try {
     await apply(haproxy.bundle(certificate));
@@ -158,7 +159,7 @@ const install = (certificate, user) => serialised(async () => {
     logEvent('tls_certificate_refused', { error: err.message });
     throw new UserError('HAProxy refuses this certificate (see the application logs)', 400, 'tls_rejected');
   }
-  await save(certificate, 'uploaded', user);
+  await save(certificate, source, user);
 });
 
 const reset = () => serialised(async () => {

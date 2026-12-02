@@ -8,6 +8,11 @@ the web interface is described in
 ## Contents
 
 - [With your own certificate (no reverse proxy)](#with-your-own-certificate-no-reverse-proxy)
+- [Automatic certificate (Let's Encrypt or another ACME authority)](#automatic-certificate-lets-encrypt-or-another-acme-authority)
+  - [Before you start](#before-you-start)
+  - [Getting the first certificate](#getting-the-first-certificate)
+  - [Renewal](#renewal)
+  - [Internal authority, ZeroSSL (EAB)](#internal-authority-zerossl-eab)
 - [HTTPS published on another port](#https-published-on-another-port)
 - [Behind a reverse proxy (NGINX, Traefik, F5…)](#behind-a-reverse-proxy-nginx-traefik-f5)
 - [Problems](#problems)
@@ -41,6 +46,84 @@ redirected.
 If the redirect locks you out: `ops/admin.sh https-redirect off` on any node.
 Browsers that received HSTS keep requiring HTTPS: repair the certificate.
 
+## Automatic certificate (Let's Encrypt or another ACME authority)
+
+The portal obtains a certificate that browsers trust from a certification
+authority speaking ACME (Let's Encrypt by default), installs it on every node and
+renews it. You prove that the domain is yours with a **DNS record that you create
+yourself** at your domain host (ACME `dns-01` challenge):
+
+- the portal gets **no access to your DNS**;
+- the portal does **not** have to be reachable from the Internet: no port to open.
+  It only needs to reach the authority over HTTPS (outgoing).
+
+### Before you start
+
+- **The name must be a public domain** you own, for example `portal.example.com`,
+  even if the portal is internal. Names such as `portal.local` or `intranet.lan`
+  and IP addresses cannot be used with a public authority.
+- **The name becomes public.** Every certificate from a public authority is
+  published in the Certificate Transparency logs: anyone can learn that
+  `portal.example.com` exists (not reach it). If that matters, use your internal
+  authority (see below) or upload your own certificate.
+- If the domain has a **CAA** record, it must allow the chosen authority
+  (`letsencrypt.org` for Let's Encrypt).
+- Try first with **Let's Encrypt (test)**: no limits, but browsers do not trust its
+  certificates. Then switch to **Let's Encrypt**, which limits failed attempts
+  (5 per name per hour).
+
+### Getting the first certificate
+
+1. Administration, **HTTPS** tab, card **Automatic certificate**: choose the
+   authority, check the names (the name of `APP_BASE_URL` is proposed, wildcards
+   such as `*.example.com` are possible), then **Save**.
+2. Click **Request the certificate**. The portal shows one TXT record per name, for
+   example:
+
+   | Name | Type | Value |
+   |------|------|-------|
+   | `_acme-challenge.portal.example.com` | TXT | `gfj9Xq…Rg85nM` |
+
+3. Create it at your domain host, then click **Check**. The portal first looks for
+   the record itself. If your network uses an internal DNS that differs from the
+   public one, it may never see it: click **Ask the authority anyway**.
+4. The authority checks the record from the Internet and delivers the certificate.
+   HAProxy uses it on every node within about 10 seconds.
+
+The values are valid for about 7 days (the date is shown). After that, the
+portal asks for new values: create the new record instead.
+
+### Renewal
+
+When a third of the certificate's lifetime is left (30 days for a 90-day
+Let's Encrypt certificate), one node asks for a new certificate. The authority
+usually wants **new values**, so an administrator must create the new record:
+
+- a banner is shown on every administration screen, and on the **System** screen;
+- an event goes to the audit log, and to **Syslog** when it is enabled
+  (`tls.acme_action_required`, then `tls.acme_reminder` 14, 7, 3 and 1 day(s)
+  before expiry, `tls.acme_expired`): a monitoring tool can alert on them;
+- `sudo ops/doctor.sh` shows ❌ until it is done.
+
+The portal checks every hour: as soon as it sees the new record, it gets the
+certificate without a click. Until then, the current certificate stays in place.
+You can delete the older `_acme-challenge` records.
+
+Uploading a certificate, or going back to the self-signed one, stops the
+automatic renewal. **Stop the automatic renewal** does the same and keeps the
+current certificate.
+
+### Internal authority, ZeroSSL (EAB)
+
+Choose **Other ACME authority** and give its directory address (for step-ca,
+`https://<ca>/acme/<provisioner>/directory`):
+
+- **Authority certificate**: when the ACME server itself uses a certificate from
+  an internal authority, paste that authority's root certificate (PEM);
+- **EAB identifier and HMAC key**: given by authorities that link the request to
+  your account with them (ZeroSSL, commercial authorities). The key is stored
+  encrypted with `APP_SECRET_KEY`.
+
 ## HTTPS published on another port
 
 When port 443 of the public address already serves another application, forward
@@ -71,5 +154,8 @@ managed on the proxy; nothing to upload in the portal.
 | Browser blocks the page with an HSTS error, no way to continue | HSTS applies to a name on **every port**: another application on that name (or the parent domain) enabled it. Install a certificate the browser trusts for that name, or use another name. |
 | SSO sends the browser back to the old name or to port 443 | `APP_BASE_URL` must hold the exact public address, port included, and the container must be recreated (see above). |
 | Everyone is locked out after enabling the redirect | `ops/admin.sh https-redirect off` on any node. |
+| Automatic certificate: "No TXT record found", or "Incorrect TXT record" | The record is missing, has a typo, or has not reached the public DNS yet. Check with `dig TXT _acme-challenge.<name> @1.1.1.1`, then **Request the certificate** again (the values change). |
+| Automatic certificate: "Cannot resolve" or timeout | The node cannot reach the authority over HTTPS: allow outgoing HTTPS to it (for Let's Encrypt, `acme-v02.api.letsencrypt.org`). An outgoing proxy is not supported yet. |
+| Automatic certificate: "rate limit" | Too many failed attempts at Let's Encrypt: wait the time given in the message, and use **Let's Encrypt (test)** to try. |
 
 More in [Troubleshooting](troubleshooting.md).

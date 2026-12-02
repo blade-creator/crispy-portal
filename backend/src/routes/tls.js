@@ -5,6 +5,7 @@
 const express = require('express');
 const { z } = require('zod');
 const https = require('../lib/https');
+const acme = require('../lib/acme');
 const { fromPem, fromPfx, describe } = require('../lib/certificates');
 const { requireAdmin } = require('../auth/middleware');
 const { certUpload } = require('../lib/upload');
@@ -23,6 +24,16 @@ const handle = (fn) => async (req, res) => {
   }
 };
 
+// The name of APP_BASE_URL, proposed for a new ACME certificate
+function defaultNames() {
+  try {
+    const host = new URL(process.env.APP_BASE_URL).hostname;
+    return /^[0-9.]+$|:/.test(host) || !host.includes('.') ? [] : [host];
+  } catch {
+    return [];
+  }
+}
+
 router.get('/', handle(async (req, res) => {
   let row = await https.storedCertificate();
   if (!row) { await https.sync(); row = await https.storedCertificate(); }
@@ -33,6 +44,8 @@ router.get('/', handle(async (req, res) => {
     },
     redirect, hsts, port,
     secureConnection: req.secure,
+    acme: await acme.state(),
+    defaultNames: defaultNames(),
   });
 }));
 
@@ -49,6 +62,7 @@ router.post('/cert', certUpload, handle(async (req, res) => {
     throw new UserError('Provide a PFX file, or a certificate file and a key file', 400, 'tls_files');
   }
   await https.install(certificate, req.session.user.email);
+  await acme.disable(req.session.user.email);
   const { subject, validTo } = describe(certificate.cert);
   void log(req.session.user, 'tls.cert_upload', { subject, validTo });
   res.status(204).end();
@@ -57,6 +71,7 @@ router.post('/cert', certUpload, handle(async (req, res) => {
 // Back to the self-signed certificate
 router.delete('/cert', handle(async (req, res) => {
   await https.reset();
+  await acme.disable(req.session.user.email);
   void log(req.session.user, 'tls.cert_reset');
   res.status(204).end();
 }));
@@ -73,6 +88,49 @@ router.put('/options', handle(async (req, res) => {
   if (!parsed.success) throw new UserError('Invalid options');
   await https.setOptions(parsed.data, { secure: req.secure, pagePort: pagePort(req) });
   void log(req.session.user, 'tls.options', parsed.data);
+  res.status(204).end();
+}));
+
+// ── Certificate from a certification authority (ACME, DNS records) ──────────
+router.get('/acme', handle(async (req, res) => {
+  res.json(await acme.state());
+}));
+
+const AcmeSettings = z.object({
+  directoryUrl: z.url({ protocol: /^https$/ }).max(500),
+  caCert: z.string().max(20000).optional().nullable(),
+  email: z.union([z.literal(''), z.email().max(254)]).optional().nullable(),
+  // Absent: unchanged; null: removed
+  eab: z.object({
+    kid: z.string().trim().min(1).max(500),
+    hmacKey: z.string().trim().regex(/^[A-Za-z0-9_-]+={0,2}$/).max(500),
+  }).nullable().optional(),
+  names: z.array(z.string().max(253)).min(1).max(20),
+});
+
+router.put('/acme', handle(async (req, res) => {
+  const parsed = AcmeSettings.safeParse(req.body);
+  if (!parsed.success) throw new UserError('Invalid settings', 400, 'acme_invalid');
+  const settings = { ...parsed.data, eab: parsed.data.eab && { ...parsed.data.eab, hmacKey: parsed.data.eab.hmacKey.replace(/=+$/, '') } };
+  await acme.configure(settings, req.session.user.email);
+  void log(req.session.user, 'tls.acme_settings', {
+    directoryUrl: settings.directoryUrl, names: settings.names, eab: Boolean(settings.eab), caCert: Boolean(settings.caCert),
+  });
+  res.status(204).end();
+}));
+
+router.post('/acme/request', handle(async (req, res) => {
+  res.json(await acme.request(req.session.user.email));
+}));
+
+router.post('/acme/verify', handle(async (req, res) => {
+  res.json(await acme.verify({ force: req.body?.force === true }, req.session.user.email));
+}));
+
+// Stops the automatic renewal; the current certificate stays
+router.delete('/acme', handle(async (req, res) => {
+  await acme.disable(req.session.user.email);
+  void log(req.session.user, 'tls.acme_disabled');
   res.status(204).end();
 }));
 

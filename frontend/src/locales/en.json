@@ -291,7 +291,67 @@
     "port_hint": "Port on which browsers reach the portal over HTTPS: 443, unless a router or firewall forwards another port to it. The redirect uses it.",
     "redirect_hint": "In an emergency, on a node: ops/admin.sh https-redirect off",
     "hsts": "Require HTTPS in browsers (HSTS)",
-    "hsts_hint": "Browsers that visited the portal refuse HTTP for one year. Needs the redirect and a certificate that is not self-signed."
+    "hsts_hint": "Browsers that visited the portal refuse HTTP for one year. Needs the redirect and a certificate that is not self-signed.",
+    "acme": {
+      "title": "Automatic certificate (Let’s Encrypt or another ACME authority)",
+      "intro": "The portal gets a certificate that browsers trust and renews it before it expires. To prove that the domain is yours, you create a DNS record at your domain host: the portal needs no access to your DNS and does not have to be reachable from the Internet. The name must be a public domain (not .local or .lan), and it will appear in the public certificate logs.",
+      "state_off": "Off",
+      "state_on": "On",
+      "state_ok": "On · renewal on {{date}}",
+      "state_action": "Action required",
+      "state_error": "Error",
+      "authority": "Certification authority",
+      "authority_letsencrypt": "Let’s Encrypt",
+      "authority_letsencrypt_hint": "Free, trusted by every browser. 90-day certificates.",
+      "authority_staging": "Let’s Encrypt (test)",
+      "authority_staging_hint": "To try without limits: browsers do not trust these certificates.",
+      "authority_custom": "Other ACME authority",
+      "authority_custom_hint": "Your organisation’s internal authority (step-ca…) or another public authority (ZeroSSL…).",
+      "url": "ACME address (directory)",
+      "ca_cert": "Authority certificate (optional)",
+      "ca_cert_hint": "Only when the ACME server presents a certificate from an internal authority: paste the root certificate (PEM).",
+      "ca_cert_saved": "Certificate saved.",
+      "ca_cert_remove": "Replace or remove it",
+      "eab_kid": "EAB key identifier (optional)",
+      "eab_hmac": "EAB HMAC key",
+      "eab_saved": "Saved: leave empty to keep it",
+      "eab_hint": "Some authorities (ZeroSSL, commercial authorities) give these two values to link the portal to your account with them.",
+      "eab_key_needed": "Give the HMAC key that goes with this EAB identifier.",
+      "names": "Names of the certificate (one per line)",
+      "names_hint": "The name of the portal’s address, and others if needed. A wildcard such as *.example.com is possible.",
+      "email": "Contact e-mail (optional)",
+      "email_hint": "Given to the authority, which may use it for its own notices.",
+      "saved": "Settings saved.",
+      "summary": "{{names}} · {{authority}}",
+      "edit_settings": "Edit the settings",
+      "request_btn": "Request the certificate",
+      "renew_btn": "Renew now",
+      "requesting": "Requesting…",
+      "records_ready": "Create the records below, then click “Check”.",
+      "records_title": "DNS records to create",
+      "records_intro": "At your domain host, create these records, then click “Check”. You can delete older _acme-challenge records.",
+      "record_name": "Name",
+      "record_type": "Type:",
+      "record_value": "Value",
+      "records_until": "These values are valid until {{date}}. After that, the portal asks for new ones.",
+      "records_auto": "The portal also checks by itself every hour: as soon as it sees the records, it gets the certificate.",
+      "verify_btn": "Check",
+      "verifying": "Checking… (up to a minute)",
+      "new_request_btn": "New request",
+      "missing": "The portal does not see these records yet:",
+      "missing_hint": "A DNS change can take a few minutes to spread. If your network uses an internal DNS that differs from the public one, the portal may never see them: then ask the authority directly.",
+      "force_btn": "Ask the authority anyway",
+      "waiting": "The authority has not finished checking yet. Click “Check” again in a moment.",
+      "renewed": "The previous request had expired: here are new values to create.",
+      "issued": "Certificate obtained. All nodes use it within a few seconds.",
+      "last_error": "The last request failed:",
+      "stop_btn": "Stop the automatic renewal",
+      "stop_confirm": "Stop the automatic renewal? The current certificate stays in place until it expires.",
+      "upload_stops": "Uploading a certificate stops the automatic renewal.",
+      "alert_records": "The HTTPS certificate must be renewed: a DNS record has to be created.",
+      "alert_error": "The automatic renewal of the HTTPS certificate failed.",
+      "alert_link": "Open the HTTPS tab"
+    }
   },
   "audit": {
     "syslog_title": "Syslog forwarding",
@@ -339,7 +399,14 @@
       "admin_local_policy": "Brute-force settings",
       "tls_cert_upload": "Certificate uploaded",
       "tls_cert_reset": "Certificate removed",
-      "tls_options": "HTTPS options"
+      "tls_options": "HTTPS options",
+      "tls_acme_settings": "Automatic certificate: settings",
+      "tls_acme_action_required": "Automatic certificate: DNS record to create",
+      "tls_acme_issued": "Automatic certificate obtained",
+      "tls_acme_failed": "Automatic certificate: failure",
+      "tls_acme_reminder": "Automatic certificate: reminder",
+      "tls_acme_expired": "Automatic certificate: expired",
+      "tls_acme_disabled": "Automatic certificate stopped"
     },
     "detail": {
       "bulk_update": "{{count}} tile(s) — {{fields}}",
@@ -353,7 +420,9 @@
       "tls_options": "redirect: {{redirect}}, HSTS: {{hsts}}",
       "tls_port": "port: {{port}}",
       "on": "on",
-      "off": "off"
+      "off": "off",
+      "acme_days_one": "expires in {{count}} day",
+      "acme_days_other": "expires in {{count}} days"
     }
   },
   "system": {
@@ -369,7 +438,8 @@
       "database": "Database",
       "backups": "Backups",
       "security": "Security / CVE",
-      "images": "Deployed images"
+      "images": "Deployed images",
+      "acme": "Automatic certificate"
     },
     "db": {
       "reachable": "Reachable",
@@ -478,6 +548,14 @@
         "db_state": "{{node}}: database state \"{{state}}\"",
         "db_lag": "{{node}}: replication is lagging ({{lag}})"
       }
+    },
+    "acme": {
+      "ok": "Up to date",
+      "action": "Action required",
+      "error": "Error",
+      "valid_to": "Expires on",
+      "renew_at": "Renewal planned",
+      "hint": "See the HTTPS tab of the administration."
     }
   },
   "groups": {
@@ -527,7 +605,14 @@
     "tls_need_https": "Open the portal over HTTPS to enable this option",
     "tls_need_real_cert": "HSTS cannot be used with a self-signed certificate",
     "tls_hsts_needs_redirect": "HSTS needs the HTTPS redirect",
-    "tls_hsts_on": "Disable HSTS before using a self-signed certificate"
+    "tls_hsts_on": "Disable HSTS before using a self-signed certificate",
+    "acme_busy": "Another certificate operation is in progress: try again in a moment.",
+    "acme_names": "Invalid domain name: a full public name is expected, for example portal.example.com (20 names at most).",
+    "acme_url": "The ACME address must start with https://",
+    "acme_ca_cert": "The authority certificate cannot be read (PEM format expected).",
+    "acme_invalid": "Invalid settings: check the ACME address, the e-mail and the names.",
+    "acme_not_configured": "Save the settings first.",
+    "acme_no_order": "No request is waiting for DNS records."
   },
   "shell": {
     "navigation": "Main navigation",

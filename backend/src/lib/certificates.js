@@ -116,6 +116,21 @@ async function generateSelfSigned(names) {
   });
 }
 
+// New key and certificate request for a certification authority (ACME). The
+// names were checked by the caller; no subject: the names are in the extension.
+async function generateKeyAndCsr(names) {
+  return inTempDir(async (dir) => {
+    const keyFile = path.join(dir, 'key.pem');
+    const csrFile = path.join(dir, 'request.der');
+    await run('openssl', [
+      'req', '-new', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-subj', '/',
+      '-addext', `subjectAltName=${names.map((n) => `DNS:${n}`).join(',')}`,
+      '-keyout', keyFile, '-outform', 'DER', '-out', csrFile,
+    ], { timeout: 60000 });
+    return { key: await fs.readFile(keyFile, 'utf8'), csr: await fs.readFile(csrFile) };
+  });
+}
+
 // What the interface shows about a certificate chain
 function describe(certText) {
   const leaf = new X509Certificate(certText);
@@ -130,4 +145,4 @@ function describe(certText) {
   };
 }
 
-module.exports = { fromPem, fromPfx, generateSelfSigned, describe };
+module.exports = { fromPem, fromPfx, generateSelfSigned, generateKeyAndCsr, describe };

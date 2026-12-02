@@ -167,6 +167,19 @@ else
   fi
 fi
 
+# Automatic certificate (ACME): waiting for DNS records, or failed
+ACME=$(sudo docker compose exec -T patroni psql -U postgres -d dashboard -tAc \
+  "SELECT status FROM acme WHERE enabled" 2>/dev/null | tr -d '[:space:]')
+case "$ACME" in
+  idle) ok "Automatic certificate renewal: up to date" ;;
+  pending)
+    err "Automatic certificate renewal: DNS records to create"
+    hint "Administration, HTTPS tab: create the records shown, then click Check" ;;
+  error)
+    err "Automatic certificate renewal failed"
+    hint "Administration, HTTPS tab: read the error, then request the certificate again" ;;
+esac
+
 # ── Last backup ───────────────────────────────────────────────────────────────
 section "Backups"
 # Read from the local PostgreSQL: every node, leader or replica, has the marker

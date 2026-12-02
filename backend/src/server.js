@@ -13,6 +13,7 @@ const path = require('node:path');
 const { pool, migrate, waitForDatabase } = require('./db');
 const { limit } = require('./lib/rate-limit-pg-store');
 const https = require('./lib/https');
+const acme = require('./lib/acme');
 const { serverError } = require('./lib/errors');
 const { checkLocalSession } = require('./auth/middleware');
 const localAdmins = require('./lib/local-admins');
@@ -161,6 +162,7 @@ async function boot() {
   await migrate();
   await localAdmins.bootstrap();
   https.startSync();
+  acme.startRenewal();
 
   app.listen(PORT, () =>
     console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'start', mode: 'http', port: PORT })));

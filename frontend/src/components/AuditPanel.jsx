@@ -43,6 +43,11 @@ function formatDetail(action, detailJson, t) {
   }
   if (action === 'backup.export') return ''
   if (action === 'tls.cert_upload') return d.subject || ''
+  if (action === 'tls.acme_issued' || action === 'tls.acme_settings') return (d.names || []).join(', ')
+  if (action === 'tls.acme_action_required') return (d.records || []).map((r) => r.record).join(', ')
+  if (action === 'tls.acme_reminder' || action === 'tls.acme_expired') return t('audit.detail.acme_days', { count: d.daysLeft })
+  if (action === 'tls.acme_failed') return d.error || ''
+  if (action === 'tls.acme_disabled') return ''
   if (action === 'tls.options') {
     const state = (on) => t(on ? 'audit.detail.on' : 'audit.detail.off')
     const options = t('audit.detail.tls_options', { redirect: state(d.redirect), hsts: state(d.hsts) })
@@ -101,6 +106,13 @@ export default function AuditPanel() {
     'tls.cert_upload': t('audit.actions.tls_cert_upload'),
     'tls.cert_reset': t('audit.actions.tls_cert_reset'),
     'tls.options': t('audit.actions.tls_options'),
+    'tls.acme_settings': t('audit.actions.tls_acme_settings'),
+    'tls.acme_action_required': t('audit.actions.tls_acme_action_required'),
+    'tls.acme_issued': t('audit.actions.tls_acme_issued'),
+    'tls.acme_failed': t('audit.actions.tls_acme_failed'),
+    'tls.acme_reminder': t('audit.actions.tls_acme_reminder'),
+    'tls.acme_expired': t('audit.actions.tls_acme_expired'),
+    'tls.acme_disabled': t('audit.actions.tls_acme_disabled'),
     'auth.local.locked': t('audit.actions.auth_local_locked'),
     'auth.local.recovery_code': t('audit.actions.auth_local_recovery_code'),
     'auth.local.otp_enrolled': t('audit.actions.auth_local_otp_enrolled'),

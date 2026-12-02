@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 import FileInput from './FileInput'
 import { StatusBanner } from './Status'
+import AcmeForm from './AcmeForm'
 
 const labelClass = 'field-label'
 
@@ -22,7 +23,8 @@ export default function TlsForm() {
   return (
     <div className="space-y-5">
       <Certificate tls={tls} onChange={load} />
-      <Upload onChange={load} />
+      <AcmeForm acme={tls.acme} defaultNames={tls.defaultNames} onChange={load} />
+      <Upload acmeOn={Boolean(tls.acme?.enabled)} onChange={load} />
       <Options key={`${tls.redirect}-${tls.hsts}-${tls.port}`} tls={tls} onChange={load} />
     </div>
   )
@@ -60,7 +62,7 @@ function Certificate({ tls, onChange }) {
       {row(t('tls.issuer'), cert.selfSigned ? t('tls.self_signed') : cert.issuer, !cert.selfSigned)}
       {row(t('tls.expires'), date(cert.validTo), false)}
       {cert.source === 'self-signed' && <StatusBanner tone="warning">{t('tls.self_signed_hint')}</StatusBanner>}
-      {cert.source === 'uploaded' && (
+      {cert.source !== 'self-signed' && (
         <button type="button" onClick={reset} className="btn-secondary">
           {t('tls.reset_btn')}
         </button>
@@ -70,7 +72,7 @@ function Certificate({ tls, onChange }) {
   )
 }
 
-function Upload({ onChange }) {
+function Upload({ acmeOn, onChange }) {
   const { t } = useTranslation()
   const [format, setFormat] = useState('pem')
   const [files, setFiles] = useState({})
@@ -112,6 +114,7 @@ function Upload({ onChange }) {
   return (
     <form onSubmit={submit} className="card space-y-4">
       <h2 className="card-title">{t('tls.upload_title')}</h2>
+      {acmeOn && <p className="hint">{t('tls.acme.upload_stops')}</p>}
       <div className="flex flex-wrap gap-4">
         {['pem', 'pfx'].map((value) => (
           <label key={value} className="flex items-center gap-2 min-h-11 text-sm cursor-pointer">

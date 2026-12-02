@@ -70,9 +70,24 @@ export default function Admin() {
     <Shell current={`admin:${tab}`} crumbs={[t('common.admin'), label]}>
       <div className={WIDE_TABS.includes(tab) ? 'max-w-[1120px]' : 'max-w-5xl'}>
         <h1 className="text-2xl font-semibold text-navy-800 mb-6">{label}</h1>
+        {tab !== 'tls' && <AcmeAlert />}
         {content}
       </div>
     </Shell>
+  )
+}
+
+// The automatic certificate waits for the administrator: shown on every screen
+function AcmeAlert() {
+  const { t } = useTranslation()
+  const [acme, setAcme] = useState(null)
+  useEffect(() => { api.getAcme().then(setAcme).catch(() => {}) }, [])
+  if (!acme?.actionRequired) return null
+  return (
+    <StatusBanner tone={acme.status === 'error' ? 'danger' : 'warning'} role="status" className="mb-6">
+      {t(acme.status === 'error' ? 'tls.acme.alert_error' : 'tls.acme.alert_records')}{' '}
+      <Link to="/admin?tab=tls" className="underline font-semibold">{t('tls.acme.alert_link')}</Link>
+    </StatusBanner>
   )
 }
 

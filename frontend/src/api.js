@@ -59,6 +59,11 @@ export const api = {
   setTlsOptions: (options) => request('PUT', '/api/tls/options', options),
   resetCert: () => request('DELETE', '/api/tls/cert'),
   uploadCert: (fd) => request('POST', '/api/tls/cert', fd),
+  getAcme: () => request('GET', '/api/tls/acme'),
+  setAcme: (settings) => request('PUT', '/api/tls/acme', settings),
+  requestAcme: () => request('POST', '/api/tls/acme/request'),
+  verifyAcme: (force = false) => request('POST', '/api/tls/acme/verify', { force }),
+  disableAcme: () => request('DELETE', '/api/tls/acme'),
 
   exportBackup: async () => {
     const res = await fetch('/api/backup/export', { credentials: 'same-origin' })

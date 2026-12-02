@@ -1,6 +1,7 @@
 // End-to-end test of the HTTPS management against a running stack (CI), after
 // local-admins.js. Destructive: never run it on a real installation.
 // Usage: node .github/tests/https.js 127.0.0.1 EMAIL
+// With ACME_DIRECTORY, ACME_CA and DNS_API: also the ACME certificate (Pebble).
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -175,9 +176,87 @@ async function main() {
   assert.equal((await secure('GET', '/api/tls')).data.port, 8443, 'port kept by the server command');
   expect(await secure('PUT', '/api/tls/options', { redirect: false, hsts: false, port: 443 }), 204, 'port restored');
 
+  if (process.env.ACME_DIRECTORY) await acme(secure, served);
+
   expect(await secure('DELETE', '/api/tls/cert'), 204, 'back to the self-signed certificate');
   assert.equal(await served(), initial);
+  if (process.env.ACME_DIRECTORY) {
+    assert.equal((await secure('GET', '/api/tls')).data.acme.enabled, false, 'self-signed certificate stops the ACME renewal');
+  }
   console.log('All HTTPS tests passed');
+}
+
+// ACME against Pebble, the test authority of Let's Encrypt (started by the CI):
+// ACME_DIRECTORY its address, ACME_CA its TLS authority, DNS_API the management
+// address of its DNS server (pebble-challtestsrv)
+async function acme(secure, served) {
+  const dnsApi = (route, body) => fetch(`${process.env.DNS_API}/${route}`, { method: 'POST', body: JSON.stringify(body) })
+    .then((res) => assert.equal(res.status, 200, `DNS server: ${route}`));
+  const publish = async (records, wrong = false) => {
+    for (const { record } of records) await dnsApi('clear-txt', { host: `${record}.` });
+    for (const { record, value } of records) await dnsApi('set-txt', { host: `${record}.`, value: wrong ? `x${value.slice(1)}` : value });
+  };
+  const status = async () => (await secure('GET', '/api/tls')).data;
+  // The authority may still be checking: ask again
+  const verify = async (label) => {
+    for (let i = 0; i < 10; i++) {
+      const res = await secure('POST', '/api/tls/acme/verify', { force: true });
+      if (res.status !== 200 || !res.data.waiting) return expect(res, 200, label).data;
+      await sleep(2000);
+    }
+    throw new Error(`${label}: still waiting`);
+  };
+
+  const names = ['portal.ci.test', '*.ci.test'];
+  const settings = { directoryUrl: process.env.ACME_DIRECTORY, caCert: fs.readFileSync(process.env.ACME_CA, 'utf8'), names };
+  assert.equal(expect(await secure('PUT', '/api/tls/acme', { ...settings, directoryUrl: 'http://pebble:14000/dir' }), 400,
+    'ACME address over HTTP refused').data.code, 'acme_invalid');
+  assert.equal(expect(await secure('PUT', '/api/tls/acme', { ...settings, names: ['192.168.1.10'] }), 400,
+    'IP address refused as a name').data.code, 'acme_names');
+  expect(await secure('PUT', '/api/tls/acme', settings), 204, 'ACME settings saved');
+
+  assert.deepEqual(expect(await secure('POST', '/api/tls/acme/request'), 200, 'certificate requested').data, { issued: false });
+  let state = (await status()).acme;
+  assert.equal(state.status, 'pending');
+  assert.deepEqual(state.records.map((r) => r.record).sort(), ['_acme-challenge.ci.test', '_acme-challenge.portal.ci.test']);
+  assert.ok(!JSON.stringify(state).includes('PRIVATE KEY'), 'no secret in the status');
+  const missing = expect(await secure('POST', '/api/tls/acme/verify', {}), 200, 'records not visible from the portal').data.missing;
+  assert.equal(missing.length, 2);
+
+  const uploaded = await served();
+  await publish(state.records);
+  assert.deepEqual(await verify('DNS records validated by the authority'), { issued: true });
+  const { certificate, acme: issued } = await status();
+  assert.equal(certificate.source, 'acme');
+  assert.match(certificate.issuer, /Pebble/);
+  assert.deepEqual([...certificate.names].sort(), [...names].sort());
+  assert.equal(issued.status, 'idle');
+  assert.ok(issued.renewAt < certificate.validTo);
+  await until('HAProxy serves the ACME certificate', async () => (await served()) !== uploaded);
+  const first = await served();
+
+  // Renew now: new records (the test authority reuses no authorization)
+  expect(await secure('POST', '/api/tls/acme/request'), 200, 'renewal requested');
+  state = (await status()).acme;
+  await publish(state.records);
+  assert.deepEqual(await verify('renewal validated'), { issued: true });
+  await until('HAProxy serves the renewed certificate', async () => (await served()) !== first);
+
+  // A wrong record: refused, shown, the request is dropped
+  expect(await secure('POST', '/api/tls/acme/request'), 200, 'third request');
+  state = (await status()).acme;
+  await publish(state.records, true);
+  const refused = await secure('POST', '/api/tls/acme/verify', { force: true });
+  assert.equal(refused.status, 502, 'wrong record refused');
+  state = (await status()).acme;
+  assert.equal(state.status, 'error');
+  assert.ok(state.lastError);
+  assert.equal(state.actionRequired, true);
+  console.log(`✔ wrong record refused: ${state.lastError}`);
+
+  expect(await secure('DELETE', '/api/tls/acme'), 204, 'automatic renewal stopped');
+  assert.equal((await status()).acme.enabled, false);
+  assert.equal((await status()).certificate.source, 'acme', 'certificate kept');
 }
 
 main().catch((err) => { console.error(err.message); process.exit(1); });

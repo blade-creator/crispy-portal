@@ -21,6 +21,21 @@ function InfoRow({ label, value, mono = false }) {
   )
 }
 
+function AcmeCard({ acme, fmtDate }) {
+  const { t } = useTranslation()
+  const ok = !acme.actionRequired
+  return (
+    <Card title={t('system.card.acme')}>
+      <StatusBadge ok={ok} label={ok ? t('system.acme.ok') : acme.status === 'error' ? t('system.acme.error') : t('system.acme.action')} />
+      <div className="mt-3">
+        <InfoRow label={t('system.acme.valid_to')} value={acme.validTo ? fmtDate(acme.validTo) : null} />
+        <InfoRow label={t('system.acme.renew_at')} value={acme.renewAt ? fmtDate(acme.renewAt) : null} />
+      </div>
+      {!ok && <p className="hint mt-2">{t('system.acme.hint')}</p>}
+    </Card>
+  )
+}
+
 function Card({ title, children }) {
   return (
     <section className="card">
@@ -447,6 +462,8 @@ export default function SystemPanel() {
             {t('system.cve.scan_desc')}
           </p>
         </Card>
+
+        {health.acme && <AcmeCard acme={health.acme} fmtDate={fmtDate} />}
 
       </div>
 

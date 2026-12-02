@@ -207,7 +207,9 @@ Website: [crispyportal.com](https://crispyportal.com) · Contributing:
 
 ## Licence
 
-Crispy Portal (this repository) is free to use and licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0).
+Copyright (C) 2026 blade-creator.
+
+Crispy Portal (this repository) is free to use and licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0): the full text is in [LICENSE](LICENSE).
 
 This means:
 - You can use, modify, and self-host the software freely.

@@ -24,6 +24,11 @@ The version shown by the application comes from `backend/package.json`
 - Secret scan (gitleaks) of the whole history in the continuous integration;
   reviewed false positives are listed in `.gitleaksignore`.
 
+### Fixed
+- `LICENSE` is now the official, unmodified text of the GNU AGPL v3.0 (the
+  licence forbids changing it, and GitHub could not recognise the edited copy);
+  the project's copyright notice moved to the README.
+
 ### Documentation
 - Installation and updates start from the Releases page, with a check of the
   archive's fingerprint.

@@ -92,8 +92,10 @@ start. **Note which node is the leader.**
 
 *All 3 nodes.*
 
-Copy `crispy-portal-X.Y.Z.tar.gz` (the version to install) into the parent folder
-and compare its `sha256sum` with the fingerprint provided. Do not extract it yet.
+Copy `crispy-portal-X.Y.Z.tar.gz` (the version to install, from the
+[Releases](https://github.com/blade-creator/crispy-portal/releases) page) and its
+`.sha256` file into the parent folder, and check it:
+`sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256`. Do not extract it yet.
 Keep the archives of previous versions.
 
 ### Step 3 — Back up

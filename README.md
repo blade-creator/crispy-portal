@@ -116,8 +116,12 @@ Details: [How it works](docs/README.md#how-it-works).
 **Prerequisites:** a Linux server with Docker Engine and Docker Compose v2,
 `curl` and `iproute2`.
 
+Download `crispy-portal-X.Y.Z.tar.gz` and its `.sha256` file from the
+[latest release](https://github.com/blade-creator/crispy-portal/releases/latest), then:
+
 ```bash
-tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy   # or git clone
+sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256   # must print "OK"
+tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy
 sh ops/install.sh init    # asks a few questions, generates secrets, writes .env
 sh ops/install.sh start   # checks the node, starts the stack and follows progress
 ```
@@ -197,7 +201,7 @@ major change → major (2.0.0). History and upgrade notes: [CHANGELOG.md](CHANGE
 ```
 
 Website: [crispyportal.com](https://crispyportal.com) · Contributing:
-[CONTRIBUTING.md](CONTRIBUTING.md)
+[CONTRIBUTING.md](CONTRIBUTING.md) · Reporting a vulnerability: [SECURITY.md](SECURITY.md)
 
 ---
 

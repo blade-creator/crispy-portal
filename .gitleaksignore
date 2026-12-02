@@ -1,0 +1,7 @@
+# gitleaks: findings reviewed and known to be false positives (see the comment on each)
+# type name X509Certificate in code
+dd4abec62dfb576f051937bb2d0dd4805a050535:backend/src/lib/saml-metadata.js:generic-api-key:56
+# import of node:crypto functions
+019c21ff08e90b28a967e1cc2cdd53a34be247aa:backend/src/lib/certificates.js:generic-api-key:7
+# throw-away password of the CI test account
+ba569709e69b3afbc8eb2d738c43a09f5eb77dfc:.github/tests/local-admins.js:generic-api-key:74

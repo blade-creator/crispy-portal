@@ -12,6 +12,20 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## Unreleased
+
+### Added
+- `SECURITY.md`: how to report a vulnerability privately, supported versions,
+  scope.
+- Releases are published automatically when a version tag is pushed: archive,
+  sha256 fingerprint and CHANGELOG notes on the GitHub Releases page.
+- Secret scan (gitleaks) of the whole history in the continuous integration;
+  reviewed false positives are listed in `.gitleaksignore`.
+
+### Documentation
+- Installation and updates start from the Releases page, with a check of the
+  archive's fingerprint.
+
 ## 1.9.3 — 2026-12-02
 
 Second batch of fixes from the SonarQube analysis. Rebuild required (the

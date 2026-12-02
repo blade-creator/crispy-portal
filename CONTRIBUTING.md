@@ -24,6 +24,10 @@ sustainably.
 
 ## How to contribute
 
+### Reporting a security problem
+
+Never in a public issue: follow [SECURITY.md](SECURITY.md).
+
 ### Reporting a bug
 
 Open an issue with:
@@ -93,6 +97,18 @@ In dev mode there is no HAProxy: certificate handling is inactive unless
 3. Use `t('your.key')` in the component (`useTranslation()` hook)
 
 ---
+
+## Releasing a version (maintainer)
+
+1. Raise the version in `backend/package.json` and `frontend/package.json` (and
+   their lock files), and write its section in `CHANGELOG.md`
+   (`## X.Y.Z — date`).
+2. Commit, push, and wait for the CI to pass.
+3. Tag and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+The **Release** workflow then publishes the GitHub Release: the archive
+`crispy-portal-X.Y.Z.tar.gz`, its `.sha256` fingerprint and the CHANGELOG
+section. For a tag that already exists: **Actions → Release → Run workflow**.
 
 ## Code style
 

@@ -64,11 +64,14 @@ Selected by `.env` alone:
 
 ### Getting the files onto the servers
 
-The servers are assumed to be on a separate network. The project is transferred
-as the archive `crispy-portal-X.Y.Z.tar.gz`, where `X.Y.Z` is the version number
-(git is not needed). On each server:
+Each version is published on the
+[Releases](https://github.com/blade-creator/crispy-portal/releases) page as the
+archive `crispy-portal-X.Y.Z.tar.gz`, where `X.Y.Z` is the version number, with
+its fingerprint `crispy-portal-X.Y.Z.tar.gz.sha256`. Git is not needed. Copy both
+files to each server (they may be on a separate network), then:
 
 ```bash
+sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256   # must print "OK"
 tar xzf crispy-portal-X.Y.Z.tar.gz
 cd crispy
 ```

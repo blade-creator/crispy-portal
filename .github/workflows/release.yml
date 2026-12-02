@@ -1,0 +1,78 @@
+name: Release
+
+# Pushing a tag vX.Y.Z publishes the GitHub Release of that version: the archive
+# crispy-portal-X.Y.Z.tar.gz (folder "crispy/", as the documentation expects),
+# its sha256 fingerprint, and the notes of that version taken from CHANGELOG.md.
+# "Run workflow" (Actions tab) does the same for a tag that already exists.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish, for example v1.9.3"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build the archive and the notes
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -eu
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "Not a version tag: $TAG"; exit 1 ;; esac
+          VERSION="${TAG#v}"
+          git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null || { echo "Unknown tag: $TAG"; exit 1; }
+
+          # The tag must point to the version it names
+          FOUND=$(git show "$TAG:backend/package.json" | sed -n 's/^  "version": "\(.*\)",$/\1/p')
+          [ "$FOUND" = "$VERSION" ] || { echo "backend/package.json says $FOUND, not $VERSION"; exit 1; }
+
+          ARCHIVE="crispy-portal-$VERSION.tar.gz"
+          git archive --format=tar.gz --prefix=crispy/ -o "$ARCHIVE" "$TAG"
+          sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          cat "$ARCHIVE.sha256"
+
+          # Section "## X.Y.Z — date" of the CHANGELOG, up to the next version
+          git show "$TAG:CHANGELOG.md" | awk -v v="$VERSION" '
+            index($0, "## " v " ") == 1 { on = 1; next }
+            on && /^## / { exit }
+            on { print }' > notes.md
+          [ -s notes.md ] || { echo "No section for $VERSION in CHANGELOG.md"; exit 1; }
+          {
+            echo
+            echo "### Installation"
+            echo
+            echo "Download \`$ARCHIVE\`, check it with \`sha256sum -c $ARCHIVE.sha256\`, then follow the"
+            echo "[documentation](https://github.com/${GITHUB_REPOSITORY}/blob/$TAG/docs/README.md)."
+            echo "To update an existing installation, read the upgrade notes above and"
+            echo "[Updating](https://github.com/${GITHUB_REPOSITORY}/blob/$TAG/docs/updating.md)."
+          } >> notes.md
+
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Already published: replace the files and the notes
+            gh release upload "$TAG" "$ARCHIVE" "$ARCHIVE.sha256" --clobber
+            gh release edit "$TAG" --title "Crispy Portal $VERSION" --notes-file notes.md
+          else
+            gh release create "$TAG" "$ARCHIVE" "$ARCHIVE.sha256" \
+              --title "Crispy Portal $VERSION" --notes-file notes.md --verify-tag
+          fi

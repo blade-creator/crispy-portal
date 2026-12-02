@@ -91,21 +91,13 @@ major change → major (2.0.0). History and upgrade notes: [CHANGELOG.md](CHANGE
 
 ---
 
-## Editions
-
-| Edition | Availability |
-|---|---|
-| **Crispy Portal Original** | Community edition, free — this repository (AGPL-3.0) |
-| **Crispy Portal Extra** — *Extra Crispy* | Enterprise edition, commercial licence |
-
-The feature split between the two editions is not defined yet.
 Website: [crispyportal.com](https://crispyportal.com)
 
 ---
 
-## Licence — open-core model
+## Licence
 
-**Crispy Portal Original** (this repository) is licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0).
+Crispy Portal (this repository) is free to use and licensed under the **GNU Affero General Public License v3.0** (AGPL-3.0).
 
 This means:
 - You can use, modify, and self-host the software freely.

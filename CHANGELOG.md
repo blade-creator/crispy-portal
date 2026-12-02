@@ -35,6 +35,8 @@ The version shown by the application comes from `backend/package.json`
 ### Documentation
 - Installation and updates start from the Releases page, with a check of the
   archive's fingerprint.
+- README: the offer of a commercial licence is withdrawn; Crispy Portal is
+  distributed under the AGPL-3.0 only.
 
 ## 1.9.3 — 2026-12-02
 

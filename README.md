@@ -216,12 +216,6 @@ This means:
 - If you deploy a **modified** version as a network service, you must publish the modified source code under the same licence.
 - Competitors cannot fork this code and distribute it as a closed-source SaaS without complying with AGPL.
 
-### Commercial / Enterprise licence
-
-If you need to integrate Crispy Portal into a proprietary product, embed it in a SaaS offering, or use it without the AGPL source-publication obligations, a **commercial licence** is available.
-
-Contact: open an issue on this repository.
-
 ### Contributor Licence Agreement (CLA)
 
 Contributors sign the [Contributor Licence Agreement](CLA.md) on their first pull request (one click, through CLA Assistant): they keep the copyright of their work and allow it to be distributed under the AGPL-3.0 and under other licences, including a commercial one. See [CONTRIBUTING.md](CONTRIBUTING.md).

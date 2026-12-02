@@ -16,13 +16,13 @@ OWNER="${POSTGRES_USER:-dashboard}"
 PW="${POSTGRES_PASSWORD}"
 
 # Application role (normally created by bootstrap.users — safety guard)
-if [ "$(psql "$CONN" -tAc "SELECT 1 FROM pg_roles WHERE rolname='${OWNER}'")" != "1" ]; then
+if [[ "$(psql "$CONN" -tAc "SELECT 1 FROM pg_roles WHERE rolname='${OWNER}'")" != "1" ]]; then
   psql "$CONN" -c "CREATE ROLE \"${OWNER}\" LOGIN CREATEDB PASSWORD '${PW}'"
   echo "post_init: role ${OWNER} created"
 fi
 
 # Application database (absent after initdb)
-if [ "$(psql "$CONN" -tAc "SELECT 1 FROM pg_database WHERE datname='${DB}'")" != "1" ]; then
+if [[ "$(psql "$CONN" -tAc "SELECT 1 FROM pg_database WHERE datname='${DB}'")" != "1" ]]; then
   psql "$CONN" -c "CREATE DATABASE \"${DB}\" OWNER \"${OWNER}\""
   echo "post_init: database ${DB} created (owner: ${OWNER})"
 else

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 // <input type="file"> shows its texts in the browser's language, whatever the
 // portal language, and looks like plain text.
 // onChange receives the change event, like a native input.
-export default function FileInput({ accept, onChange, disabled = false, inputRef }) {
+export default function FileInput({ id, accept, onChange, disabled = false, inputRef }) {
   const { t } = useTranslation()
   const [name, setName] = useState('')
 
@@ -20,7 +20,7 @@ export default function FileInput({ accept, onChange, disabled = false, inputRef
         {t('common.choose_file')}
       </span>
       <span className="text-[13px] text-text-muted truncate">{name || t('common.no_file')}</span>
-      <input ref={inputRef} type="file" accept={accept} onChange={handleChange} disabled={disabled} className="sr-only" />
+      <input id={id} ref={inputRef} type="file" accept={accept} onChange={handleChange} disabled={disabled} className="sr-only" />
     </label>
   )
 }

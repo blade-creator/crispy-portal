@@ -54,7 +54,7 @@ router.get('/health', requireAdmin, async (req, res) => {
     result.components.database = {
       ok:         true,
       primary:    !recovery.rows[0].replica,  // false = replica (read-only)
-      migrations: parseInt(migrations.rows[0].n, 10),
+      migrations: Number.parseInt(migrations.rows[0].n, 10),
     };
   } catch (err) {
     result.ok = false;

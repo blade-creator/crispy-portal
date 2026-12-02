@@ -50,14 +50,14 @@ router.post('/cert', certUpload, handle(async (req, res) => {
   }
   await https.install(certificate, req.session.user.email);
   const { subject, validTo } = describe(certificate.cert);
-  log(req.session.user, 'tls.cert_upload', { subject, validTo });
+  void log(req.session.user, 'tls.cert_upload', { subject, validTo });
   res.status(204).end();
 }));
 
 // Back to the self-signed certificate
 router.delete('/cert', handle(async (req, res) => {
   await https.reset();
-  log(req.session.user, 'tls.cert_reset');
+  void log(req.session.user, 'tls.cert_reset');
   res.status(204).end();
 }));
 
@@ -72,7 +72,7 @@ router.put('/options', handle(async (req, res) => {
   const parsed = Options.safeParse(req.body);
   if (!parsed.success) throw new UserError('Invalid options');
   await https.setOptions(parsed.data, { secure: req.secure, pagePort: pagePort(req) });
-  log(req.session.user, 'tls.options', parsed.data);
+  void log(req.session.user, 'tls.options', parsed.data);
   res.status(204).end();
 }));
 

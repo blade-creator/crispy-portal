@@ -26,7 +26,7 @@ const BLACK = '#000000'
 const chosen = (value, formerDefault) =>
   HEX.test(value || '') && value.toLowerCase() !== formerDefault ? value.toLowerCase() : null
 
-const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+const channels = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16))
 
 export function mix(a, b, weightOfA) {
   const [x, y] = [channels(a), channels(b)]

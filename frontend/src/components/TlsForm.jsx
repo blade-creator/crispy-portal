@@ -14,7 +14,7 @@ export default function TlsForm() {
   const [error, setError] = useState('')
 
   const load = () => api.getTls().then((data) => { setTls(data); setError('') }).catch((e) => setError(e.message))
-  useEffect(() => { load() }, [])
+  useEffect(() => { void load() }, [])
 
   const { t } = useTranslation()
   if (!tls) return <p className="hint">{error || t('common.loading')}</p>
@@ -104,8 +104,8 @@ function Upload({ onChange }) {
 
   const picker = (name, label, accept) => (
     <div key={`${name}-${round}`}>
-      <label className={labelClass}>{label}</label>
-      <FileInput accept={accept} onChange={choose(name)} />
+      <label htmlFor={`tls_${name}`} className={labelClass}>{label}</label>
+      <FileInput id={`tls_${name}`} accept={accept} onChange={choose(name)} />
     </div>
   )
 
@@ -128,8 +128,8 @@ function Upload({ onChange }) {
         </>
       ) : picker('pfx', t('tls.pfx_label'), '.pfx,.p12')}
       <div>
-        <label className={labelClass}>{t(format === 'pem' ? 'tls.key_password' : 'tls.pfx_password')}</label>
-        <input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="off"
+        <label htmlFor="tls_passphrase" className={labelClass}>{t(format === 'pem' ? 'tls.key_password' : 'tls.pfx_password')}</label>
+        <input id="tls_passphrase" type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} autoComplete="off"
           className="field" />
       </div>
       {error && <StatusBanner tone="danger" role="alert">{error}</StatusBanner>}

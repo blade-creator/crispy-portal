@@ -51,7 +51,7 @@ async function signIn(req, admin) {
     groups: [], isAdmin: true, local: { id: admin.id, version: admin.session_version },
   };
   await renewSession(req, { user });
-  log(user, 'auth.local.login');
+  void log(user, 'auth.local.login');
 }
 
 function checkNewPassword(password) {
@@ -80,7 +80,7 @@ router.post('/login', handle(async (req, res) => {
   const { email, password } = req.body || {};
   const admin = await admins.checkPassword(email, typeof password === 'string' ? password : '');
   if (!admin) {
-    log(typeof email === 'string' ? email.slice(0, 200) : 'unknown', 'auth.local.failed');
+    void log(typeof email === 'string' ? email.slice(0, 200) : 'unknown', 'auth.local.failed');
     // Same answer for a wrong password, an unknown and a locked account
     return res.status(401).json({ error: 'Incorrect credentials, or account temporarily locked' });
   }
@@ -96,14 +96,14 @@ router.post('/otp', handle(async (req, res) => {
   }
   const method = await admins.checkSecondFactor(admin, req.body?.code);
   if (!method) {
-    log(admin.email, 'auth.local.failed', { step: 'otp' });
+    void log(admin.email, 'auth.local.failed', { step: 'otp' });
     if (await admins.isLocked(admin.id)) {
-      log(admin.email, 'auth.local.locked');
+      void log(admin.email, 'auth.local.locked');
       return res.status(423).json({ error: 'Account temporarily locked' });
     }
     return res.status(401).json({ error: 'Incorrect code' });
   }
-  if (method === 'recovery') log(admin.email, 'auth.local.recovery_code');
+  if (method === 'recovery') void log(admin.email, 'auth.local.recovery_code');
   if (admin.must_change_password) {
     await admins.refundAttempt(admin.id);
     await renewSession(req, pendingState(admin, 'password'));
@@ -137,7 +137,7 @@ router.post('/setup', handle(async (req, res) => {
     : null;
   const recoveryCodes = await admins.enrolTotp(admin, secret, step, newHash);
   await signIn(req, admin);
-  log(admin.email, 'auth.local.otp_enrolled');
+  void log(admin.email, 'auth.local.otp_enrolled');
   res.json({ next: 'done', recoveryCodes });
 }));
 

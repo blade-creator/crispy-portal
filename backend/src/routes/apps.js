@@ -70,7 +70,7 @@ router.post('/', requireAdmin, logoUpload.single('logo'), async (req, res) => {
     );
     const appId = rows[0].id;
     await setGroups(appId, groups);
-    log(req.session.user, 'app.create', { appId, name: data.name });
+    void log(req.session.user, 'app.create', { appId, name: data.name });
     res.status(201).json({ id: appId, ...data, groups });
   } catch (err) {
     serverError(res, err);
@@ -160,7 +160,7 @@ router.put('/bulk', requireAdmin, async (req, res) => {
         }
       }
     });
-    log(req.session.user, 'app.bulk_update', { count: ids.length, fields: Object.keys(set) });
+    void log(req.session.user, 'app.bulk_update', { count: ids.length, fields: Object.keys(set) });
     res.json({ ok: true, updated: ids.length });
   } catch (err) {
     serverError(res, err);
@@ -232,7 +232,7 @@ router.post('/import-csv', requireAdmin, csvUpload.single('file'), async (req, r
     }
   }
 
-  log(req.session.user, 'app.import_csv', { count: imported, errors: errors.length });
+  void log(req.session.user, 'app.import_csv', { count: imported, errors: errors.length });
   res.json({ imported, errors });
 });
 
@@ -246,7 +246,7 @@ router.post('/:id/access', requireAuth, accessLimit, async (req, res) => {
   const id = Number(req.params.id);
   try {
     const { rows } = await pool.query('SELECT name, url FROM apps WHERE id = $1', [id]);
-    if (rows.length) log(req.session.user, 'app.access', { appId: id, name: rows[0].name, url: rows[0].url });
+    if (rows.length) void log(req.session.user, 'app.access', { appId: id, name: rows[0].name, url: rows[0].url });
   } catch (_) {}
   res.status(204).end();
 });
@@ -270,7 +270,7 @@ router.put('/:id', requireAdmin, logoUpload.single('logo'), async (req, res) => 
       [data.name, data.url, data.description, data.logo_url, data.open_new_tab, data.sort_order, data.category_id ?? null, id]
     );
     await setGroups(id, groups);
-    log(req.session.user, 'app.update', { appId: id, name: data.name });
+    void log(req.session.user, 'app.update', { appId: id, name: data.name });
     res.json({ id, ...data, groups });
   } catch (err) {
     serverError(res, err);
@@ -284,7 +284,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
     const { rows } = await pool.query('SELECT name FROM apps WHERE id = $1', [id]);
     if (!rows.length) return res.status(404).json({ error: 'Not found' });
     await pool.query('DELETE FROM apps WHERE id = $1', [id]);
-    log(req.session.user, 'app.delete', { appId: id, name: rows[0].name });
+    void log(req.session.user, 'app.delete', { appId: id, name: rows[0].name });
     res.status(204).end();
   } catch (err) {
     serverError(res, err);

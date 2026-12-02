@@ -36,7 +36,7 @@ async function log(user, action, detail = {}) {
 
 async function sendSyslog(entry) {
   const host = (await getSetting('syslog_host')) || '127.0.0.1';
-  const port = parseInt((await getSetting('syslog_port')) || '514', 10);
+  const port = Number.parseInt((await getSetting('syslog_port')) || '514', 10);
   const proto = (await getSetting('syslog_protocol')) || 'udp';
   const msg = `<134>1 ${entry.ts} dashboard - - - ${JSON.stringify(entry)}`;
   // Connect to the checked address, not the name (no second DNS answer)

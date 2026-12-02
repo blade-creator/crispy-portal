@@ -39,7 +39,7 @@ router.post('/', requireAdmin, express.json(), async (req, res) => {
       'INSERT INTO categories (name, color, sort_order) VALUES ($1, $2, $3) RETURNING id',
       [name, color, sort_order]
     );
-    log(req.session.user, 'category.create', { name });
+    void log(req.session.user, 'category.create', { name });
     res.status(201).json({ id: rows[0].id, name, color, sort_order, app_count: 0 });
   } catch (err) {
     serverError(res, err);
@@ -73,7 +73,7 @@ router.put('/:id', requireAdmin, express.json(), async (req, res) => {
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues.map((i) => i.message).join(', ') });
     const { name, color, sort_order } = parsed.data;
     await pool.query('UPDATE categories SET name=$1, color=$2, sort_order=$3 WHERE id=$4', [name, color, sort_order, id]);
-    log(req.session.user, 'category.update', { id, name });
+    void log(req.session.user, 'category.update', { id, name });
     res.json({ id, name, color, sort_order });
   } catch (err) {
     serverError(res, err);
@@ -88,7 +88,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
     if (!rows.length) return res.status(404).json({ error: 'Not found' });
     await pool.query('UPDATE apps SET category_id = NULL WHERE category_id = $1', [id]);
     await pool.query('DELETE FROM categories WHERE id = $1', [id]);
-    log(req.session.user, 'category.delete', { id, name: rows[0].name });
+    void log(req.session.user, 'category.delete', { id, name: rows[0].name });
     res.status(204).end();
   } catch (err) {
     serverError(res, err);

@@ -71,7 +71,7 @@ app.use('/api', (req, res, next) => {
 });
 
 // ── Session ───────────────────────────────────────────────────────────────────
-const SESSION_MAX_AGE = parseInt(process.env.SESSION_MAX_AGE_HOURS || '8', 10) * 3600_000;
+const SESSION_MAX_AGE = Number.parseInt(process.env.SESSION_MAX_AGE_HOURS || '8', 10) * 3600_000;
 
 app.use(sessionByProtocol({
   createStore: (secure) => new ConnectPgSimple({
@@ -153,7 +153,7 @@ app.use((err, req, res, _next) => {
 });
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
-const PORT = parseInt(process.env.PORT || '3000', 10);
+const PORT = Number.parseInt(process.env.PORT || '3000', 10);
 
 async function boot() {
   await https.ensureLocalCertificate();

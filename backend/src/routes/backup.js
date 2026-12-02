@@ -47,7 +47,7 @@ router.get('/export', requireAdmin, async (req, res) => {
 
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', `attachment; filename="dashboard-backup-${Date.now()}.json.enc"`);
-    log(req.session.user, 'backup.export');
+    void log(req.session.user, 'backup.export');
     res.send(encrypted);
   } catch (err) {
     serverError(res, err);
@@ -149,7 +149,7 @@ router.post('/import', requireAdmin, express.text({ type: '*/*', limit: '50mb' }
       }
     });
 
-    log(req.session.user, 'backup.import', {
+    void log(req.session.user, 'backup.import', {
       appsCount: apps.length,
       categoriesCount: categories.length,
       uploadsCount: uploads.length,

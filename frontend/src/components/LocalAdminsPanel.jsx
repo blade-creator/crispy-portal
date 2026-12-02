@@ -24,11 +24,11 @@ function temporaryPassword() {
   return out
 }
 
-function PasswordInput({ value, onChange }) {
+function PasswordInput({ id, value, onChange }) {
   const { t } = useTranslation()
   return (
     <div className="flex gap-2">
-      <input value={value} onChange={(e) => onChange(e.target.value)} required minLength={MIN_PASSWORD}
+      <input id={id} value={value} onChange={(e) => onChange(e.target.value)} required minLength={MIN_PASSWORD}
         autoComplete="off" className={`${inputClass} tech`} />
       <button type="button" onClick={() => onChange(temporaryPassword())} className="btn-secondary flex-shrink-0">
         {t('local_admins.generate')}
@@ -48,7 +48,7 @@ export default function LocalAdminsPanel() {
   const [busy, setBusy] = useState(false)
 
   const load = () => api.getLocalAdmins().then(setData).catch((e) => setError(e.message))
-  useEffect(() => { load() }, [])
+  useEffect(() => { void load() }, [])
 
   // Runs an action then refreshes the list; returns false if it failed
   const run = async (action) => {
@@ -79,13 +79,13 @@ export default function LocalAdminsPanel() {
 
   const remove = (a) => {
     if (window.confirm(t('local_admins.delete_confirm', { email: a.email }))) {
-      run(() => api.deleteLocalAdmin(a.id)).then((ok) => ok && afterOwnReset(a))
+      void run(() => api.deleteLocalAdmin(a.id)).then((ok) => ok && afterOwnReset(a))
     }
   }
 
   const resetOtp = (a) => {
     if (window.confirm(t('local_admins.reset_otp_confirm', { email: a.email }))) {
-      run(() => api.resetLocalAdminOtp(a.id)).then((ok) => ok && afterOwnReset(a))
+      void run(() => api.resetLocalAdminOtp(a.id)).then((ok) => ok && afterOwnReset(a))
     }
   }
 
@@ -138,8 +138,8 @@ export default function LocalAdminsPanel() {
             </div>
             {resetting?.id === a.id && (
               <form onSubmit={(e) => resetPassword(e, a)} className="mt-4 pt-4 border-t border-border space-y-3">
-                <label className={labelClass}>{t('local_admins.temporary_label', { count: MIN_PASSWORD })}</label>
-                <PasswordInput value={resetting.password} onChange={(password) => setResetting({ id: a.id, password })} />
+                <label htmlFor={`reset_password_${a.id}`} className={labelClass}>{t('local_admins.temporary_label', { count: MIN_PASSWORD })}</label>
+                <PasswordInput id={`reset_password_${a.id}`} value={resetting.password} onChange={(password) => setResetting({ id: a.id, password })} />
                 <div className="flex gap-2">
                   <button type="submit" disabled={busy} className="btn-secondary">{t('common.apply')}</button>
                   <button type="button" onClick={() => setResetting(null)} className="btn-secondary">{t('common.cancel')}</button>
@@ -152,16 +152,16 @@ export default function LocalAdminsPanel() {
         {adding ? (
           <form onSubmit={create} className="card space-y-4">
             <div>
-              <label className={labelClass}>Email</label>
-              <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="off" className={inputClass} />
+              <label htmlFor="new_admin_email" className={labelClass}>Email</label>
+              <input id="new_admin_email" type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="off" className={inputClass} />
             </div>
             <div>
-              <label className={labelClass}>{t('local_admins.name')}</label>
-              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} />
+              <label htmlFor="new_admin_name" className={labelClass}>{t('local_admins.name')}</label>
+              <input id="new_admin_name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} />
             </div>
             <div>
-              <label className={labelClass}>{t('local_admins.temporary_label', { count: MIN_PASSWORD })}</label>
-              <PasswordInput value={form.password} onChange={(password) => setForm({ ...form, password })} />
+              <label htmlFor="new_admin_password" className={labelClass}>{t('local_admins.temporary_label', { count: MIN_PASSWORD })}</label>
+              <PasswordInput id="new_admin_password" value={form.password} onChange={(password) => setForm({ ...form, password })} />
               <p className="hint mt-1.5">{t('local_admins.temporary_hint')}</p>
             </div>
             <div className="flex gap-2">
@@ -192,8 +192,8 @@ function PolicyForm({ policy, limits, busy, onSave }) {
 
   const number = (key, label) => (
     <div>
-      <label className={labelClass}>{label} ({limits[key][0]}–{limits[key][1]})</label>
-      <input type="number" required min={limits[key][0]} max={limits[key][1]} value={form[key]} disabled={!form.enabled}
+      <label htmlFor={`policy_${key}`} className={labelClass}>{label} ({limits[key][0]}–{limits[key][1]})</label>
+      <input id={`policy_${key}`} type="number" required min={limits[key][0]} max={limits[key][1]} value={form[key]} disabled={!form.enabled}
         onChange={(e) => set(key, e.target.value)} className={`${inputClass} !w-40`} />
     </div>
   )

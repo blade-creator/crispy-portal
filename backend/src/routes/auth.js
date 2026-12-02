@@ -69,7 +69,7 @@ async function finalizeLogin(req, res, mode, getProfile) {
   const adminGroups = JSON.parse(s.admin_groups || '[]');
   const isAdmin = computeIsAdmin(profile.groups, adminGroups);
   await renewSession(req, { user: { ...profile, isAdmin }, ...(_idToken ? { idToken: _idToken } : {}) });
-  log(profile, `auth.${mode}.login`);
+  void log(profile, `auth.${mode}.login`);
   res.redirect('/');
 }
 
@@ -84,7 +84,7 @@ router.post('/logout', async (req, res) => {
   } catch (_) {}
   req.session.destroy(() => {
     res.clearCookie(req.sessionCookieName);
-    log(user?.email, 'auth.logout');
+    void log(user?.email, 'auth.logout');
     res.redirect(logoutUrl || '/login');
   });
 });

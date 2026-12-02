@@ -33,6 +33,11 @@ The certificate is stored in the database (private key encrypted with
 `APP_SECRET_KEY`) and each node hands it to its own HAProxy within about
 10 seconds. A node that starts later receives it the same way.
 
+The redirect keeps the name typed by the visitor when the portal knows it (the
+name of `APP_BASE_URL`, the virtual IP, a node address); any other name is sent
+to the name of `APP_BASE_URL`. Without `APP_BASE_URL`, an unknown name is not
+redirected.
+
 If the redirect locks you out: `ops/admin.sh https-redirect off` on any node.
 Browsers that received HSTS keep requiring HTTPS: repair the certificate.
 

@@ -12,7 +12,30 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
-## Unreleased
+## 1.9.2 — 2026-12-02
+
+Fixes from a first SonarQube Cloud analysis. Rebuild required; no database
+migration.
+
+### Security
+- The HTTP → HTTPS redirect only leads to a name the portal knows: the name of
+  `APP_BASE_URL`, the virtual IP, a node address or the machine itself. Any other
+  name sent by the browser is replaced by the name of `APP_BASE_URL` (no redirect
+  without it).
+- Trivy is installed from a fixed release whose fingerprint is checked, by
+  `ops/scan.sh` and by the continuous integration, instead of running an
+  installation script downloaded from its main branch.
+- No more default database password in the code (development only).
+
+### Fixed
+- Failed reloads of the Tiles screen are no longer silent errors in the browser.
+- Copy buttons of the Authentication screen no longer raise an error on a page
+  served over HTTP.
+
+### Accessibility
+- Every field label of the administration screens is linked to its field.
+- The Syslog switch of the Audit screen is a real switch: keyboard and screen
+  readers.
 
 ### Documentation
 - The guides move to a `docs/` folder, one per topic, each with a table of

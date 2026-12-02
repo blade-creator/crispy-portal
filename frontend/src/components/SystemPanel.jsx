@@ -292,7 +292,7 @@ export default function SystemPanel() {
   async function load() {
     try {
       setRefreshing(true)
-      loadCluster()
+      void loadCluster()
       const h = await api.getSystemHealth()
       setHealth(h)
       setError(null)
@@ -304,7 +304,7 @@ export default function SystemPanel() {
     }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { void load() }, [])
 
   if (loading) {
     return (

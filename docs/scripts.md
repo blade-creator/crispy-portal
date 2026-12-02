@@ -229,8 +229,9 @@ ops/scan.sh --fail-on-high  # returns 1 on HIGH/CRITICAL (used by update.sh)
 ```
 
 What the script does:
-1. Installs **Trivy** if missing (official script, into `/usr/local/bin` if
-   writable, otherwise `~/.local/bin`)
+1. Installs **Trivy** if missing: a fixed release (set in the script), whose
+   fingerprint is checked before use, into `/usr/local/bin` if writable,
+   otherwise `~/.local/bin`. A download that does not match is refused
 2. Scans the 4 deployed Docker images (`crispy-portal`, `crispy-portal-patroni`,
    `haproxy`, `etcd`): references read from `docker-compose.yml`, exported with
    `sudo docker save`, then analysed with `trivy image --severity HIGH,CRITICAL`

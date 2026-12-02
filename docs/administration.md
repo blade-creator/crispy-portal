@@ -194,7 +194,9 @@ See [Backup and restore](backup-restore.md) for the complete strategy.
 - **Public HTTPS port**: the port on which browsers reach the portal over HTTPS.
   Keep 443 unless a router or firewall forwards another port (for example 8443)
   to the portal.
-- **Redirect HTTP to HTTPS**: sends visitors to the public HTTPS port. It can
+- **Redirect HTTP to HTTPS**: sends visitors to the public HTTPS port, under
+  the same name when it is one the portal knows (the name of `APP_BASE_URL`, the
+  virtual IP, a node address), otherwise under the name of `APP_BASE_URL`. It can
   only be enabled (or its port changed) from a page open over HTTPS on that port.
   The health checks (`/healthz`, `/readyz`, `/version`) stay on HTTP.
 - **HSTS**: browsers then refuse HTTP for this address for one year. Needs the

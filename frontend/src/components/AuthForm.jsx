@@ -13,7 +13,8 @@ const SAML_FIELDS = [
 ]
 
 function CopyLine({ label, value, copyTitle }) {
-  const copy = () => { try { navigator.clipboard.writeText(value) } catch {} }
+  // The clipboard is missing on a page that is not served over HTTPS
+  const copy = () => { navigator.clipboard?.writeText(value).catch(() => {}) }
   return (
     <div>
       <p className="hint mb-1">{label}</p>
@@ -124,9 +125,9 @@ function SamlImport({ set, t }) {
         <label htmlFor="saml_metadata_url" className="field-label">{t('auth.saml.import_url')}</label>
         <div className="flex gap-2">
           <input id="saml_metadata_url" type="url" value={url} onChange={(e) => setUrl(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (url.trim() && !busy) read({ url: url.trim() }) } }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (url.trim() && !busy) void read({ url: url.trim() }) } }}
             placeholder={t('auth.saml.import_url_placeholder')} className="field flex-1 tech" />
-          <button type="button" disabled={busy || !url.trim()} onClick={() => read({ url: url.trim() })} className="btn-secondary">
+          <button type="button" disabled={busy || !url.trim()} onClick={() => void read({ url: url.trim() })} className="btn-secondary">
             {busy ? t('auth.saml.import_fetching') : t('auth.saml.import_fetch')}
           </button>
         </div>
@@ -167,9 +168,9 @@ function OidcSection({ settings, set, t }) {
       <KeycloakConfig t={t} />
 
       <div>
-        <label className="field-label">Issuer URL</label>
+        <label htmlFor="oidc_issuer" className="field-label">Issuer URL</label>
         <div className="flex gap-2">
-          <input
+          <input id="oidc_issuer"
             type="text"
             value={settings.oidc_issuer || ''}
             onChange={(e) => { set('oidc_issuer', e.target.value); setDiscovered(null) }}
@@ -221,8 +222,8 @@ function OidcSection({ settings, set, t }) {
       )}
 
       <div>
-        <label className="field-label">Client ID</label>
-        <input
+        <label htmlFor="oidc_client_id" className="field-label">Client ID</label>
+        <input id="oidc_client_id"
           type="text"
           value={settings.oidc_client_id || ''}
           onChange={(e) => set('oidc_client_id', e.target.value)}
@@ -232,8 +233,8 @@ function OidcSection({ settings, set, t }) {
       </div>
 
       <div>
-        <label className="field-label">Client Secret</label>
-        <input
+        <label htmlFor="oidc_client_secret" className="field-label">Client Secret</label>
+        <input id="oidc_client_secret"
           type="password"
           value={settings.oidc_client_secret || ''}
           onChange={(e) => set('oidc_client_secret', e.target.value)}
@@ -243,8 +244,8 @@ function OidcSection({ settings, set, t }) {
       </div>
 
       <div>
-        <label className="field-label">{t('auth.additional_scopes_label')}</label>
-        <input
+        <label htmlFor="oidc_scope" className="field-label">{t('auth.additional_scopes_label')}</label>
+        <input id="oidc_scope"
           type="text"
           value={settings.oidc_scope || ''}
           onChange={(e) => set('oidc_scope', e.target.value)}
@@ -257,13 +258,13 @@ function OidcSection({ settings, set, t }) {
       </div>
 
       <div>
-        <label className="field-label">
+        <label htmlFor="oidc_groups_claim" className="field-label">
           {t('auth.groups_claim_label')}
           {discovered?.claims_supported?.includes('groups') && (
             <span className="ml-2 text-ok">{t('auth.groups_claim_available')}</span>
           )}
         </label>
-        <input
+        <input id="oidc_groups_claim"
           type="text"
           value={settings.oidc_groups_claim || ''}
           onChange={(e) => set('oidc_groups_claim', e.target.value)}
@@ -332,9 +333,9 @@ export default function AuthForm() {
             <div className="space-y-4 border-t border-border pt-5">
             {SAML_FIELDS.map(({ key, label, placeholder, multiline }) => (
               <div key={key}>
-                <label className="field-label">{label}</label>
+                <label htmlFor={key} className="field-label">{label}</label>
                 {multiline ? (
-                  <textarea
+                  <textarea id={key}
                     value={settings[key] || ''}
                     onChange={(e) => set(key, e.target.value)}
                     placeholder={placeholder}
@@ -342,7 +343,7 @@ export default function AuthForm() {
                     className="field tech text-xs resize-none"
                   />
                 ) : (
-                  <input
+                  <input id={key}
                     type="text"
                     value={settings[key] || ''}
                     onChange={(e) => set(key, e.target.value)}
@@ -358,8 +359,8 @@ export default function AuthForm() {
       </section>
 
       <section className="card">
-        <label className="field-label">{t('auth.admin_groups_label')}</label>
-        <textarea
+        <label htmlFor="admin_groups" className="field-label">{t('auth.admin_groups_label')}</label>
+        <textarea id="admin_groups"
           value={(JSON.parse(settings.admin_groups || '[]')).join('\n')}
           onChange={(e) => set('admin_groups', JSON.stringify(e.target.value.split('\n').map(s => s.trim()).filter(Boolean)))}
           rows={3}

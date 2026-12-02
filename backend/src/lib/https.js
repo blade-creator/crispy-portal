@@ -92,7 +92,7 @@ const sync = () => serialised(syncNow);
 
 function startSync() {
   const tick = () => sync().catch((err) => logEvent('tls_sync_failed', { error: err.message }));
-  tick();
+  void tick();
   setInterval(tick, SYNC_INTERVAL_MS).unref();
 }
 
@@ -172,6 +172,20 @@ const reset = () => serialised(async () => {
 // Probes (HAProxy, Docker, monitoring) keep answering over HTTP
 const PLAIN_HTTP_PATHS = new Set(['/healthz', '/readyz', '/version', '/api/system/version']);
 
+// The redirect only leads to a name the portal is known by: the name of
+// APP_BASE_URL, the virtual IP, the nodes, or the machine itself. The name the
+// browser sent is kept when it is one of them; otherwise the APP_BASE_URL name
+// is used, or no redirect at all when it is not set.
+function redirectHost(requested, env = process.env) {
+  let canonical = null;
+  try { canonical = new URL(env.APP_BASE_URL).hostname.toLowerCase() || null; } catch {}
+  const known = new Set([canonical, env.VIP_IP, env.NODE_IP, env.NODE1_IP, env.NODE2_IP, env.NODE3_IP,
+    'localhost', '127.0.0.1', '[::1]'].filter(Boolean).map((h) => h.toLowerCase()));
+  const name = String(requested || '').toLowerCase().replace(/:\d+$/, '');
+  for (const host of known) if (host === name) return host;
+  return canonical;
+}
+
 async function httpsPolicy(req, res, next) {
   if (PLAIN_HTTP_PATHS.has(req.path)) return next();
   let options;
@@ -185,14 +199,14 @@ async function httpsPolicy(req, res, next) {
     else if (options.hstsWithdrawn) res.set('Strict-Transport-Security', 'max-age=0');
     return next();
   }
-  const host = String(req.get('host') || '').replace(/:\d+$/, '');
-  if (!options.redirect || !/^([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])$/.test(host)) return next();
+  const target = redirectHost(req.get('host'));
+  if (!options.redirect || !target) return next();
   // 307: not remembered by the browser (the option can be turned off), method kept
   const port = options.port === HTTPS_PORT ? '' : `:${options.port}`;
-  res.redirect(307, `https://${host}${port}${req.originalUrl}`);
+  res.redirect(307, `https://${target}${port}${req.originalUrl}`);
 }
 
 module.exports = {
   ensureLocalCertificate, startSync, sync, storedCertificate, install, reset,
-  getOptions, setOptions, disableRedirect, httpsPolicy,
+  getOptions, setOptions, disableRedirect, httpsPolicy, redirectHost,
 };

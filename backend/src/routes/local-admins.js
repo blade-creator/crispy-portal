@@ -45,7 +45,7 @@ const handle = (fn) => async (req, res) => {
 const onAccount = (action, fn) => handle(async (req, res) => {
   const id = parse(z.coerce.number().int().positive(), req.params.id);
   const { email } = await fn(id, req);
-  log(req.session.user, action, { account: email });
+  void log(req.session.user, action, { account: email });
   res.status(204).end();
 });
 
@@ -55,14 +55,14 @@ router.get('/', handle(async (req, res) => {
 
 router.post('/', handle(async (req, res) => {
   const account = await admins.create(parse(NewAdmin, req.body));
-  log(req.session.user, 'admin.local.create', { account: account.email });
+  void log(req.session.user, 'admin.local.create', { account: account.email });
   res.status(201).json(account);
 }));
 
 router.put('/policy', handle(async (req, res) => {
   const policy = parse(Policy, req.body);
   await admins.setPolicy(policy);
-  log(req.session.user, 'admin.local.policy', policy);
+  void log(req.session.user, 'admin.local.policy', policy);
   res.status(204).end();
 }));
 

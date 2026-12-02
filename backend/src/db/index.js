@@ -7,7 +7,8 @@ const path = require('node:path');
 const MIGRATIONS_DIR = path.join(__dirname, 'migrations');
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://dashboard:dashboard@localhost:5432/dashboard',
+  // Without DATABASE_URL (development): local database, password from PGPASSWORD
+  connectionString: process.env.DATABASE_URL || 'postgresql://dashboard@localhost:5432/dashboard',
   ssl: process.env.PGSSLMODE === 'disable' ? false
      : process.env.PGSSLMODE ? { rejectUnauthorized: process.env.PGSSLMODE !== 'require' }
      : false,

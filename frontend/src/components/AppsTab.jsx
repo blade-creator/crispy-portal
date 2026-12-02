@@ -21,12 +21,16 @@ export default function AppsTab() {
   const csvInputRef = useRef()
 
   const load = async () => {
-    const [a, c] = await Promise.all([api.getApps(), api.getCategories()])
-    setApps(a)
-    setCategories(c)
-    setSelected(new Set())
+    try {
+      const [a, c] = await Promise.all([api.getApps(), api.getCategories()])
+      setApps(a)
+      setCategories(c)
+      setSelected(new Set())
+    } catch (err) {
+      console.error(err)
+    }
   }
-  useEffect(() => { load().catch(console.error) }, [])
+  useEffect(() => { void load() }, [])
 
   const catById = useMemo(() => new Map(categories.map((c) => [String(c.id), c])), [categories])
 
@@ -69,7 +73,7 @@ export default function AppsTab() {
   const del = async (app) => {
     if (!window.confirm(t('apps.delete_confirm', { name: app.name }))) return
     await api.deleteApp(app.id)
-    load()
+    void load()
   }
 
   const move = async (app, dir) => {
@@ -80,7 +84,7 @@ export default function AppsTab() {
     ;[next[idx], next[swap]] = [next[swap], next[idx]]
     const reordered = next.map((a, i) => ({ id: Number(a.id), sort_order: i }))
     await api.reorderApps(reordered)
-    load()
+    void load()
   }
 
   const handleCsv = async (e) => {
@@ -94,7 +98,7 @@ export default function AppsTab() {
       let msg = t('apps.csv_imported', { count: result.imported })
       if (result.errors?.length) msg += t('apps.csv_errors', { count: result.errors.length }) + result.errors.map(er => `line ${er.row}: ${er.message}`).join(' | ')
       setCsvMsg(msg)
-      load()
+      void load()
     } catch (err) {
       setCsvMsg(t('common.error_prefix', { msg: err.message }))
     } finally {
@@ -105,13 +109,13 @@ export default function AppsTab() {
   if (editing === 'new') return (
     <div className="space-y-5 max-w-3xl">
       <button onClick={() => setEditing(null)} className="btn-secondary btn-sm">{t('common.back')}</button>
-      <AppForm onDone={() => { load(); setEditing(null) }} onCancel={() => setEditing(null)} />
+      <AppForm onDone={() => { void load(); setEditing(null) }} onCancel={() => setEditing(null)} />
     </div>
   )
   if (editing) return (
     <div className="space-y-5 max-w-3xl">
       <button onClick={() => setEditing(null)} className="btn-secondary btn-sm">{t('common.back')}</button>
-      <AppForm app={editing} onDone={() => { load(); setEditing(null) }} onCancel={() => setEditing(null)} />
+      <AppForm app={editing} onDone={() => { void load(); setEditing(null) }} onCancel={() => setEditing(null)} />
     </div>
   )
 
@@ -143,7 +147,7 @@ export default function AppsTab() {
         <BulkActionBar
           ids={selectedIds}
           categories={categories}
-          onDone={() => { load(); setBulkMsg('') }}
+          onDone={() => { void load(); setBulkMsg('') }}
           msg={bulkMsg}
           setMsg={setBulkMsg}
         />

@@ -56,7 +56,7 @@ router.put('/', requireAdmin, async (req, res) => {
       const toStore = SENSITIVE_KEYS.has(key) && value ? encrypt(value) : value;
       await setSetting(key, toStore);
     }
-    log(req.session.user, 'settings.update', { keys: Object.keys(parsed.data) });
+    void log(req.session.user, 'settings.update', { keys: Object.keys(parsed.data) });
     res.json({ ok: true });
   } catch (err) {
     serverError(res, err);
@@ -138,7 +138,7 @@ router.post('/logo', requireAdmin, logoUpload.single('logo'), async (req, res) =
   try {
     const logoPath = await saveUpload(req.file.buffer, req.file.mimetype);
     await setSetting('site_logo_path', logoPath);
-    log(req.session.user, 'settings.logo_upload', { path: logoPath });
+    void log(req.session.user, 'settings.logo_upload', { path: logoPath });
     res.json({ path: logoPath });
   } catch (err) {
     serverError(res, err);
@@ -160,7 +160,7 @@ router.post('/background', requireAdmin, bgUpload.single('background'), async (r
     const bgPath = await saveUpload(buffer, mime);
     await setSetting('site_bg_image_path', bgPath);
     await setSetting('site_bg_type', 'image');
-    log(req.session.user, 'settings.background_upload', { path: bgPath, originalSize: req.file.size });
+    void log(req.session.user, 'settings.background_upload', { path: bgPath, originalSize: req.file.size });
     res.json({ path: bgPath });
   } catch (err) {
     serverError(res, err);

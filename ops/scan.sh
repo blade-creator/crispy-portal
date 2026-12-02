@@ -81,11 +81,28 @@ section "Checking Trivy"
 INSTALL_DIR=/usr/local/bin
 [ -w "$INSTALL_DIR" ] || INSTALL_DIR="$HOME/.local/bin"
 PATH="$PATH:$HOME/.local/bin"
+# A fixed release whose fingerprint is checked: never run a script downloaded
+# from a branch. To update: change the version and both fingerprints
+# (trivy_<version>_checksums.txt of the release).
+TRIVY_VERSION=0.76.2
 if ! command -v trivy >/dev/null 2>&1; then
-  echo "Trivy not found — installing into ${INSTALL_DIR}…"
-  if mkdir -p "$INSTALL_DIR" && curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh -o "$WORK/install.sh"; then
-    # TMPDIR: the installer leaves its download directory behind
-    TMPDIR="$WORK" sh "$WORK/install.sh" -b "$INSTALL_DIR" >"$WORK/install.log" 2>&1 || tail -5 "$WORK/install.log"
+  case "$(uname -m)" in
+    x86_64)  TRIVY_ARCH=64bit; TRIVY_SHA256=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf ;;
+    aarch64) TRIVY_ARCH=ARM64; TRIVY_SHA256=ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3 ;;
+    *)       TRIVY_ARCH= ;;
+  esac
+  echo "Trivy not found — installing ${TRIVY_VERSION} into ${INSTALL_DIR}…"
+  TRIVY_TGZ="$WORK/trivy.tar.gz"
+  if [ -z "$TRIVY_ARCH" ]; then
+    echo "  Unsupported processor: $(uname -m)"
+  elif mkdir -p "$INSTALL_DIR" \
+    && curl -sSfL --proto '=https' --tlsv1.2 -o "$TRIVY_TGZ" \
+         "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-${TRIVY_ARCH}.tar.gz"; then
+    if echo "${TRIVY_SHA256}  ${TRIVY_TGZ}" | sha256sum -c - >/dev/null 2>&1; then
+      tar xzf "$TRIVY_TGZ" -C "$INSTALL_DIR" trivy
+    else
+      echo "  Downloaded file rejected: its fingerprint does not match"
+    fi
   fi
 fi
 HAS_TRIVY=0

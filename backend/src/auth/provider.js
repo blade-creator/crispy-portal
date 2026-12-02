@@ -9,7 +9,7 @@
  */
 
 class AuthProvider {
-  buildLoginRedirect(_req) { throw new Error('Not implemented'); }
+  async buildLoginRedirect(_req) { throw new Error('Not implemented'); }
   handleCallback(_req) { return Promise.reject(new Error('Not implemented')); }
   buildLogoutUrl(_req) { return null; }
 }

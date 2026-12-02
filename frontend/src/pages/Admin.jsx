@@ -85,7 +85,7 @@ function CategoriesTab() {
   const [err, setErr] = useState('')
 
   const load = () => api.getCategories().then(setCats).catch(console.error)
-  useEffect(() => { load() }, [])
+  useEffect(() => { void load() }, [])
 
   const startNew = () => { setForm({ name: '', color: '#6366f1' }); setEditing('new'); setErr('') }
   const startEdit = (c) => { setForm({ name: c.name, color: c.color }); setEditing(c); setErr('') }
@@ -106,7 +106,7 @@ function CategoriesTab() {
 
   const del = async (cat) => {
     if (!window.confirm(t('categories.delete_confirm', { name: cat.name }))) return
-    await api.deleteCategory(cat.id); load()
+    await api.deleteCategory(cat.id); void load()
   }
 
   const move = async (idx, dir) => {
@@ -115,7 +115,7 @@ function CategoriesTab() {
     if (swap < 0 || swap >= next.length) return
     ;[next[idx], next[swap]] = [next[swap], next[idx]]
     const reordered = next.map((c, i) => ({ id: c.id, sort_order: i }))
-    await api.reorderCategories(reordered); load()
+    await api.reorderCategories(reordered); void load()
   }
 
   if (editing) return (

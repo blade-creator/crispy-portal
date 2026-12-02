@@ -171,23 +171,28 @@ export default function AuditPanel() {
       <section className="card space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="card-title">{t('audit.syslog_title')}</h2>
-          <label className="flex items-center gap-3 cursor-pointer">
-            <span className="text-sm">{syslog.syslog_enabled === '1' ? t('audit.syslog_enabled') : t('audit.syslog_disabled')}</span>
-            <div
+          <div className="flex items-center gap-3">
+            <span className="text-sm" aria-hidden="true">{syslog.syslog_enabled === '1' ? t('audit.syslog_enabled') : t('audit.syslog_disabled')}</span>
+            {/* A real switch: reachable with the keyboard and announced as on or off */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={syslog.syslog_enabled === '1'}
+              aria-label={t('audit.syslog_title')}
               onClick={() => setSyslog(s => ({ ...s, syslog_enabled: s.syslog_enabled === '1' ? '0' : '1' }))}
               data-on={syslog.syslog_enabled === '1'}
               className="switch cursor-pointer"
             >
               <span />
-            </div>
-          </label>
+            </button>
+          </div>
         </div>
 
         {syslog.syslog_enabled === '1' && (
           <div className="grid grid-cols-3 gap-4">
             <div className="col-span-2">
-              <label className="field-label">{t('audit.host')}</label>
-              <input
+              <label htmlFor="syslog_host" className="field-label">{t('audit.host')}</label>
+              <input id="syslog_host"
                 type="text"
                 value={syslog.syslog_host}
                 onChange={e => setSyslog(s => ({ ...s, syslog_host: e.target.value }))}
@@ -196,8 +201,8 @@ export default function AuditPanel() {
               />
             </div>
             <div>
-              <label className="field-label">{t('audit.port')}</label>
-              <input
+              <label htmlFor="syslog_port" className="field-label">{t('audit.port')}</label>
+              <input id="syslog_port"
                 type="number"
                 value={syslog.syslog_port}
                 onChange={e => setSyslog(s => ({ ...s, syslog_port: e.target.value }))}
@@ -206,8 +211,8 @@ export default function AuditPanel() {
               />
             </div>
             <div>
-              <label className="field-label">{t('audit.protocol')}</label>
-              <select
+              <label htmlFor="syslog_protocol" className="field-label">{t('audit.protocol')}</label>
+              <select id="syslog_protocol"
                 value={syslog.syslog_protocol}
                 onChange={e => setSyslog(s => ({ ...s, syslog_protocol: e.target.value }))}
                 className="field"

@@ -88,7 +88,10 @@ yourself** at your domain host (ACME `dns-01` challenge):
    the record itself. If your network uses an internal DNS that differs from the
    public one, it may never see it: click **Ask the authority anyway**.
 4. The authority checks the record from the Internet and delivers the certificate.
-   HAProxy uses it on every node within about 10 seconds.
+   HAProxy uses it on every node within about 10 seconds, without a restart.
+   A browser that still has a connection open may show the previous certificate
+   for a short while (Firefox keeps connections longer than Chrome): reload, or
+   close and reopen the browser.
 
 The values are valid for about 7 days (the date is shown). After that, the
 portal asks for new values: create the new record instead.
@@ -135,7 +138,10 @@ another port to port 443 of the portal (for example 8443 → `<VIP_IP>:443`), th
   container on every node (`sudo docker compose up -d --force-recreate app`), and
   declare the callback URLs with the port on the identity provider. Without the
   port, SSO sends the browser back to port 443. The HTTP → HTTPS redirect is a
-  separate setting (**Public HTTPS port**);
+  separate setting (**Public HTTPS port**). It answers on port 80 of the portal:
+  it only works for visitors if port 80 is forwarded too (for example
+  8080 → `<VIP_IP>:80`, then `http://<name>:8080/` leads to
+  `https://<name>:8443/`);
 - if the other application sends **HSTS** for the same name (or a parent domain
   does), browsers apply it to every port: the portal then needs a certificate
   they trust, or another name.
@@ -156,6 +162,8 @@ managed on the proxy; nothing to upload in the portal.
 | Everyone is locked out after enabling the redirect | `ops/admin.sh https-redirect off` on any node. |
 | Automatic certificate: "No TXT record found", or "Incorrect TXT record" | The record is missing, has a typo, or has not reached the public DNS yet. Check with `dig TXT _acme-challenge.<name> @1.1.1.1`, then **Request the certificate** again (the values change). |
 | Automatic certificate: "Cannot resolve" or timeout | The node cannot reach the authority over HTTPS: allow outgoing HTTPS to it (for Let's Encrypt, `acme-v02.api.letsencrypt.org`). An outgoing proxy is not supported yet. |
+| `http://` address does not answer, while `https://` works | Port 80 of the portal is not reachable: forward it too (firewall, DNAT), as for port 443. |
+| Automatic certificate installed, but one browser still shows the old certificate or an error | It reuses a connection opened before the change: reload the page, or close and reopen the browser. |
 | Automatic certificate: "rate limit" | Too many failed attempts at Let's Encrypt: wait the time given in the message, and use **Let's Encrypt (test)** to try. |
 
 More in [Troubleshooting](troubleshooting.md).

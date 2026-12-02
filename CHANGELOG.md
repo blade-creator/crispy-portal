@@ -38,7 +38,8 @@ Automatic certificate from Let's Encrypt or another ACME authority. Usual update
     expiry), `tls.acme_expired`, `tls.acme_issued`, `tls.acme_failed`.
   - Own ACME client (RFC 8555) built on Node.js and openssl: no new dependency.
     Tested in the continuous integration against Pebble, the test authority of
-    Let's Encrypt.
+    Let's Encrypt, and on a 3-node cluster with Let's Encrypt (TXT record created
+    by hand, certificate installed on every node, HTTPS published on port 8443).
 - `SECURITY.md`: how to report a vulnerability privately, supported versions,
   scope.
 - Releases are published automatically when a version tag is pushed: archive,

@@ -4,6 +4,10 @@
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![CI](https://github.com/blade-creator/crispy-portal/actions/workflows/ci.yml/badge.svg)](https://github.com/blade-creator/crispy-portal/actions)
+[![Quality gate](https://sonarcloud.io/api/project_badges/quality_gate?project=blade-creator_crispy-portal&token=75a726ddb68d53e7e9b5c37be1f676f31adf34ad)](https://sonarcloud.io/summary/new_code?id=blade-creator_crispy-portal)
+[![Security](https://sonarcloud.io/api/project_badges/measure?project=blade-creator_crispy-portal&metric=security_rating&token=75a726ddb68d53e7e9b5c37be1f676f31adf34ad)](https://sonarcloud.io/summary/new_code?id=blade-creator_crispy-portal)
+[![Reliability](https://sonarcloud.io/api/project_badges/measure?project=blade-creator_crispy-portal&metric=reliability_rating&token=75a726ddb68d53e7e9b5c37be1f676f31adf34ad)](https://sonarcloud.io/summary/new_code?id=blade-creator_crispy-portal)
+[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=blade-creator_crispy-portal&metric=sqale_rating&token=75a726ddb68d53e7e9b5c37be1f676f31adf34ad)](https://sonarcloud.io/summary/new_code?id=blade-creator_crispy-portal)
 
 **One sign-in, all your applications.** Crispy Portal is a self-hosted
 application portal: your users sign in once with your identity provider (OIDC or

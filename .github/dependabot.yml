@@ -60,6 +60,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Patroni 3.x requires ydiff < 1.5: remove this rule when moving to Patroni 4
+      - dependency-name: "ydiff"
+        versions: [">=1.5"]
     schedule:
       interval: "weekly"
       day: "monday"

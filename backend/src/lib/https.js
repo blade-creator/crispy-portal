@@ -190,7 +190,7 @@ function redirectHost(requested, env = process.env) {
 // a full address ("GET http://other/…") must not choose where the browser goes
 function redirectPath(url) {
   let parsed;
-  try { parsed = new URL(String(url || '/'), 'http://portal.invalid'); } catch { return '/'; }
+  try { parsed = new URL(String(url || '/'), 'https://portal.invalid'); } catch { return '/'; }
   const path = `${parsed.pathname}${parsed.search}`;
   return /^\/(?!\/)/.test(path) ? path : '/';
 }

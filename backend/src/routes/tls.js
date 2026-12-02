@@ -111,7 +111,8 @@ const AcmeSettings = z.object({
 router.put('/acme', handle(async (req, res) => {
   const parsed = AcmeSettings.safeParse(req.body);
   if (!parsed.success) throw new UserError('Invalid settings', 400, 'acme_invalid');
-  const settings = { ...parsed.data, eab: parsed.data.eab && { ...parsed.data.eab, hmacKey: parsed.data.eab.hmacKey.replace(/=+$/, '') } };
+  // The key is read as base64url, which ignores a trailing "=" padding
+  const settings = parsed.data;
   await acme.configure(settings, req.session.user.email);
   void log(req.session.user, 'tls.acme_settings', {
     directoryUrl: settings.directoryUrl, names: settings.names, eab: Boolean(settings.eab), caCert: Boolean(settings.caCert),

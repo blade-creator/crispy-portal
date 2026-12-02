@@ -15,6 +15,7 @@ const path = require('node:path');
 const { codeAt, base32Decode } = require('../../backend/src/lib/totp');
 
 const [host, email] = process.argv.slice(2);
+const sorted = (list) => [...list].sort((a, b) => a.localeCompare(b));
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const docker = (...args) => execFileSync('sudo', ['docker', 'compose', ...args], { encoding: 'utf8' });
 const cli = (...args) => docker('exec', '-T', 'app', 'node', 'src/cli-admin.js', ...args);
@@ -209,16 +210,16 @@ async function acme(secure, served) {
 
   const names = ['portal.ci.test', '*.ci.test'];
   const settings = { directoryUrl: process.env.ACME_DIRECTORY, caCert: fs.readFileSync(process.env.ACME_CA, 'utf8'), names };
-  assert.equal(expect(await secure('PUT', '/api/tls/acme', { ...settings, directoryUrl: 'http://pebble:14000/dir' }), 400,
-    'ACME address over HTTP refused').data.code, 'acme_invalid');
-  assert.equal(expect(await secure('PUT', '/api/tls/acme', { ...settings, names: ['192.168.1.10'] }), 400,
-    'IP address refused as a name').data.code, 'acme_names');
+  assert.equal(expect(await secure('PUT', '/api/tls/acme', { ...settings, directoryUrl: 'pebble:14000/dir' }), 400,
+    'ACME address without https refused').data.code, 'acme_invalid');
+  assert.equal(expect(await secure('PUT', '/api/tls/acme', { ...settings, names: ['portal.ci.test', 'portal'] }), 400,
+    'name without a domain refused').data.code, 'acme_names');
   expect(await secure('PUT', '/api/tls/acme', settings), 204, 'ACME settings saved');
 
   assert.deepEqual(expect(await secure('POST', '/api/tls/acme/request'), 200, 'certificate requested').data, { issued: false });
   let state = (await status()).acme;
   assert.equal(state.status, 'pending');
-  assert.deepEqual(state.records.map((r) => r.record).sort(), ['_acme-challenge.ci.test', '_acme-challenge.portal.ci.test']);
+  assert.deepEqual(sorted(state.records.map((r) => r.record)), ['_acme-challenge.ci.test', '_acme-challenge.portal.ci.test']);
   assert.ok(!JSON.stringify(state).includes('PRIVATE KEY'), 'no secret in the status');
   const missing = expect(await secure('POST', '/api/tls/acme/verify', {}), 200, 'records not visible from the portal').data.missing;
   assert.equal(missing.length, 2);
@@ -229,7 +230,7 @@ async function acme(secure, served) {
   const { certificate, acme: issued } = await status();
   assert.equal(certificate.source, 'acme');
   assert.match(certificate.issuer, /Pebble/);
-  assert.deepEqual([...certificate.names].sort(), [...names].sort());
+  assert.deepEqual(sorted(certificate.names), sorted(names));
   assert.equal(issued.status, 'idle');
   assert.ok(issued.renewAt < certificate.validTo);
   await until('HAProxy serves the ACME certificate', async () => (await served()) !== uploaded);

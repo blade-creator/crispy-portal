@@ -21,7 +21,7 @@ migration.
 - The HTTP → HTTPS redirect only leads to a name the portal knows: the name of
   `APP_BASE_URL`, the virtual IP, a node address or the machine itself. Any other
   name sent by the browser is replaced by the name of `APP_BASE_URL` (no redirect
-  without it).
+  without it). Only the path and the query of the request are kept.
 - Trivy is installed from a fixed release whose fingerprint is checked, by
   `ops/scan.sh` and by the continuous integration, instead of running an
   installation script downloaded from its main branch.

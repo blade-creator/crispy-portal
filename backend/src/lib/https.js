@@ -186,6 +186,15 @@ function redirectHost(requested, env = process.env) {
   return canonical;
 }
 
+// Only the path and the query of the request are kept: a request line written as
+// a full address ("GET http://other/…") must not choose where the browser goes
+function redirectPath(url) {
+  let parsed;
+  try { parsed = new URL(String(url || '/'), 'http://portal.invalid'); } catch { return '/'; }
+  const path = `${parsed.pathname}${parsed.search}`;
+  return /^\/(?!\/)/.test(path) ? path : '/';
+}
+
 async function httpsPolicy(req, res, next) {
   if (PLAIN_HTTP_PATHS.has(req.path)) return next();
   let options;
@@ -203,10 +212,10 @@ async function httpsPolicy(req, res, next) {
   if (!options.redirect || !target) return next();
   // 307: not remembered by the browser (the option can be turned off), method kept
   const port = options.port === HTTPS_PORT ? '' : `:${options.port}`;
-  res.redirect(307, `https://${target}${port}${req.originalUrl}`);
+  res.redirect(307, `https://${target}${port}${redirectPath(req.originalUrl)}`);
 }
 
 module.exports = {
   ensureLocalCertificate, startSync, sync, storedCertificate, install, reset,
-  getOptions, setOptions, disableRedirect, httpsPolicy, redirectHost,
+  getOptions, setOptions, disableRedirect, httpsPolicy, redirectHost, redirectPath,
 };

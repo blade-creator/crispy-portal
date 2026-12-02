@@ -23,6 +23,9 @@ The version shown by the application comes from `backend/package.json`
   CLA Assistant on their first pull request.
 - Secret scan (gitleaks) of the whole history in the continuous integration;
   reviewed false positives are listed in `.gitleaksignore`.
+- Issue forms: bug report (version, deployment, sign-in method, logs with a
+  reminder to remove secrets) and idea; security problems are sent to private
+  reporting.
 
 ### Fixed
 - `LICENSE` is now the official, unmodified text of the GNU AGPL v3.0 (the

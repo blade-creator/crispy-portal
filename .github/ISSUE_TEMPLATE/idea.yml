@@ -1,0 +1,39 @@
+name: 💡 Idea or feature request
+description: Suggest an improvement or a new feature.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the suggestion. Please check the
+        [Roadmap](https://github.com/blade-creator/crispy-portal#roadmap) and the
+        open issues first: your idea may already be planned or discussed.
+
+  - type: textarea
+    id: need
+    attributes:
+      label: The need
+      description: What are you trying to do, and what prevents you from doing it today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: The solution you imagine
+      description: How it could work, from the point of view of a user or an administrator.
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds
+      description: What you do today instead, or other solutions you considered.
+
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - No, just suggesting
+        - Yes, I could send a pull request
+        - I could help test it

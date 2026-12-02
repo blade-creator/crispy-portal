@@ -1,0 +1,90 @@
+name: 🐞 Bug report
+description: Something does not work as the documentation says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a problem.
+
+        **A security problem?** Do not open an issue: use
+        [private reporting](https://github.com/blade-creator/crispy-portal/security/advisories/new).
+
+        Before you start, `sudo ops/doctor.sh` and the
+        [troubleshooting guide](https://github.com/blade-creator/crispy-portal/blob/main/docs/troubleshooting.md)
+        often point to the cause.
+
+  - type: input
+    id: version
+    attributes:
+      label: Crispy Portal version
+      description: Shown in Administration → System.
+      placeholder: "1.9.3"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options:
+        - One node
+        - Three-node cluster
+    validations:
+      required: true
+
+  - type: dropdown
+    id: sign-in
+    attributes:
+      label: Sign-in method involved
+      options:
+        - Not related to sign-in
+        - OIDC
+        - SAML
+        - Local account
+    validations:
+      required: true
+
+  - type: input
+    id: idp
+    attributes:
+      label: Identity provider and server
+      description: For example "Keycloak 26, Debian 13, Docker 28". Leave empty if not relevant.
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. …
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened instead
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or ops/doctor.sh output
+      description: |
+        For example `sudo docker compose logs --tail=100 app`.
+        **Remove passwords, secrets, tokens, certificates, e-mail addresses and
+        public IP addresses before pasting.**
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I am on the latest released version, or I checked that the problem is still there in it.
+          required: true
+        - label: I removed passwords, secrets and personal data from what I pasted.
+          required: true

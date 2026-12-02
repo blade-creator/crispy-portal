@@ -231,6 +231,9 @@ describes the node it ran on. Details: [`ops/scan.sh`](scripts.md#opsscansh--cve
   above.
 - **Docker image**: bump the tag + the digest in `Dockerfile` or
   `docker-compose.yml` (search for `@sha256:`), then update as above.
+- **Patroni or one of its Python dependencies**: exact versions and their
+  fingerprints are in `ha/patroni-requirements.txt` (Dependabot proposes the
+  updates). Rebuild and test the image on one node before the others.
 - A vulnerability **with no published fix** appears in an orange box in the
   **System** screen: assess your exposure and scan again regularly.
 - See https://nvd.nist.gov/vuln for the details of a CVE.

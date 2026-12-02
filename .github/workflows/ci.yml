@@ -21,11 +21,11 @@ jobs:
 
       - name: Audit backend
         working-directory: backend
-        run: npm ci && npm audit --omit=dev --audit-level=high
+        run: npm ci --ignore-scripts && npm audit --omit=dev --audit-level=high
 
       - name: Audit frontend
         working-directory: frontend
-        run: npm ci && npm audit --omit=dev --audit-level=high
+        run: npm ci --ignore-scripts && npm audit --omit=dev --audit-level=high
 
   build-and-scan:
     name: Build + Trivy scan

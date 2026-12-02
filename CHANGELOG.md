@@ -12,6 +12,19 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.9.3 — 2026-12-02
+
+Second batch of fixes from the SonarQube analysis. Rebuild required (the
+database image changes); no database migration.
+
+### Security
+- Patroni and its Python dependencies are installed at exact versions, each file
+  checked against its fingerprint (`ha/patroni-requirements.txt`), pre-built
+  packages only except the two published as sources alone. The versions are the
+  ones already running (Patroni 3.3.11). Dependabot proposes their updates.
+- `npm` no longer runs the installation scripts of dependencies, in the image
+  and in the continuous integration.
+
 ## 1.9.2 — 2026-12-02
 
 Fixes from a first SonarQube Cloud analysis. Rebuild required; no database

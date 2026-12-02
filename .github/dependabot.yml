@@ -51,6 +51,32 @@ updates:
           - "minor"
           - "patch"
 
+  # ── Patroni (Python, image of the database) ───────────────────────────────
+  # Exact versions with fingerprints (ha/patroni-requirements.txt): Dependabot
+  # proposes the new versions with their fingerprints; test the image on one
+  # node before the others.
+  - package-ecosystem: "pip"
+    directory: "/ha"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "08:00"
+    open-pull-requests-limit: 5
+    labels:
+      - "deps"
+      - "patroni"
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      non-breaking:
+        applies-to: version-updates
+        update-types:
+          - "minor"
+          - "patch"
+
   # ── GitHub Actions updates ───────────────────────────────────────────────
   - package-ecosystem: "github-actions"
     directory: "/"

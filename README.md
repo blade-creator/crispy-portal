@@ -222,4 +222,4 @@ Contact: open an issue on this repository.
 
 ### Contributor Licence Agreement (CLA)
 
-By submitting a pull request you agree that your contribution is made under the same licence terms and that the copyright holder retains the right to distribute the work under any licence (including a commercial one). See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+Contributors sign the [Contributor Licence Agreement](CLA.md) on their first pull request (one click, through CLA Assistant): they keep the copyright of their work and allow it to be distributed under the AGPL-3.0 and under other licences, including a commercial one. See [CONTRIBUTING.md](CONTRIBUTING.md).

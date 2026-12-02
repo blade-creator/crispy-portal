@@ -19,6 +19,8 @@ The version shown by the application comes from `backend/package.json`
   scope.
 - Releases are published automatically when a version tag is pushed: archive,
   sha256 fingerprint and CHANGELOG notes on the GitHub Releases page.
+- `CLA.md`: the Contributor Licence Agreement that contributors sign through
+  CLA Assistant on their first pull request.
 - Secret scan (gitleaks) of the whole history in the continuous integration;
   reviewed false positives are listed in `.gitleaksignore`.
 

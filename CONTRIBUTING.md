@@ -4,21 +4,15 @@ Thank you for your interest in contributing.
 
 ## Contributor Licence Agreement (CLA)
 
-**By submitting a pull request or any other contribution to this repository,
-you agree to the following:**
+Before your first pull request can be merged, you sign the
+[Contributor Licence Agreement](CLA.md). A bot (CLA Assistant) posts a link on
+the pull request: signing takes one click with your GitHub account, and covers
+all your later contributions.
 
-1. You grant the copyright holder (blade-creator) a perpetual, worldwide,
-   non-exclusive, royalty-free licence to use, reproduce, modify, distribute,
-   sublicence, and otherwise exploit your contribution under any licence,
-   including proprietary and commercial licences.
-2. You confirm that you have the right to grant this licence (i.e. you are the
-   original author or have the necessary permissions).
-3. Your contribution remains available to all users under the AGPL-3.0 licence
-   of the Community Edition.
-
-This CLA is necessary to preserve the dual-licence model (AGPL community +
-commercial enterprise) and to allow the project to continue being developed
-sustainably.
+In short: you keep the copyright of your work; you allow the maintainer to
+distribute it under the project's licence (AGPL-3.0) and under other licences,
+including commercial ones; and you confirm that you have the right to contribute
+it. Your contribution stays available to everyone under the AGPL-3.0.
 
 ---
 

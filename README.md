@@ -1,78 +1,180 @@
 # Crispy Portal
 
-<img width="1376" height="768" alt="Crispy-portal-HD" src="https://github.com/user-attachments/assets/9e96bfde-0acc-4083-a969-e2693c5b0d8e" />
+<img width="1376" height="768" alt="Crispy Portal" src="https://github.com/user-attachments/assets/9e96bfde-0acc-4083-a969-e2693c5b0d8e" />
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![CI](https://github.com/blade-creator/crispy-portal/actions/workflows/ci.yml/badge.svg)](https://github.com/blade-creator/crispy-portal/actions)
 
-A self-hosted application portal with SSO authentication (OIDC/SAML), tile management, and a PostgreSQL HA backend via Patroni. Designed for internal platform teams who need a central app launcher secured by their existing identity provider.
+**One sign-in, all your applications.** Crispy Portal is a self-hosted
+application portal: your users sign in once with your identity provider (OIDC or
+SAML) and find, on a single page, the tiles of the internal tools they are
+allowed to use. It runs on one server, or on three for high availability.
+
+---
+
+## Why Crispy Portal
+
+Internal teams end up with dozens of web tools — monitoring, hypervisors, Git,
+wiki, ticketing — spread across bookmarks and wiki pages. Crispy Portal gives
+them one address, behind the identity provider you already run (Keycloak, Entra
+ID, Authentik…): each user only sees the tiles of their groups, administrators
+manage everything from the browser, and every access is recorded.
+
+It is built for infrastructure teams: plain Docker Compose, no external service,
+a PostgreSQL cluster that survives the loss of a server, and shell scripts for
+the day-to-day operations (diagnosis, backup, update, vulnerability scan).
 
 ---
 
 ## Features
 
-- **SSO authentication** — OIDC (Keycloak, Authentik, Entra ID…) and SAML 2.0
-- **Local administrator accounts** — emergency access without SSO, mandatory two-step verification (TOTP), recovery codes, brute-force protection
-- **Tile management** — add, reorder, categorise shortcuts with logos and group-based access control; bulk actions and CSV import; per-user favorites
-- **Bilingual UI** — English/French language switcher (EN by default)
-- **High availability** — 3-node Patroni/etcd cluster + keepalived VIP (optional), with a firewall for the cluster ports
-- **HTTPS** — certificate (PEM or PFX) uploaded in the web interface and applied to every node without restart, optional redirect and HSTS; or an external reverse proxy
-- **Ops tooling** — `ops/doctor.sh`, `ops/backup.sh`, `ops/restore.sh`, `ops/admin.sh`, `ops/scan.sh` (Trivy + npm audit), `ops/update.sh` with automatic rollback
-- **Audit log** — every login, tile access, and admin action is recorded; optional Syslog forwarding
-- **Config backup/restore** — encrypted JSON export/import (AES-256 via `APP_SECRET_KEY`)
+**For users**
+- One page with the tiles they are allowed to use, search, category filters and
+  personal favorites
+- English and French interface
+
+**Authentication**
+- **OIDC** (with discovery) and **SAML 2.0**: import of the identity provider's
+  metadata (address or file), the portal's own SAML metadata, values to declare
+  on the IdP shown with copy buttons
+- Admin rights given by SSO groups
+- **Local administrator accounts** for when SSO is down: mandatory two-step
+  verification (TOTP), recovery codes, brute-force protection
+
+**Administration in the browser**
+- Tiles: logos, categories, visibility by group, bulk actions, CSV import
+- Appearance: name, logo, brand colours, page background, welcome banner, sign-in
+  page — with a live preview; colours are adjusted to stay readable
+- **HTTPS**: upload a certificate (PEM or PFX), applied to every node without
+  restart; HTTP → HTTPS redirect and HSTS; works on another port than 443 or
+  behind a reverse proxy
+- Audit log of sign-ins, tile accesses and admin actions, with Syslog forwarding
+- Encrypted configuration export and import
+- **System** screen: cluster state, versions, last backup, vulnerabilities found
+
+**Operations**
+- **High availability** on 3 nodes: Patroni + etcd for PostgreSQL, HAProxy, a
+  virtual IP with keepalived (or your load balancer), firewall for the cluster ports
+- Guided installation (`ops/install.sh`), full diagnosis (`ops/doctor.sh`),
+  backups and restore tests, CVE scan (Trivy + npm audit), update with automatic
+  rollback — see the [script reference](docs/scripts.md)
+
+---
+
+## Screenshots
+
+**Home page of a user** — the tiles they are allowed to use, favorites and category filters.
+
+<img width="1863" height="949" alt="Home page with the application tiles" src="https://github.com/user-attachments/assets/0291f0b7-46ed-4d7c-81cd-23b4d42df4c2" />
+
+**System screen** — cluster state, versions, backups and vulnerabilities.
+
+<img width="1857" height="945" alt="System screen of the administration" src="https://github.com/user-attachments/assets/31a1b16f-45cb-4462-a4b7-0cb911eb36a2" />
+
+**Appearance screen** — name, logo, brand colours and banner, with a live preview.
+
+<img width="1859" height="947" alt="Appearance screen of the administration" src="https://github.com/user-attachments/assets/89c4aad6-5474-4220-a7e9-99ceab4a65b0" />
+
+---
+
+## Architecture
+
+The same `docker-compose.yml` runs on every server; the `.env` file decides
+between one node and three. Each node runs four containers:
+
+```mermaid
+flowchart LR
+    U([Users]) --> VIP["Virtual IP<br/>(keepalived or load balancer)"]
+    IdP(["Identity provider<br/>OIDC / SAML"]) -.- U
+    VIP --> H
+    subgraph nodes["Each of the 3 nodes"]
+        H["HAProxy<br/>:80 / :443"] --> A["app<br/>Node.js + React"]
+        A --> H
+        H --> P[("Patroni<br/>PostgreSQL 16")]
+        P --- E["etcd"]
+    end
+```
+
+- HAProxy is the only entry point: it balances the web traffic across the
+  application of the 3 nodes and sends the database connections to the current
+  PostgreSQL primary.
+- Patroni replicates PostgreSQL and elects a new primary through etcd when a node
+  is lost (quorum 2 out of 3).
+- In standalone mode the same containers run on one server, so moving to three
+  nodes changes nothing in the application.
+
+Details: [How it works](docs/README.md#how-it-works).
 
 ---
 
 ## Quick start (standalone, single node)
 
-### Prerequisites
-
-- Docker Engine + Docker Compose v2
-- `curl` and `iproute2` on the host (used by `ops/install.sh`)
-
-### 1. Configure
+**Prerequisites:** a Linux server with Docker Engine and Docker Compose v2,
+`curl` and `iproute2`.
 
 ```bash
+tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy   # or git clone
 sh ops/install.sh init    # asks a few questions, generates secrets, writes .env
-```
-
-### 2. Start
-
-```bash
 sh ops/install.sh start   # checks the node, starts the stack and follows progress
 ```
 
-For a 3-node cluster, answer `3`, copy the generated `cluster.env` to the other
-nodes and run `sh ops/install.sh join cluster.env` there. Nodes can be started in
-any order. See [DEPLOYMENT.md](DEPLOYMENT.md).
+Then open `http://<NODE_IP>` (or `https://`, self-signed at first). Sign in the
+first time at `http://<NODE_IP>/debug-admin` with `ADMIN_BOOTSTRAP_EMAIL` /
+`ADMIN_BOOTSTRAP_PASSWORD` from `.env`: you will choose a new password and set up
+two-step verification, then configure SSO.
 
-### 3. Access
-
-Open `http://<NODE_IP>` (or `https://`, self-signed at first) in your browser.
-
-On first access, if no SSO is configured, use the emergency local login:
-`http://<NODE_IP>/debug-admin`
-
-The first sign-in uses `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` from
-`.env`, then asks for a new password and sets up two-step verification
-(authenticator app).
-
----
-
-## Versions
-
-`MAJOR.MINOR.PATCH`: small change → patch (1.0.1), medium change → minor (1.1.0),
-major change → major (2.0.0). History and upgrade notes: [CHANGELOG.md](CHANGELOG.md).
+For three nodes, answer `3` to `init`, copy the generated `cluster.env` to the
+other nodes and run `sh ops/install.sh join cluster.env` there: see
+[Cluster installation](docs/install-cluster.md).
 
 ---
 
 ## Documentation
 
-| Guide | Description |
-|-------|-------------|
-| [DEPLOYMENT.md](DEPLOYMENT.md) | Full install guide: standalone + 3-node HA, `.env` reference, TLS, NSX-T |
-| [OPERATIONS.md](OPERATIONS.md) | Day-to-day operations: backups, CVE scanning, updates, troubleshooting |
-| [ADMINISTRATION.md](ADMINISTRATION.md) | Web UI guide: SSO config, tiles, appearance, audit |
+| Guide | What you will find |
+|-------|--------------------|
+| [Documentation index](docs/README.md) | How it works, and where to look |
+| [Standalone installation](docs/install-standalone.md) | One server, `.env` reference, first login |
+| [Cluster installation](docs/install-cluster.md) | Three servers, virtual IP, firewall, failover test |
+| [HTTPS](docs/https.md) | Your certificate, another port, reverse proxy |
+| [Administration](docs/administration.md) | The web interface: SSO, tiles, appearance, local accounts… |
+| [Updating](docs/updating.md) | New versions, cluster update step by step, CVEs |
+| [Backup and restore](docs/backup-restore.md) | Backups, restore tests, restore |
+| [Troubleshooting](docs/troubleshooting.md) | Diagnosis, symptoms and fixes, cluster runbook |
+| [Script reference](docs/scripts.md) | Every `ops/` script and its options |
+
+---
+
+## Tested with
+
+What has actually been validated — the rest should work but has not been tested
+yet:
+
+| Area | Validated |
+|---|---|
+| Identity provider | Keycloak, with OIDC and with SAML |
+| Deployment | Standalone, and a 3-node cluster with keepalived |
+| Updates | Rolling update of a 3-node cluster, one node at a time |
+| HTTPS | Uploaded certificate, HTTPS on a port other than 443 |
+
+Feedback on Entra ID, Authentik, Okta or ADFS is welcome: open an issue.
+
+---
+
+## Roadmap
+
+Ideas being considered, without dates:
+
+- SAML: signed authentication requests
+- Automatic certificate renewal (ACME / Let's Encrypt)
+- A simpler update procedure
+
+---
+
+## Versions
+
+`MAJOR.MINOR.PATCH`: small change → patch (1.0.1), new feature → minor (1.1.0),
+major change → major (2.0.0). History and upgrade notes: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -82,26 +184,18 @@ major change → major (2.0.0). History and upgrade notes: [CHANGELOG.md](CHANGE
 .
 ├── backend/          Node.js / Express API
 ├── frontend/         React 18 / Vite / Tailwind CSS v4
+├── docs/             Documentation
 ├── ha/               Patroni, HAProxy, keepalived config templates
-├── ops/              Shell scripts (backup, restore, scan, update, doctor…)
+├── ops/              Shell scripts (install, doctor, backup, restore, scan, update…)
 ├── docker-compose.yml
 ├── Dockerfile
 └── .env.example
 ```
 
+Website: [crispyportal.com](https://crispyportal.com) · Contributing:
+[CONTRIBUTING.md](CONTRIBUTING.md)
+
 ---
-
-Website: [crispyportal.com](https://crispyportal.com)
-
----
-
-##SCREENSHOTS
-
-<img width="1863" height="949" alt="image" src="https://github.com/user-attachments/assets/0291f0b7-46ed-4d7c-81cd-23b4d42df4c2" />
-<img width="1857" height="945" alt="image" src="https://github.com/user-attachments/assets/31a1b16f-45cb-4462-a4b7-0cb911eb36a2" />
-<img width="1859" height="947" alt="image" src="https://github.com/user-attachments/assets/89c4aad6-5474-4220-a7e9-99ceab4a65b0" />
-
-
 
 ## Licence
 

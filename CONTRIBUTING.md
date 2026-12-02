@@ -83,6 +83,7 @@ In dev mode there is no HAProxy: certificate handling is inactive unless
 | `frontend/src/components/` | Reusable UI components |
 | `frontend/src/locales/` | i18n catalogs (en.json, fr.json) |
 | `ops/` | Shell scripts for backup, scan, update, doctor |
+| `docs/` | User and operator documentation (index: `docs/README.md`) |
 | `ha/` | Patroni / HAProxy / keepalived config templates |
 
 ### Adding a translation string

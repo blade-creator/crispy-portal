@@ -1,7 +1,7 @@
 #!/bin/sh
 # ops/update.sh — Safe update of Crispy Portal with automatic rollback.
 # Flow: check-env → backup → build → up → wait for readyz → rollback if KO
-# Standalone only. For a cluster, follow DEPLOYMENT.md (one node at a time,
+# Standalone only. For a cluster, follow docs/updating.md (one node at a time,
 # replicas first, leader last).
 # Usage: ops/update.sh [--skip-scan] [--yes]
 set -u

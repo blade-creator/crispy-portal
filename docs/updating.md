@@ -1,0 +1,289 @@
+# Updating
+
+How to install a new version of the portal, act on security alerts (CVE) and
+upgrade etcd. The version history and the upgrade notes of each version are in
+[CHANGELOG.md](../CHANGELOG.md): read them before updating.
+
+## Contents
+
+- [Updating a standalone installation](#updating-a-standalone-installation)
+- [Updating a cluster](#updating-a-cluster)
+  - [Step 1 — Note the roles](#step-1--note-the-roles)
+  - [Step 2 — Copy the new archive](#step-2--copy-the-new-archive)
+  - [Step 3 — Back up](#step-3--back-up)
+  - [Steps 4, 5 and 7 — Update a node](#steps-4-5-and-7--update-a-node)
+  - [Step 6 — Switch the leader role](#step-6--switch-the-leader-role)
+  - [Step 8 — Check everything](#step-8--check-everything)
+  - [Rollback](#rollback)
+  - [Moving to the assistant's keepalived configuration](#moving-to-the-assistants-keepalived-configuration)
+- [Security alerts (CVE)](#security-alerts-cve)
+  - [Scan for vulnerabilities](#scan-for-vulnerabilities)
+  - [What to do about a HIGH/CRITICAL vulnerability?](#what-to-do-about-a-highcritical-vulnerability)
+- [Upgrading etcd 3.5 → 3.6](#upgrading-etcd-35--36)
+  - [Standalone (1 node)](#standalone-1-node)
+  - [High availability (3 nodes)](#high-availability-3-nodes)
+
+---
+
+## Updating a standalone installation
+
+```bash
+sudo ops/update.sh
+```
+
+This script:
+1. Validates `.env`
+2. Runs a CVE scan (optional — can be skipped with `--skip-scan`)
+3. **Backs up** the database automatically before anything else
+4. Rebuilds and redeploys the containers
+5. Checks that the app answers after deployment
+6. **Rolls back automatically** if it does not answer within 5 minutes
+7. Runs the smoke tests: if one fails, it stops in error and prints the rollback
+   command (no automatic rollback: the new version may already have changed the database)
+
+Details of each step: [`ops/update.sh`](scripts.md#opsupdatesh--safe-update-with-automatic-rollback).
+
+> **In HA mode (3 nodes)**, do not use `update.sh`: its check goes through the
+> local HAProxy, which can answer thanks to another node even if this one has
+> failed. Follow [Updating a cluster](#updating-a-cluster) below.
+
+## Updating a cluster
+
+One node at a time.
+
+> 🛑 **Never stop 2 nodes at the same time.** With a single node left, etcd loses
+> quorum: the database becomes read-only and the application stops working.
+> **Never use `down -v`**: it erases the node's data.
+
+**Order: both replicas first, the leader last**, after moving the leader role. The
+order depends on the database role, not on the VRRP priority or the virtual IP.
+Expect writes to be interrupted for a few seconds during the switchover.
+
+| Step | Where to run it |
+|---|---|
+| 1. Note the roles | any node |
+| 2. Copy the new archive | **all 3 nodes** |
+| 3. Back up | **the leader** |
+| 4. Update | **replica A**, then check |
+| 5. Update | **replica B**, then check |
+| 6. Switch the leader role | a node already updated |
+| 7. Update | **the former leader**, then check |
+| 8. Check everything | any node and the web interface |
+
+> **During the update**, as long as the nodes do not all run the same version, a
+> page of the web interface may display incompletely: the load balancer mixes files
+> from the old and the new interface. Reload the page. To check one specific node,
+> open `http://<NODE_IP>:3000`.
+
+> Commands run "from the parent folder" start from the folder that **contains**
+> `crispy/` (for example `/opt/portal/`).
+
+### Step 1 — Note the roles
+
+*Any node, in `crispy/`.*
+
+```bash
+sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
+```
+Expected: 1 `Leader` and 2 `Replica` `streaming`, zero lag. Otherwise, do not
+start. **Note which node is the leader.**
+
+### Step 2 — Copy the new archive
+
+*All 3 nodes.*
+
+Copy `crispy-portal-X.Y.Z.tar.gz` (the version to install) into the parent folder
+and compare its `sha256sum` with the fingerprint provided. Do not extract it yet.
+Keep the archives of previous versions.
+
+### Step 3 — Back up
+
+*The leader, in `crispy/`.*
+
+```bash
+sh ops/backup.sh
+```
+Also export the configuration from the web interface (**Backup** screen).
+
+### Steps 4, 5 and 7 — Update a node
+
+*One node at a time.*
+
+**a. Restore point** — from the parent folder (the archive contains secrets):
+
+```bash
+(umask 077; tar czf before-update.tar.gz crispy)
+sudo docker tag crispy-portal:latest crispy-portal:previous
+sudo docker tag crispy-portal-patroni:latest crispy-portal-patroni:previous
+```
+
+**b. Deploy the new code** — from the parent folder (`.env` and `backups/` are
+kept):
+
+```bash
+tar xzf crispy-portal-X.Y.Z.tar.gz        # replace X.Y.Z
+cd crispy
+chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh   # HAProxy runs unprivileged
+sh ops/check-env.sh .env
+sudo docker compose ps
+```
+
+> 🛑 `docker compose ps` must **list the running containers**. An empty list means
+> the Docker project name has changed: do not continue, the stack would start with
+> empty volumes. If `.env` contains `COMPOSE_PROJECT_NAME`, that line must be
+> kept: the data volumes carry that name.
+
+**c. Build, then restart** — in `crispy/`:
+
+```bash
+sudo docker compose build                # while the node is still running
+sudo docker compose down                 # WITHOUT -v
+sudo docker compose up -d
+```
+
+**d. Check before moving to the next node** — on the updated node:
+
+```bash
+sh ops/install.sh status
+sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
+```
+⏳ **Wait a little before concluding.** After the restart, the node needs some time
+to come back: just after `up -d`, `status` can report it as not ready, and
+`patronictl` may not show the final state yet. Run the two commands again until the
+result is the expected one. If it still is not after several minutes, look at the
+logs (`sudo docker compose logs --tail=50`).
+
+Expected: all 3 nodes ready, 1 Leader and 2 Replica `streaming`. Otherwise, do not
+continue.
+
+### Step 6 — Switch the leader role
+
+*A node already updated.* Do this after both replicas, before touching the former
+leader.
+
+```bash
+# Choose a node that is already updated (interactive questions)
+sudo docker compose exec patroni patronictl -c /tmp/patroni.yml switchover
+```
+Check with `list`, then perform step 7 on the former leader.
+
+### Step 8 — Check everything
+
+- `sh ops/smoke.sh http://<VIP_IP>`;
+- **Cluster** card of the **System** screen: "Operational";
+- sign in, display and edit a tile.
+
+### Rollback
+
+*On the affected node.*
+
+```bash
+cd crispy && sudo docker compose down              # WITHOUT -v
+cd .. && tar xzf before-update.tar.gz              # restores the previous folder
+sudo docker tag crispy-portal:previous crispy-portal:latest
+sudo docker tag crispy-portal-patroni:previous crispy-portal-patroni:latest
+cd crispy && sudo docker compose up -d             # without --build
+```
+> If the new version changed the database schema (`migration_applied` message in
+> the application logs), going back to the previous code is not enough: the backup
+> must be restored as well (see [Backup and restore](backup-restore.md)).
+
+### Moving to the assistant's keepalived configuration
+
+Only for a cluster whose keepalived was configured by hand, before the assistant
+existed. Do it once, **after** the 3 nodes have been updated.
+
+1. Generate a value (`openssl rand -hex 4`) and add the same
+   `VRRP_AUTH_PASS=…` line to the `.env` of the 3 nodes.
+2. On the **two nodes that do not hold** the virtual IP:
+   `sudo systemctl stop keepalived`.
+3. On the node that holds it: `sh ops/install.sh vip` (short interruption of the
+   IP).
+4. Then run the same command on the other two.
+5. Check that **only one** node holds the IP: `ip -br a show <interface>`.
+
+The new configuration communicates in unicast: as long as the nodes do not share
+the same one, several of them may hold the IP.
+
+## Security alerts (CVE)
+
+### Scan for vulnerabilities
+
+```bash
+ops/scan.sh
+# Output: prioritised list of HIGH/CRITICAL CVEs for exactly what is deployed
+```
+
+The scan covers the Docker images and the npm dependencies. It uses **Trivy**
+(installed automatically if missing) and `npm audit` (run in a Node container if
+npm is not installed on the host). It can be run from any node: the result is
+saved on the primary and shown by the **System** screen of the whole cluster. It
+describes the node it ran on. Details: [`ops/scan.sh`](scripts.md#opsscansh--cve-scan).
+
+### What to do about a HIGH/CRITICAL vulnerability?
+
+> ⚠ **Check compatibility and test the build before any update.** A newer version
+> of a package or image can break the application, especially across a major
+> version change. Back up first (`ops/backup.sh`).
+
+- **npm dependency** (backend or frontend): `npm update <package>` in the relevant
+  directory, check the build (`sudo docker compose build app`), then update as
+  above.
+- **Docker image**: bump the tag + the digest in `Dockerfile` or
+  `docker-compose.yml` (search for `@sha256:`), then update as above.
+- A vulnerability **with no published fix** appears in an orange box in the
+  **System** screen: assess your exposure and scan again regularly.
+- See https://nvd.nist.gov/vuln for the details of a CVE.
+
+> If the repository is hosted on GitHub: **Dependabot** (`.github/dependabot.yml`)
+> automatically opens pull requests to update dependencies. Continuous integration
+> checks that nothing breaks before you merge.
+
+## Upgrading etcd 3.5 → 3.6
+
+Do this once, on an installation running 3.5 (**3.5.32 at least**, an etcd
+requirement). Once **all** members run 3.6, going back requires restoring the copy
+taken before the upgrade.
+
+### Standalone (1 node)
+
+Expect a short interruption: without etcd, Patroni switches the database to
+read-only.
+
+```bash
+sh ops/backup.sh
+sudo docker compose pull etcd
+
+# Cold copy of the etcd data
+sudo docker compose stop etcd
+sudo docker run --rm --volumes-from "$(sudo docker compose ps -aq etcd)" \
+  -v "$PWD/backups:/b" alpine:3 tar czf /b/etcd-pre-3.6.tar.gz -C /etcd-data .
+
+sudo docker compose up -d etcd
+sudo docker compose exec -T etcd etcdctl endpoint status -w table
+sudo docker compose up -d --build
+sh ops/smoke.sh http://localhost
+```
+
+**Rollback**: restore the previous etcd `image:` line in `docker-compose.yml`,
+then:
+
+```bash
+sudo docker compose stop etcd
+sudo docker run --rm --volumes-from "$(sudo docker compose ps -aq etcd)" \
+  -v "$PWD/backups:/b" alpine:3 \
+  sh -c 'test -s /b/etcd-pre-3.6.tar.gz && rm -rf /etcd-data/* && tar xzf /b/etcd-pre-3.6.tar.gz -C /etcd-data'
+sudo docker compose up -d etcd
+```
+
+### High availability (3 nodes)
+
+1. Check that all 3 members are healthy.
+2. Save a snapshot on the leader:
+   `etcdctl snapshot save /etcd-data/pre-3.6.db`, then copy it out of the
+   container with `docker compose cp`.
+3. **One node at a time**: `sudo docker compose up -d etcd`, then wait until all
+   3 members are healthy before moving to the next one.
+
+As long as one member remains on 3.5, the cluster runs as 3.5 and returning to the
+previous image remains possible.

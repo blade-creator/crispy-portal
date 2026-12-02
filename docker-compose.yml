@@ -5,7 +5,7 @@
 #                      and list them in ETCD_INITIAL_CLUSTER / PATRONI_ETCD3_HOSTS
 #
 # Command: docker compose up -d --build
-# See DEPLOYMENT.md for .env values per mode.
+# See docs/install-standalone.md and docs/install-cluster.md for .env values per mode.
 
 # Startup order only: no service waits for another to be "healthy". In a cluster,
 # health depends on the other nodes, which may start much later; every service

@@ -12,6 +12,19 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## Unreleased
+
+### Documentation
+- The guides move to a `docs/` folder, one per topic, each with a table of
+  contents: [index](docs/README.md), standalone installation, cluster
+  installation, HTTPS, administration, updating, backup and restore,
+  troubleshooting, and the `ops/` script reference. `DEPLOYMENT.md`,
+  `OPERATIONS.md` and `ADMINISTRATION.md` are replaced by these files.
+- The administration guide follows the new interface (side menu, screens) and
+  the Audit screen shows the last 500 actions.
+- New README: why the portal, features, screenshots, architecture diagram,
+  tested environments and roadmap.
+
 ## 1.9.1 — 2026-12-02
 
 SAML fix. Rebuild required; no database migration.

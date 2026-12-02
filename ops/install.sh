@@ -383,7 +383,7 @@ cmd_check() {
     VOLUMES=$($DOCKER volume ls -q 2>/dev/null | grep "^${PROJECT}_" || true)
     if [ -z "$RUNNING" ] && [ -n "$VOLUMES" ]; then
       warn "Data from a previous installation exists: $(echo $VOLUMES)"
-      info "After a failed first deployment or a new configuration, see DEPLOYMENT.md"
+      info "After a failed first deployment or a new configuration, see docs/install-cluster.md"
       info "(\"If a first deployment fails\") before starting."
     fi
   else

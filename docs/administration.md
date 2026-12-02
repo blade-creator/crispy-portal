@@ -1,23 +1,45 @@
-# Administration Guide — Crispy Portal
+# Administration (web interface)
 
-This guide covers day-to-day use of the web interface. For server installation and
-operations, see `DEPLOYMENT.md`.
+This guide covers day-to-day use of the web interface. For the server side, see
+the [documentation index](README.md).
 
 Admin access is reserved for users whose SSO groups include one of the configured
-**admin groups**, and for the **local accounts** (section 9). The administration
-panel opens from its icon in the top bar (route `/admin`).
+**admin groups**, and for the [local accounts](#local-accounts). The
+administration screens are listed in the **Administration** group of the side
+menu (route `/admin`).
 
-## The portal (all users)
+## Contents
 
-- **All** and **Favorites** tabs: the star shown when hovering a tile adds it to
-  the user's own favorites.
-- Language switcher **EN / FR** (English by default).
+- [The portal (all users)](#the-portal-all-users)
+- [Authentication (SSO)](#authentication-sso)
+  - [OIDC (Keycloak, Azure AD, Okta…)](#oidc-keycloak-azure-ad-okta)
+  - [SAML 2.0](#saml-20)
+  - [Admin groups](#admin-groups)
+- [Tiles](#tiles)
+- [Categories](#categories)
+- [Appearance](#appearance)
+- [Backup](#backup)
+- [HTTPS / Certificate](#https--certificate)
+- [Audit](#audit)
+- [System](#system)
+- [Local accounts](#local-accounts)
+- [Troubleshooting](#troubleshooting)
 
 ---
 
-## 1. Authentication (SSO)
+## The portal (all users)
 
-**Authentication** tab. Choose **OIDC** or **SAML** mode.
+- **My applications**: the tiles the user is allowed to see, with a welcome
+  banner, a search field and category filters.
+- **Favorites**: the star on a tile adds it to the user's own favorites.
+- Language switcher **EN / FR** in the top bar (English by default).
+- The user's name and the sign-out button are at the bottom of the side menu.
+
+---
+
+## Authentication (SSO)
+
+**Authentication** screen. Choose **OIDC** or **SAML** mode.
 
 ### OIDC (Keycloak, Azure AD, Okta…)
 
@@ -88,12 +110,12 @@ link-local and cloud metadata addresses. Private network addresses are allowed.
 
 ---
 
-## 2. Tiles (shortcuts)
+## Tiles
 
-**Tiles** tab.
+**Tiles** screen.
 
 - **Add / edit**: name, URL, description, logo (URL **or** uploaded file ≤ 5 MB),
-  open in a new tab, category.
+  open in a new tab, category (optional).
 - **Visibility by group**: with no group assigned → visible to **all**
   authenticated users. With one or more groups → visible to their members only.
   Filtering is done **on the server**: a forbidden tile never appears in the
@@ -112,17 +134,17 @@ Administrators see **all** tiles, regardless of group rules.
 
 ---
 
-## 3. Categories
+## Categories
 
-**Categories** tab (or while editing a tile). Each category has a name, a colour
+**Categories** screen (or while editing a tile). Each category has a name, a colour
 and a position. Tiles without a category are grouped under "General". Deleting a
 category does not delete its tiles (they move back to "General").
 
 ---
 
-## 4. Appearance
+## Appearance
 
-**Appearance** tab, with a preview. Without any setting, the portal follows its
+**Appearance** screen, with a preview. Without any setting, the portal follows its
 own design.
 
 - **Identity**: portal name, logo (≤ 5 MB), size of the logos on the tiles.
@@ -139,14 +161,14 @@ own design.
 
 Texts left empty are shown in the visitor's language.
 
-Tiles take the colour of their category (**Categories** tab); a category left at
+Tiles take the colour of their category (**Categories** screen); a category left at
 its initial colour gets one of the portal's own tints.
 
 ---
 
-## 5. Backup
+## Backup
 
-**Backup** tab:
+**Backup** screen:
 
 - **Export**: downloads the encrypted configuration (`.json.enc`).
 - **Import**: replaces the whole current configuration. The same `APP_SECRET_KEY`
@@ -155,13 +177,13 @@ its initial colour gets one of the portal's own tints.
 The export contains neither the local accounts nor the audit log. The HTTPS
 certificate is not exported and an import does not change the HTTPS options.
 
-See `DEPLOYMENT.md`, section "Backup and restore", for the complete strategy.
+See [Backup and restore](backup-restore.md) for the complete strategy.
 
 ---
 
-## 6. HTTPS / Certificate
+## HTTPS / Certificate
 
-**HTTPS / Certificate** tab. See `DEPLOYMENT.md` §3 for the complete procedure.
+**HTTPS / Certificate** screen. See [HTTPS](https.md) for the complete procedure.
 
 - **Current certificate**: names covered, issuer, expiry date.
 - **Upload a certificate**: either two PEM files (certificate followed by its
@@ -184,9 +206,9 @@ Over HTTPS you sign in separately from HTTP: the session cookies differ.
 
 ---
 
-## 7. Audit
+## Audit
 
-**Audit** tab: the last 100 administrative actions (who / what / when). The same
+**Audit** screen: the last 500 actions (who / what / when). The same
 events are written as JSON to the container's standard output and can be forwarded
 to a **syslog** collector (host, port, UDP/TCP). Loopback, link-local and cloud
 metadata addresses are refused as a destination.
@@ -205,13 +227,13 @@ The columns can be sorted and searched.
 
 ---
 
-## 8. System
+## System
 
-**System** tab (read-only), with a **Refresh** button:
+**System** screen (read-only), with a **Refresh** button:
 
 - **Cluster**: standalone or high availability, overall status, database leader,
   and the state of the application, etcd and the database on each node (see
-  `DEPLOYMENT.md` §2.6).
+  [Check the cluster](install-cluster.md#check-the-cluster)).
 - **Application**, **Database**: version, build date, primary or replica, applied
   migrations.
 - **Backups**: date of the last `ops/backup.sh` run.
@@ -221,13 +243,13 @@ The columns can be sorted and searched.
 
 ---
 
-## 9. Local accounts
+## Local accounts
 
 Local accounts are administrators that do not depend on SSO, to keep access when
 the identity provider is down. They sign in at `/debug-admin` with a password
 (12 characters minimum) **and** a code from an authenticator app.
 
-**Local accounts** tab:
+**Local accounts** screen:
 
 - **Add**: enter the email and a temporary password (the **Generate** button
   creates one), and give it to the person through a safe channel. At first
@@ -240,25 +262,13 @@ the identity provider is down. They sign in at `/debug-admin` with a password
   account is locked for a duration (default 15 minutes). **Unlock** removes the
   lock at once. A limit on attempts per address always applies as well.
 
-If nobody can sign in, use the server (any node): `ops/admin.sh` (see
-`OPERATIONS.md`). Local accounts are not part of the configuration export; they
+If nobody can sign in, use the server (any node): `ops/admin.sh` (see the
+[script reference](scripts.md#opsadminsh--recover-the-access-to-the-administration)). Local accounts are not part of the configuration export; they
 are included in database backups (`ops/backup.sh`).
 
 ---
 
-## 10. Common troubleshooting
+## Troubleshooting
 
-| Symptom | What to check |
-|---------|---------------|
-| "Access denied" after SSO login | The user belongs to no admin group. Check the groups returned by the IdP and the list of admin groups. |
-| Local sign-in: "incorrect credentials, or account temporarily locked" | Wrong password, or the account is locked: another administrator uses **Unlock**, or run `ops/admin.sh unlock <email>`. |
-| Verification code always refused | The clock of the phone or of a node is wrong. Check `timedatectl` on each node (NTP). |
-| Lost phone and no recovery code | Another administrator uses **Reset verification**, or run `ops/admin.sh reset-otp <email>`. |
-| "Too many login attempts" | Limit of failed attempts reached: wait 15 minutes (see `OPERATIONS.md`). |
-| Groups are not received | Wrong claim or attribute name. With OIDC, set `OIDC_DEBUG_CLAIMS=1` to see the received claims in the logs; also check the mapper on the IdP side. |
-| Immediate logout / login loop | `SECURE_COOKIES=true` in `.env` while the page is on HTTP: remove the line. Behind a reverse proxy, it must send `X-Forwarded-Proto`. |
-| Browser blocks the page with an HSTS error, no way to continue | HSTS applies to a name on **every port**: another application on that name (or the parent domain) enabled it. Install a certificate the browser trusts for that name, or use another name. |
-| SSO sign-in fails after switching to HTTPS | Set `APP_BASE_URL` to the `https://` address, declare that callback URL on the IdP and enable the redirect. |
-| SSO callback error (invalid URL) | Set `APP_BASE_URL` and declare the exact callback URL on the IdP side. |
-| SSO sends the browser back to the old name or to port 443 | `APP_BASE_URL` must hold the exact public address, port included (`https://name:8443`), and the container must be recreated: `sudo docker compose up -d --force-recreate app` (a `restart` does not re-read `.env`). |
-| "File too large" on upload | Limits: logos 5 MB, background 25 MB, certificate files 64 KB. |
+Sign-in problems, SSO errors, HSTS and upload limits are listed in
+[Troubleshooting — Sign-in and web interface](troubleshooting.md#sign-in-and-web-interface).

@@ -1,0 +1,279 @@
+# `ops/` script reference
+
+All scripts are run from the project root directory (where `docker-compose.yml`
+is), with `sh ops/<script>.sh` or `ops/<script>.sh`. They print coloured output
+with ✅ / ✘ and return 0 (OK) or 1 (error). The ones that need Docker ask for
+`sudo` themselves.
+
+| Script | In one line | Typical use |
+|---|---|---|
+| [`install.sh`](#opsinstallsh--installation-assistant) | Installation assistant: `.env`, start, status, virtual IP, firewall | Installation, checking a node |
+| [`check-env.sh`](#opscheck-envsh--env-file-validation) | Checks a `.env` file without starting anything | After editing `.env` |
+| [`doctor.sh`](#opsdoctorsh--full-diagnosis) | Full diagnosis with the command to run for each problem | "It does not work" |
+| [`smoke.sh`](#opssmokesh--smoke-tests) | Quick test that the portal answers | After a start or an update |
+| [`admin.sh`](#opsadminsh--recover-the-access-to-the-administration) | Unlock or reset a local administrator, turn off the HTTPS redirect | Nobody can sign in any more |
+| [`backup.sh`](#opsbackupsh--database-backup) | Database backup | Before a change, every night |
+| [`install-cron.sh`](#opsinstall-cronsh--schedule-the-automatic-backup) | Schedules the nightly backup | Once, after installation |
+| [`restore.sh`](#opsrestoresh--restore-from-a-backup) | Checks (`--test`) or restores a backup | Monthly check, data loss |
+| [`scan.sh`](#opsscansh--cve-scan) | Vulnerability scan of the images and dependencies | Before production, regularly |
+| [`update.sh`](#opsupdatesh--safe-update-with-automatic-rollback) | Update with backup and automatic rollback (standalone only) | New version |
+
+`ops/lib-db.sh` is not run directly: it is shared by the scripts that write to
+the database.
+
+
+---
+
+## `ops/install.sh` — Installation assistant
+
+```bash
+ops/install.sh init               # node 1: questions, secrets, .env (+ cluster.env)
+ops/install.sh join cluster.env   # nodes 2 and 3: creates their .env
+ops/install.sh check              # pre-start checks
+ops/install.sh start              # starts and follows the startup
+ops/install.sh status             # state of each node
+ops/install.sh vip [--print-only] # virtual IP (keepalived), after confirmation
+ops/install.sh firewall [--remove] # reserve the cluster ports to the nodes
+```
+
+- `init` asks for the number of nodes, the names, the addresses, the
+  administrator account and the entry point, generates the secrets and writes
+  `.env` (and `cluster.env` for the other nodes).
+- `join` writes the `.env` of node 2 or 3 from `cluster.env`, recognising the
+  node by its address.
+- `check` verifies `.env`, Docker, the ports, the reachability of the other nodes,
+  the virtual IP and disk space, and reports data left by a previous installation.
+  It deletes and stops nothing.
+- `start` runs `check`, starts the stack, then shows what is still missing for
+  each node. `Ctrl-C` stops the display, not the portal.
+- `status` shows the same state at any time. Just after a restart, wait a little
+  and run it again.
+- `vip` and `firewall`: see [Virtual IP](install-cluster.md#virtual-ip-keepalived)
+  and [Firewall](install-cluster.md#firewall-for-the-cluster-ports).
+
+---
+
+## `ops/check-env.sh` — `.env` file validation
+
+**When to use it:** before the first `docker compose up`, or after any change to
+`.env`.
+
+```bash
+ops/check-env.sh                  # checks .env in the current directory
+ops/check-env.sh /path/to/.env    # checks a specific file
+```
+
+Checks performed:
+- Malformed lines (neither a `#` comment nor `KEY=value`)
+- Duplicate keys
+- Placeholder values left unchanged (`CHANGE_ME`, `your-secret`…)
+- `SESSION_SECRET` and `APP_SECRET_KEY`: present, ≥ 32 characters, different from
+  each other
+- `ADMIN_BOOTSTRAP_EMAIL`: valid email format
+- `NODE_IP`, `NODE_NAME`, `ETCD_INITIAL_CLUSTER`, `PATRONI_ETCD3_HOSTS`: present
+- Postgres passwords: present, ≥ 12 characters
+
+Returns 0 even with warnings, 1 if there are blocking errors.
+
+---
+
+## `ops/doctor.sh` — Full diagnosis
+
+**When to use it:** the first thing to do when facing an unknown problem.
+
+```bash
+ops/doctor.sh
+```
+
+Checks, in order:
+1. System prerequisites (Docker, Docker Compose v2)
+2. Validity of `.env` (calls `check-env.sh`)
+3. State of each container (`etcd`, `patroni`, `haproxy`, `app`)
+4. etcd cluster: healthy endpoint, number of members
+5. Patroni cluster: presence of a Leader, replicas
+6. `dashboard` database present
+7. Application endpoints `/healthz` and `/readyz`, version, and the
+   `APP_BASE_URL` in use compared with `.env` (error when the container was not
+   recreated after a change)
+8. Disk space (warning at 75%, critical at 90%), size of the database volume
+9. Certificate presented on port 443 (warning < 30 days, error when expired
+   or when HTTPS does not answer)
+10. Last recorded backup: date, node that holds the file, and its path. The same
+    answer is given on every node (the information is stored in the database)
+
+Prints a summary box (`N error(s) · N warning(s)`) at the end. Returns 1 if at
+least one error is detected.
+
+---
+
+## `ops/smoke.sh` — Smoke tests
+
+**When to use it:** to check quickly that a freshly started stack answers
+correctly. Called automatically by `update.sh` and by the continuous integration.
+
+```bash
+ops/smoke.sh                        # tests http://localhost
+ops/smoke.sh http://10.0.1.12       # tests a specific host
+```
+
+Tests performed:
+- `/healthz` → 200
+- `/readyz` → 200 (confirms that the database is reachable)
+- `/version` → 302 (redirect; 200 is also accepted)
+- `/` → HTML served (login page), with no error code
+- `/api/apps` without authentication → 401
+
+Returns 0 if all tests pass, 1 otherwise.
+
+---
+
+## `ops/admin.sh` — Recover the access to the administration
+
+**When to use it:** nobody can sign in to the administration (lost phone,
+forgotten password, locked account, HTTPS redirect that locks everyone out).
+
+```bash
+ops/admin.sh list                        # accounts, verification, locks
+ops/admin.sh unlock admin@example.com    # after too many failed attempts
+ops/admin.sh reset-otp admin@example.com # new QR code at next sign-in
+ops/admin.sh reset-password admin@example.com   # prints a temporary password
+ops/admin.sh https-redirect off          # HTTP again (redirect and HSTS off)
+```
+
+Runs from any node and is recorded in the audit log (user `server-cli`).
+
+---
+
+## `ops/backup.sh` — Database backup
+
+**When to use it:** manually before a risky operation, or scheduled through
+`install-cron.sh`.
+
+```bash
+ops/backup.sh                        # dump into ./backups/, kept 30 days
+ops/backup.sh /mnt/nas/backups 60    # custom destination and retention
+```
+
+What the script does:
+1. Checks that the `patroni` container is reachable
+2. Creates the destination directory if missing
+3. Runs `pg_dump` through `docker compose exec` and compresses to `.sql.gz`
+4. Deletes backups older than the configured retention
+5. Writes the date, node name and file path to the database
+   (`settings.last_backup_at`, `last_backup_node`, `last_backup_file`) → shown by
+   `ops/doctor.sh`, and the date in the **System** screen
+
+Name of the produced file: `backup_dashboard_YYYYMMDD_HHMMSS.sql.gz`
+
+> **Note:** the script uses `DB=dashboard` and `PGUSER=postgres` directly without
+> loading `.env`. Reason: in `sh`, `. .env` looks for the file in the `PATH` and
+> not in the current folder, which stops the script; in addition, the shell would
+> interpret the values in the file.
+
+---
+
+## `ops/install-cron.sh` — Schedule the automatic backup
+
+**When to use it:** once, after installation, to automate daily backups.
+
+```bash
+sudo ops/install-cron.sh         # backup at 02:00 every night
+sudo ops/install-cron.sh 03 30   # backup at 03:30
+```
+
+Installs an entry in **root**'s crontab (cron execution does not depend on the
+docker group). Logs are in `backups/backup-cron.log`.
+
+```bash
+sudo crontab -l | grep backup          # check the installed entry
+sudo crontab -l | grep -v 'ops/backup.sh' | sudo crontab -   # uninstall
+```
+
+---
+
+## `ops/restore.sh` — Restore from a backup
+
+**When to use it:** after data loss (restore), or to check a backup (`--test`).
+
+```bash
+ops/restore.sh --test backups/backup_dashboard_20261128_020000.sql.gz   # no risk
+ops/restore.sh backups/backup_dashboard_20261128_020000.sql.gz          # destructive
+```
+
+> ⚠ **Without `--test`, destructive** — replaces all current data, on every node.
+
+`--test` restores into a temporary database, prints its row counts, then
+deletes it. Without `--test`:
+1. Shows a red warning box with the name of the dump
+2. Asks for the explicit confirmation `yes` (any other input cancels)
+3. Takes a safety backup in `backups/pre-restore/` — stops if it fails
+4. Stops the `app` container of this node
+5. Drops (closing remaining connections) and recreates the `dashboard` database on the primary
+6. Restores the dump in a single transaction (all or nothing)
+7. Restarts the `app` container and waits for `/readyz`
+
+See [Restore from a backup](backup-restore.md#restore-from-a-backup) for the steps
+on the other nodes.
+
+---
+
+## `ops/scan.sh` — CVE scan
+
+**When to use it:** before going to production, or periodically to watch for new
+CVEs.
+
+```bash
+ops/scan.sh                 # scan + report, returns 0 even if CVEs are found
+ops/scan.sh --fail-on-high  # returns 1 on HIGH/CRITICAL (used by update.sh)
+# In both cases: returns 2 if the scan is incomplete
+```
+
+What the script does:
+1. Installs **Trivy** if missing (official script, into `/usr/local/bin` if
+   writable, otherwise `~/.local/bin`)
+2. Scans the 4 deployed Docker images (`crispy-portal`, `crispy-portal-patroni`,
+   `haproxy`, `etcd`): references read from `docker-compose.yml`, exported with
+   `sudo docker save`, then analysed with `trivy image --severity HIGH,CRITICAL`
+3. Runs `npm audit --omit=dev` on `backend/` and `frontend/` (with the host's npm,
+   otherwise in the Node image used to build the application)
+4. Shows for each target: the number of CRITICAL/HIGH and the affected packages
+5. Writes `settings.last_scan_at` and `settings.last_scan_result` to the database
+   (JSON: totals, `nofix_critical` / `nofix_high` counters and details per
+   component) → shown in the **System** screen. Vulnerabilities **with no
+   published fix** appear in an orange box, with the affected components and
+   packages. The vulnerability details table gives each identifier (CVE or
+   GHSA), the component, the package, the affected version and the fixed version
+
+> **Incomplete scan** (Trivy unavailable, image not accessible, `npm audit`
+> failure): the script reports it, returns 2 and records nothing in the database.
+> An incomplete scan does not mean "no vulnerability".
+
+What to do about a result: [Security alerts](updating.md#security-alerts-cve).
+
+---
+
+## `ops/update.sh` — Safe update with automatic rollback
+
+**When to use it:** to deploy a new version or update the base images, on a
+**standalone** installation.
+
+```bash
+ops/update.sh               # full pipeline with interactive confirmation
+ops/update.sh --skip-scan   # skips the CVE scan (faster)
+ops/update.sh --yes         # non-interactive (CI/CD), continues even with CVEs
+```
+
+Pipeline:
+1. **`.env` validation** with `check-env.sh` — stops on error
+2. **CVE scan** with `scan.sh --fail-on-high` — asks for confirmation on
+   HIGH/CRITICAL
+3. **Backup** into `backups/pre-update/` — stops if the backup fails
+4. **Rollback tag**: the current image is tagged `crispy-portal:rollback`
+5. **Build and deploy**: `docker compose up -d --build`
+6. **Health check**: waits for `/readyz` → 200 for 5 minutes (60 attempts × 5 s)
+   - If OK: smoke tests (`smoke.sh`); if they pass, rollback tag removed;
+     if they fail, exit code 1 and the rollback command is printed (the tag is kept)
+   - If not: **automatic rollback** to `crispy-portal:rollback`, then a check
+
+> **In HA mode**, follow [Updating a cluster](updating.md#updating-a-cluster)
+> instead.

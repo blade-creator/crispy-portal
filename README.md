@@ -210,7 +210,7 @@ This means:
 
 If you need to integrate Crispy Portal into a proprietary product, embed it in a SaaS offering, or use it without the AGPL source-publication obligations, a **commercial licence** is available.
 
-Contact: [contact@crispyportal.com](mailto:contact@crispyportal.com)
+Contact: open an issue on this repository.
 
 ### Contributor Licence Agreement (CLA)
 

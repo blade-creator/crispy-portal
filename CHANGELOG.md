@@ -397,7 +397,6 @@ Security audit: fixes. Rebuild required; the database receives migration 003.
 - First version under git. Release archives are produced from the version tag.
 - Editions named: Crispy Portal Original (community) and Crispy Portal Extra
   (enterprise).
-- Commercial contact: contact@crispyportal.com.
 - No change to the application: nothing to redeploy.
 
 ## 1.0.3 — 2026-11-30

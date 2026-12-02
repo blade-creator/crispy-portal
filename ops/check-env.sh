@@ -119,7 +119,7 @@ fi
 # ── ETCD_INITIAL_CLUSTER ──────────────────────────────────────────────────────
 EIC=$(printenv ETCD_INITIAL_CLUSTER 2>/dev/null || true)
 if [ -z "$EIC" ]; then
-  err "ETCD_INITIAL_CLUSTER not set — e.g. pg-node1=http://10.0.1.12:2380"
+  err "ETCD_INITIAL_CLUSTER not set — e.g. pg-node1=http://192.168.1.11:2380"
 else
   ok "ETCD_INITIAL_CLUSTER=${EIC}"
 fi
@@ -127,7 +127,7 @@ fi
 # ── PATRONI_ETCD3_HOSTS ───────────────────────────────────────────────────────
 PEH=$(printenv PATRONI_ETCD3_HOSTS 2>/dev/null || true)
 if [ -z "$PEH" ]; then
-  err "PATRONI_ETCD3_HOSTS not set — e.g. 10.0.1.12:2379"
+  err "PATRONI_ETCD3_HOSTS not set — e.g. 192.168.1.11:2379"
 else
   ok "PATRONI_ETCD3_HOSTS=${PEH}"
 fi

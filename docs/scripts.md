@@ -113,7 +113,7 @@ correctly. Called automatically by `update.sh` and by the continuous integration
 
 ```bash
 ops/smoke.sh                        # tests http://localhost
-ops/smoke.sh http://10.0.1.12       # tests a specific host
+ops/smoke.sh http://192.168.1.11    # tests a specific host
 ```
 
 Tests performed:

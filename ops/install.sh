@@ -624,7 +624,7 @@ cmd_firewall() {
   ALLOWED=$(node_ips)
   VIP=$(env_get VIP_IP); [ -z "$VIP" ] || ALLOWED="$ALLOWED $VIP"
   for src in $(env_get FIREWALL_ALLOW | tr ',' ' '); do
-    valid_cidr "$src" || die "FIREWALL_ALLOW: invalid address or network \"$src\" (e.g. 10.0.0.50 or 10.0.1.0/24)"
+    valid_cidr "$src" || die "FIREWALL_ALLOW: invalid address or network \"$src\" (e.g. 192.168.50.20 or 192.168.60.0/24)"
     ALLOWED="$ALLOWED $src"
   done
   ALLOWED=$(printf '%s\n' $ALLOWED | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ $//')

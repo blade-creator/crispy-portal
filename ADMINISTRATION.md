@@ -53,8 +53,11 @@ If the IdP publishes two certificates (key rollover), both are kept.
 
 **Values to declare on the IdP.** The screen shows the values to copy: the
 callback (ACS) URL `https://<your-domain>/auth/saml/callback` (POST binding) and
-the Entity ID / audience, which is the Issuer field. Use the e-mail as Name ID
-and sign the assertions.
+the Entity ID / audience, which is the Issuer field. Any Name ID format
+is accepted (the portal does not impose one). The user's e-mail is read from the
+`email` (or `mail`) attribute, so add an attribute mapper for it (Keycloak: *User
+Property*, property `email`), plus a group mapper named like the Groups attribute.
+Sign the assertions.
 
 **Portal metadata.** The portal also publishes its own SAML metadata (SP) at
 `https://<your-domain>/auth/saml/metadata`, without sign-in. Give this address to

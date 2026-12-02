@@ -12,6 +12,15 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.9.1 — 2026-12-02
+
+SAML fix. Rebuild required; no database migration.
+
+### Fixed
+- SAML sign-in failed with Keycloak (`InvalidNameIDPolicy`): the portal asked for
+  the e-mail Name ID format. It no longer imposes a format. The e-mail is read
+  from the `email` (or `mail`) attribute: add that mapper on the IdP.
+
 ## 1.9.0 — 2026-12-02
 
 SAML configuration made easier, and a fix for tiles. Rebuild required; no

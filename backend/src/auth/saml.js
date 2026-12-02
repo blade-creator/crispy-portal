@@ -32,6 +32,9 @@ async function buildSamlInstance(callbackUrl, { metadataOnly = false } = {}) {
     entryPoint: s.saml_entrypoint || 'https://idp.invalid/',
     issuer,
     idpCert: idpCertificates(s.saml_cert),
+    // No imposed Name ID format: the IdP answers with the one configured on its client
+    // (an imposed format makes Keycloak answer InvalidNameIDPolicy when it differs)
+    identifierFormat: null,
     // The assertion must be addressed to this service (its entity ID)
     audience: issuer,
     // A signed assertion is required; a signature on the whole response is

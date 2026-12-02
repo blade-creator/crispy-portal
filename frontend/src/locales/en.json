@@ -238,7 +238,7 @@
       "idp_metadata": "Service provider metadata (address to import on the IdP, or open it to save the file)",
       "idp_acs": "Assertion Consumer Service URL (ACS, POST binding)",
       "idp_entity": "Entity ID / Audience (the SP Issuer below)",
-      "idp_notes": "Name ID format: email. Sign the assertions (required unless disabled below). Add an attribute or group mapper named like the \"Groups attribute\" below."
+      "idp_notes": "Name ID: any format is accepted. The e-mail is read from the \"email\" (or \"mail\") attribute: add an attribute mapper (User Property, email) and a group mapper named like the \"Groups attribute\" below. Sign the assertions (required unless disabled below)."
     },
     "breakglass_title": "Emergency access (breakglass)",
     "breakglass_desc": "If SSO is unavailable, local admin login remains available at /debug-admin. Note this in your runbook.",

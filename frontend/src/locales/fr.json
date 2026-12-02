@@ -238,7 +238,7 @@
       "idp_metadata": "Métadonnées du fournisseur de service (adresse à importer côté IdP, ou ouvrez-la pour enregistrer le fichier)",
       "idp_acs": "Assertion Consumer Service URL (ACS, binding POST)",
       "idp_entity": "Entity ID / Audience (le SP Issuer ci-dessous)",
-      "idp_notes": "Format du Name ID : email. Signer les assertions (obligatoire sauf désactivation ci-dessous). Ajouter un mapper d'attribut ou de groupes nommé comme le « Groups attribute » ci-dessous."
+      "idp_notes": "Name ID : tout format est accepté. L'e-mail est lu dans l'attribut « email » (ou « mail ») : ajoutez un mapper d'attribut (User Property, email) et un mapper de groupes nommé comme le « Groups attribute » ci-dessous. Signer les assertions (obligatoire sauf désactivation ci-dessous)."
     },
     "breakglass_title": "Accès de secours (breakglass)",
     "breakglass_desc": "En cas de panne SSO, la connexion admin locale reste disponible à /debug-admin. À noter dans votre runbook.",

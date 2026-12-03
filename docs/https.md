@@ -134,6 +134,10 @@ name, then deletes it: it proves both the access and the right to write. Then
 Create a key **limited to the DNS records of the domain**: it is stored
 encrypted with `APP_SECRET_KEY`, but whoever has it can change those records.
 
+Tested for real with IONOS (on a 3-node cluster, with Let's Encrypt); OVHcloud,
+Cloudflare and Gandi are tested against imitations of their APIs. A report on
+one of them is welcome (see [Contributing](../CONTRIBUTING.md)).
+
 | Host | Key to create |
 |------|---------------|
 | OVHcloud | At `https://eu.api.ovh.com/createToken/` (Canada: `ca.api.ovh.com`, United States: `api.us.ovhcloud.com`), rights `GET /domain/zone`, `POST /domain/zone/<domain>/record`, `POST /domain/zone/<domain>/refresh`, `DELETE /domain/zone/<domain>/record/*`. Give the application key, the application secret and the consumer key. |

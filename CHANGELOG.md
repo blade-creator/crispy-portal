@@ -33,7 +33,9 @@ Nothing changes for those who create the records by hand.
     most. Audit events `tls.acme_dns_published`, `tls.acme_dns_failed`,
     `tls.acme_dns_gave_up`, `tls.acme_dns_test`.
   - Unit tests of the four hosts against imitations of their APIs, run by the
-    continuous integration.
+    continuous integration. Tested for real with IONOS and Let's Encrypt on a
+    3-node cluster: connection test, then renewal with the record created and
+    removed by the portal, new certificate installed on every node.
 
 ### Fixed
 - System screen, Application: the build date showed “Invalid Date”.

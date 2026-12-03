@@ -120,7 +120,7 @@ certificate without a click. Until then, the current certificate stays in place.
 You can delete the older `_acme-challenge` records.
 
 Uploading a certificate, or going back to the self-signed one, stops the
-automatic renewal. **Stop the automatic renewal** does the same and keeps the
+automatic renewal. **Turn off the automatic certificate** does the same and keeps the
 current certificate.
 
 ### Records created by the portal

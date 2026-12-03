@@ -80,6 +80,13 @@ export default function AcmeForm({ acme, defaultNames, onChange }) {
             </StatusBanner>
           )}
 
+          {acme.enabled && !pending && acme.status === 'idle' && acme.renewAt && (
+            <p className="text-sm">
+              {acme.dns?.provider
+                ? t('tls.acme.renewal_api', { date: date(acme.renewAt), provider: providerLabel(acme.dns.provider) })
+                : t('tls.acme.renewal_manual', { date: date(acme.renewAt) })}
+            </p>
+          )}
           {pending && <DnsApiState acme={acme} />}
           {pending && !automatic && <Records acme={acme} />}
           {pending ? null : (

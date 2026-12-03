@@ -345,9 +345,9 @@
       "renewed": "The previous request had expired: here are new values to create.",
       "issued": "Certificate obtained. All nodes use it within a few seconds.",
       "last_error": "The last request failed:",
-      "stop_btn": "Stop the automatic renewal",
-      "stop_confirm": "Stop the automatic renewal? The current certificate stays in place until it expires.",
-      "upload_stops": "Uploading a certificate stops the automatic renewal.",
+      "stop_btn": "Turn off the automatic certificate",
+      "stop_confirm": "Turn off the automatic certificate? The portal will no longer renew it; the current certificate stays in place until it expires.",
+      "upload_stops": "Uploading a certificate turns off the automatic certificate.",
       "alert_records": "The HTTPS certificate must be renewed: a DNS record has to be created.",
       "alert_error": "The automatic renewal of the HTTPS certificate failed.",
       "alert_link": "Open the HTTPS tab",
@@ -382,7 +382,9 @@
       "dns_gave_up": "After {{max}} attempts, the portal no longer tries {{provider}}: create the records by hand, or fix the connection and click “New request”.",
       "state_auto": "In progress (automatic)",
       "records_created": "Records created at {{provider}}: the portal checks every minute and installs the certificate by itself.",
-      "summary_api": "{{names}} · {{authority}} · records created through {{provider}}"
+      "summary_api": "{{names}} · {{authority}} · records created through {{provider}}",
+      "renewal_manual": "Next renewal on {{date}}: the portal will then ask you to create a DNS record, remind you until it is done, then install the new certificate on every node.",
+      "renewal_api": "Next renewal on {{date}}: the portal will create the DNS record at {{provider}} itself and install the new certificate on every node. Nothing to do."
     }
   },
   "audit": {

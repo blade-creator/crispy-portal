@@ -345,9 +345,9 @@
       "renewed": "La demande précédente avait expiré : voici de nouvelles valeurs à créer.",
       "issued": "Certificat obtenu. Tous les nœuds l’utilisent d’ici quelques secondes.",
       "last_error": "La dernière demande a échoué :",
-      "stop_btn": "Arrêter le renouvellement automatique",
-      "stop_confirm": "Arrêter le renouvellement automatique ? Le certificat actuel reste en place jusqu’à son expiration.",
-      "upload_stops": "Déposer un certificat arrête le renouvellement automatique.",
+      "stop_btn": "Désactiver le certificat automatique",
+      "stop_confirm": "Désactiver le certificat automatique ? Le portail ne le renouvellera plus ; le certificat actuel reste en place jusqu’à son expiration.",
+      "upload_stops": "Déposer un certificat désactive le certificat automatique.",
       "alert_records": "Le certificat HTTPS doit être renouvelé : un enregistrement DNS est à créer.",
       "alert_error": "Le renouvellement automatique du certificat HTTPS a échoué.",
       "alert_link": "Ouvrir l’onglet HTTPS",
@@ -382,7 +382,9 @@
       "dns_gave_up": "Après {{max}} essais, le portail ne réessaie plus chez {{provider}} : créez les enregistrements à la main, ou corrigez la connexion puis cliquez sur « Nouvelle demande ».",
       "state_auto": "En cours (automatique)",
       "records_created": "Enregistrements créés chez {{provider}} : le portail vérifie chaque minute et installe le certificat de lui-même.",
-      "summary_api": "{{names}} · {{authority}} · enregistrements créés via {{provider}}"
+      "summary_api": "{{names}} · {{authority}} · enregistrements créés via {{provider}}",
+      "renewal_manual": "Prochain renouvellement le {{date}} : le portail vous demandera alors de créer un enregistrement DNS, vous le rappellera jusqu’à ce que ce soit fait, puis installera le nouveau certificat sur tous les nœuds.",
+      "renewal_api": "Prochain renouvellement le {{date}} : le portail créera lui-même l’enregistrement DNS chez {{provider}} et installera le nouveau certificat sur tous les nœuds. Rien à faire."
     }
   },
   "audit": {

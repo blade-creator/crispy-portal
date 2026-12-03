@@ -8,7 +8,6 @@ set -u
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR"
-. "$PROJECT_DIR/ops/lib-db.sh"
 
 SKIP_SCAN=0; AUTO_YES=0
 for arg in "$@"; do
@@ -30,6 +29,15 @@ echo "║   Crispy Portal — Update                    ║"
 printf "║   %-44s ║\n" "$(date '+%Y-%m-%d %H:%M:%S')"
 echo "╚══════════════════════════════════════════════╝"
 
+# A cluster is updated by hand, one node at a time: this script's check goes
+# through the local HAProxy, which another node can answer for
+env_value() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r '; }
+if [ -n "$(env_value NODE2_IP)$(env_value NODE3_IP)" ] && [ "$(env_value NODE2_IP)" != "$(env_value NODE1_IP)" ]; then
+  err "This node belongs to a cluster: ops/update.sh is for a standalone installation only"
+  info "Follow docs/updating.md, section \"Updating a cluster\" (one node at a time)"
+  exit 1
+fi
+
 # ── 1/6 Validate .env ─────────────────────────────────────────────────────────
 section "1/6 Validate .env"
 sh ops/check-env.sh .env || die ".env invalid — fix before continuing"
@@ -39,9 +47,6 @@ ok ".env valid"
 section "2/6 CVE scan"
 if [ "$SKIP_SCAN" -eq 1 ]; then
   warn "CVE scan skipped (--skip-scan)"
-elif holds_vip; then
-  # The scan takes the processor for minutes; one node is enough for the cluster
-  warn "CVE scan skipped: this node holds the virtual IP (run ops/scan.sh on another node)"
 else
   if sh ops/scan.sh --fail-on-high; then
     ok "No HIGH/CRITICAL"

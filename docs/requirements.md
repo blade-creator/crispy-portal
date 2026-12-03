@@ -47,14 +47,16 @@ not been measured yet: take the recommended 4 GB for production.
 
 ## Heavy scripts: not on the node holding the virtual IP
 
-`ops/scan.sh` (vulnerability scan) and `ops/update.sh` (image build) load the
-server for several minutes. In a cluster:
+The vulnerability scan (`ops/scan.sh`) and the image build of an update load
+the server for several minutes. In a cluster:
 
 - run `ops/scan.sh` on a node that **does not hold the virtual IP**: the scan
   result is shared by all nodes, one node is enough. The script warns when it
   runs on the node that holds it;
-- update the node that holds the virtual IP **last** (see
-  [Updating](updating.md)).
+- the update builds the images on each node (`docker compose build`, see
+  [Updating a cluster](updating.md#updating-a-cluster)): on the node that holds
+  the virtual IP, the portal may slow down during the build, and with a single
+  vCPU the virtual IP may move to another node.
 
 To see which node holds it: `ip -br a | grep <VIP_IP>` on each node.
 

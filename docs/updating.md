@@ -43,8 +43,8 @@ This script:
 
 Details of each step: [`ops/update.sh`](scripts.md#opsupdatesh--safe-update-with-automatic-rollback).
 
-> **In HA mode (3 nodes)**, do not use `update.sh`: its check goes through the
-> local HAProxy, which can answer thanks to another node even if this one has
+> **In a cluster (3 nodes)**, `update.sh` refuses to run: its check goes through
+> the local HAProxy, which can answer thanks to another node even if this one has
 > failed. Follow [Updating a cluster](#updating-a-cluster) below.
 
 ## Updating a cluster
@@ -57,9 +57,9 @@ One node at a time.
 
 **Order: both replicas first, the leader last**, after moving the leader role. The
 order depends on the database role, not on the VRRP priority or the virtual IP.
-On the node that holds the virtual IP, `ops/update.sh` skips the vulnerability
-scan: it takes the processor for minutes, and the scan of another node is
-enough (see [System requirements](requirements.md#heavy-scripts-not-on-the-node-holding-the-virtual-ip)).
+In a cluster, `ops/update.sh` is **not** used (it refuses to run): its check
+goes through the local HAProxy, which another node can answer for. The steps
+below replace it.
 Expect writes to be interrupted for a few seconds during the switchover.
 
 | Step | Where to run it |
@@ -177,6 +177,18 @@ Check with `list`, then perform step 7 on the former leader.
 - `sh ops/smoke.sh http://<VIP_IP>`;
 - **Cluster** card of the **System** screen: "Operational";
 - sign in, display and edit a tile.
+
+**Vulnerability scan** (recommended) — in `crispy/`, on **one node that does not
+hold the virtual IP** (`ip -br a | grep <VIP_IP>` shows which one does):
+
+```bash
+sh ops/scan.sh
+```
+
+One node is enough: the result appears in the **System** screen of every node.
+The scan takes the processor for several minutes; on the node that holds the
+virtual IP, the portal would slow down and keepalived could move the virtual IP
+(see [System requirements](requirements.md#heavy-scripts-not-on-the-node-holding-the-virtual-ip)).
 
 ### Rollback
 

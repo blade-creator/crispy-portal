@@ -261,7 +261,8 @@ What to do about a result: [Security alerts](updating.md#security-alerts-cve).
 ## `ops/update.sh` — Safe update with automatic rollback
 
 **When to use it:** to deploy a new version or update the base images, on a
-**standalone** installation.
+**standalone** installation. In a cluster it refuses to run: follow
+[Updating a cluster](updating.md#updating-a-cluster).
 
 ```bash
 ops/update.sh               # full pipeline with interactive confirmation
@@ -272,7 +273,7 @@ ops/update.sh --yes         # non-interactive (CI/CD), continues even with CVEs
 Pipeline:
 1. **`.env` validation** with `check-env.sh` — stops on error
 2. **CVE scan** with `scan.sh --fail-on-high` — asks for confirmation on
-   HIGH/CRITICAL; skipped on the node that holds the virtual IP
+   HIGH/CRITICAL
 3. **Backup** into `backups/pre-update/` — stops if the backup fails
 4. **Rollback tag**: the current image is tagged `crispy-portal:rollback`
 5. **Build and deploy**: `docker compose up -d --build`

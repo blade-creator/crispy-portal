@@ -46,7 +46,11 @@ Nothing changes for those who create the records by hand.
   keepalived moved the virtual IP. Trivy now runs at the lowest priority and
   looks for vulnerabilities only (no longer for secrets in the images, the
   slowest part). On the node that holds the virtual IP, `ops/scan.sh` warns and
-  asks for confirmation, and `ops/update.sh` skips its scan.
+  asks for confirmation.
+- `ops/update.sh` now refuses to run on a cluster node (it is for a standalone
+  installation; the documentation already said so). The cluster procedure in
+  `docs/updating.md` gains a vulnerability scan at the end (step 8), on one
+  node that does not hold the virtual IP.
 - `ops/scan.sh` left more than 1 GB in the Trivy cache (`/root/.cache/trivy`):
   what it extracts from the images is now deleted after each scan, the
   vulnerability database is kept.

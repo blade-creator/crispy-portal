@@ -1,9 +1,32 @@
 'use strict';
 
 // TXT records of the ACME dns-01 challenge, created and removed through the API
-// of the domain host. Optional: without it, the administrator creates them by
-// hand. Each provider: fields (credentials, validated), add(records) → what
-// remove() needs to clean up. Requests go through the guarded HTTPS client.
+// of the domain host (OVHcloud, Cloudflare, Gandi, IONOS). Optional: without it,
+// the administrator creates the records by hand (see lib/acme.js).
+//
+// Used by lib/acme.js through three functions: add(), remove() and test(). They
+// take the host name ('ovh'…), its credentials (decrypted, as typed by the
+// administrator) and the records [{ record: '_acme-challenge.example.com',
+// value: '…' }].
+//
+// Adding a domain host: write an object like those below and add it to
+// PROVIDERS, then the same name in: a new migration that widens the CHECK of
+// acme.dns_provider (never edit an applied migration), the route's enum
+// (routes/tls.js), the PROVIDERS list of the interface (AcmeForm.jsx), its
+// texts (dns_help_<name>, dns_field_<field>) and a test
+// (backend/test/dns-providers.test.js). The object has:
+//   label    shown in messages;
+//   fields   names of the credentials, all required (checked in lib/acme.js);
+//   client(credentials, http) → { add(records), remove(created) }:
+//     add      creates the records and returns what remove() needs to delete
+//              exactly those (identifiers, values): it is stored in the database
+//              (acme.dns_created) and used later, possibly by another node;
+//     remove   deletes them; a record already gone (404) is not an error.
+//
+// Every request goes through `http` (the guarded HTTPS client of
+// acme-client.js: HTTPS only, no internal address, size and time limits). The
+// tests replace it with an imitation of each API, so nothing here opens a
+// connection by itself.
 
 const crypto = require('node:crypto');
 const { request: httpsRequest } = require('./acme-client');
@@ -17,6 +40,10 @@ class DnsApiError extends Error {
 }
 
 const ok = (res) => res.status >= 200 && res.status < 300;
+
+// The challenge name without its prefix: "_acme-challenge.portal.example.com"
+// → "portal.example.com" (for messages)
+const challenged = (record) => record.replace(/^_acme-challenge\./, '');
 
 // The name the record belongs to, without the wildcard: "_acme-challenge.a.example.com"
 // → candidates "a.example.com", "example.com" (a zone is never a single label)
@@ -34,13 +61,20 @@ function zoneOf(record, zones) {
     .map((z) => String(z).toLowerCase().replace(/\.$/, ''))
     .filter((z) => name.endsWith(`.${z}`))
     .sort((a, b) => b.length - a.length)[0];
-  if (!found) throw new DnsApiError(`No DNS zone of this account contains ${record.replace(/^_acme-challenge\./, '')}`);
+  if (!found) throw new DnsApiError(`No DNS zone of this account contains ${challenged(record)}`);
   return found;
 }
 
+// Name inside the zone, for the APIs that want it: "_acme-challenge.portal"
+// in the zone "example.com"
 const relative = (record, zone) => record.slice(0, -(zone.length + 1));
+
+// Some APIs return TXT values between double quotes (DNS zone file syntax)
 const unquote = (value) => String(value).replace(/^"(.*)"$/, '$1');
 
+// Error of an API, with its own reason when it gives one. Each host has its own
+// shape: Cloudflare { errors: [{ message }] }, Gandi and OVHcloud { message },
+// IONOS [{ message }]; otherwise the start of the raw answer.
 function errorOf(res, fallback) {
   const d = res.data;
   const message = d?.errors?.[0]?.message || d?.message || d?.[0]?.message || d?.cause
@@ -49,6 +83,9 @@ function errorOf(res, fallback) {
 }
 
 // ── Cloudflare: API token limited to "Zone · DNS · Edit" ─────────────────────
+// The zone is looked up by name, from the most precise to the parent domain.
+// Cloudflare wants the TXT content between double quotes; 120 s is its minimum
+// TTL.
 const cloudflare = {
   label: 'Cloudflare',
   fields: ['token'],
@@ -63,7 +100,7 @@ const cloudflare = {
           if (!ok(res)) throw errorOf(res, 'Cloudflare refused the zone lookup');
           if (res.data?.result?.length) return { id: res.data.result[0].id, name };
         }
-        throw new DnsApiError(`No Cloudflare zone of this token contains ${record.replace(/^_acme-challenge\./, '')}`);
+        throw new DnsApiError(`No Cloudflare zone of this token contains ${challenged(record)}`);
       },
       async add(records) {
         const created = [];
@@ -87,6 +124,9 @@ const cloudflare = {
 
 // ── Gandi LiveDNS: personal access token with "Manage domain technical
 // configurations" ──────────────────────────────────────────────────────────────
+// Gandi handles all the TXT values of one name together (an "rrset"): adding
+// means reading the list, adding ours and writing it back. 300 s is its minimum
+// TTL.
 const gandi = {
   label: 'Gandi',
   fields: ['token'],
@@ -114,7 +154,7 @@ const gandi = {
           if (ok(res)) return name;
           if (res.status !== 404) throw errorOf(res, 'Gandi refused the domain lookup');
         }
-        throw new DnsApiError(`No Gandi domain of this token contains ${record.replace(/^_acme-challenge\./, '')}`);
+        throw new DnsApiError(`No Gandi domain of this token contains ${challenged(record)}`);
       },
       // A name and its wildcard share the record: one list of values per name
       async add(records) {
@@ -155,6 +195,8 @@ const ionosKey = ({ prefix, secret }) => {
   return `${p}.${s}`;
 };
 
+// The zone list is read once per client. 300 s is the minimum TTL. Records are
+// deleted by identifier, given in the answer to their creation.
 const ionos = {
   label: 'IONOS',
   fields: ['prefix', 'secret'],
@@ -201,6 +243,10 @@ const ionos = {
 };
 
 // ── OVHcloud: application key, secret and consumer key limited to the zone ──
+// Every request is signed with the secrets and the time of the OVHcloud server
+// (a request more than a few seconds off is refused, hence the clock offset
+// read once from /auth/time). Changes are only published after a "refresh" of
+// the zone.
 const OVH_ENDPOINTS = {
   'ovh-eu': 'https://eu.api.ovh.com/1.0',
   'ovh-ca': 'https://ca.api.ovh.com/1.0',
@@ -284,7 +330,8 @@ function providerOf(name) {
 
 const defaultHttp = (method, url, options) => httpsRequest(method, url, options);
 
-// Network errors become DnsApiError, so that callers handle one kind of failure
+// Network errors (DNS, timeout, refused address) become DnsApiError too, so that
+// lib/acme.js handles one kind of failure: "the domain host did not do it"
 async function guarded(fn) {
   try {
     return await fn();

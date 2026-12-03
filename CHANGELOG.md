@@ -32,6 +32,9 @@ documentation only: usual update, no database change.
 - `docs/updating.md`: “Who fixes a vulnerability?” replaces the instructions
   for updating the components by hand, which move to `CONTRIBUTING.md`
   (maintainers).
+- Code comments for contributors: how a request for an automatic certificate
+  goes (`lib/acme.js`), how to add a domain host (`lib/dns-providers.js`), and
+  the parts of the certificate card (`AcmeForm.jsx`).
 
 ## 1.11.0 — 2026-12-03
 

@@ -5,6 +5,11 @@
 // order in progress are in the database: any node can continue the work. One
 // node at a time acts (advisory lock); the certificate reaches the other nodes
 // through the usual synchronisation (lib/https.js).
+//
+// Optionally, the portal creates and removes the records itself through the
+// API of the domain host (lib/dns-providers.js). When that fails, the records
+// are shown for creation by hand, and the API is tried again every 6 hours, at
+// most DNS_MAX_FAILURES times.
 
 const dns = require('node:dns');
 const { X509Certificate } = require('node:crypto');
@@ -15,13 +20,20 @@ const { fromPem, generateKeyAndCsr, describe } = require('./certificates');
 const https = require('./https');
 const { log } = require('./audit');
 const { UserError } = require('./errors');
+const dnsApi = require('./dns-providers');
 
 const LETS_ENCRYPT = 'https://acme-v02.api.letsencrypt.org/directory';
 const LETS_ENCRYPT_STAGING = 'https://acme-staging-v02.api.letsencrypt.org/directory';
 
 const LOCK = 4820116;                    // see MIGRATION_LOCK in db/index.js
 const CHECK_INTERVAL_MS = 60 * 60_000;   // renewal check, every hour
+const TICK_MS = 60_000;                  // records created through the API: every minute
 const FIRST_CHECK_MS = 60_000;
+const DNS_RETRY_MS = 6 * 3600_000;
+const DNS_MAX_FAILURES = 4;
+// Records created through the API but still not seen by the portal (its DNS
+// may differ from the public one): the authority is asked anyway
+const DNS_PROPAGATION_MS = 15 * 60_000;
 const RETRY_AFTER_ERROR_MS = 6 * 3600_000;
 // Validation, then issuance: both waits stay below the HAProxy server timeout (60 s)
 const VALIDATION_WAIT_MS = 25_000;
@@ -94,8 +106,57 @@ async function state() {
     lastAttempt: row.last_attempt,
     renewAt: ours ? renewalDate(stored.cert).toISOString() : null,
     validTo: ours ? describe(stored.cert).validTo : null,
-    actionRequired: row.enabled && row.status !== 'idle',
+    actionRequired: row.enabled && row.status !== 'idle' && !published(row),
+    dns: {
+      provider: row.dns_provider,
+      endpoint: row.dns_provider === 'ovh' && row.dns_credentials ? credentialsOf(row).endpoint : null,
+      published: row.dns_published,
+      error: row.dns_error,
+      failures: row.dns_failures,
+      maxFailures: DNS_MAX_FAILURES,
+      nextAttempt: dnsRetryDue(row) === false && row.dns_attempt && row.dns_failures < DNS_MAX_FAILURES
+        ? new Date(Date.parse(row.dns_attempt) + DNS_RETRY_MS).toISOString() : null,
+    },
   };
+}
+
+// ── Domain host API ──────────────────────────────────────────────────────────
+const credentialsOf = (row) => JSON.parse(decrypt(row.dns_credentials));
+const published = (row) => Boolean(row.dns_provider && row.dns_created && row.status === 'pending');
+const recordsOf = (challenges) => (challenges || []).map(({ record, value }) => ({ record, value }));
+
+// null: no API retry to make; true: due; false: later
+function dnsRetryDue(row) {
+  if (!row.dns_provider || row.dns_created || !row.dns_failures || row.dns_failures >= DNS_MAX_FAILURES) return null;
+  return Date.now() - Date.parse(row.dns_attempt) >= DNS_RETRY_MS;
+}
+
+// Records of the order in progress, through the API. A failure is not an error
+// of the order: the records stay shown for creation by hand.
+async function publish(row, challenges, user) {
+  if (!row.dns_provider || row.dns_failures >= DNS_MAX_FAILURES) return false;
+  try {
+    const created = await dnsApi.add(row.dns_provider, credentialsOf(row), recordsOf(challenges));
+    await update({ dns_created: JSON.stringify(created), dns_published: new Date(), dns_failures: 0, dns_attempt: new Date(), dns_error: null });
+    void log(user, 'tls.acme_dns_published', { provider: row.dns_provider, records: recordsOf(challenges).map((r) => r.record) });
+    return true;
+  } catch (err) {
+    const failures = row.dns_failures + 1;
+    await update({ dns_failures: failures, dns_attempt: new Date(), dns_error: err.message });
+    void log(user, failures >= DNS_MAX_FAILURES ? 'tls.acme_dns_gave_up' : 'tls.acme_dns_failed',
+      { provider: row.dns_provider, error: err.message, attempt: failures, max: DNS_MAX_FAILURES });
+    return false;
+  }
+}
+
+// Removes the records the portal created; a failure only leaves records behind
+async function withdraw() {
+  const row = await load();
+  if (!row?.dns_created) return;
+  await update({ dns_created: null, dns_published: null });
+  if (!row.dns_provider || !row.dns_credentials) return;
+  await dnsApi.remove(row.dns_provider, credentialsOf(row), row.dns_created)
+    .catch((err) => logEvent('acme_dns_cleanup_failed', { provider: row.dns_provider, error: err.message }));
 }
 
 // ── One node at a time ───────────────────────────────────────────────────────
@@ -130,7 +191,9 @@ async function clientFor(row) {
 // ── Settings ─────────────────────────────────────────────────────────────────
 // eab ({ kid, hmacKey }) and caCert (PEM): a value to set, null to remove,
 // undefined to keep
-async function configure({ directoryUrl, caCert, email, eab, names }, user) {
+// dns: { provider: null (by hand) | 'ovh'…, credentials: object, or undefined to
+// keep those of the same provider }; undefined: unchanged
+async function configure({ directoryUrl, caCert, email, eab, names, dns: dnsSettings }, user) {
   const url = new URL(directoryUrl);
   if (url.protocol !== 'https:') throw new UserError('The ACME address must start with https://', 400, 'acme_url');
   const list = normaliseNames(names);
@@ -144,29 +207,91 @@ async function configure({ directoryUrl, caCert, email, eab, names }, user) {
     const fields = {
       directory_url: url.href, ca_cert: ca, email: email || null, names: list,
       eab_kid: eabKid, eab_hmac: eabHmac, updated_by: user,
+      ...dnsFields(row, dnsSettings),
     };
     // Another authority, contact or binding: a new account. Other names: a new order.
     const keepAccount = sameAuthority && row.email === fields.email && row.eab_kid === eabKid;
     const keepOrder = keepAccount && row.names.join(',') === list.join(',');
     if (!row) {
       await pool.query(
-        `INSERT INTO acme (directory_url, ca_cert, email, names, eab_kid, eab_hmac, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [fields.directory_url, ca, fields.email, list, eabKid, eabHmac, user]);
+        `INSERT INTO acme (directory_url, ca_cert, email, names, eab_kid, eab_hmac, updated_by, dns_provider, dns_credentials)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [fields.directory_url, ca, fields.email, list, eabKid, eabHmac, user, fields.dns_provider ?? null, fields.dns_credentials ?? null]);
     } else {
+      // Records created with the previous settings go away
+      const dnsChanged = 'dns_provider' in fields;
+      if (!keepOrder || dnsChanged) await withdraw();
       await update({
         ...fields,
         ...(keepAccount ? {} : { account_key: null, account_url: null, account_of: null }),
         ...(keepOrder ? {} : { ...NO_ORDER, status: 'idle', last_error: null }),
       });
+      // A request waiting for records: the connection just saved creates them
+      const latest = await load();
+      if (dnsChanged && latest.status === 'pending' && latest.dns_provider) await publish(latest, latest.challenges, user);
     }
   });
+}
+
+function dnsFields(row, settings) {
+  if (settings === undefined) return {};
+  const provider = settings?.provider || null;
+  const reset = { dns_failures: 0, dns_attempt: null, dns_error: null };
+  if (!provider) return { dns_provider: null, dns_credentials: null, ...reset };
+  const { fields } = dnsApi.PROVIDERS[provider];
+  let credentials = settings.credentials;
+  if (credentials === undefined) {
+    if (row?.dns_provider !== provider || !row.dns_credentials) {
+      throw new UserError('Give the credentials of the domain host', 400, 'acme_dns_credentials');
+    }
+    credentials = credentialsOf(row);
+  }
+  checkCredentials(provider, credentials);
+  return { dns_provider: provider, dns_credentials: encrypt(JSON.stringify(pick(credentials, fields))), ...reset };
+}
+
+const pick = (object, keys) => Object.fromEntries(keys.map((k) => [k, object[k]]));
+
+function checkCredentials(provider, credentials) {
+  const { fields } = dnsApi.PROVIDERS[provider] || {};
+  if (!fields) throw new UserError('Unknown domain host', 400, 'acme_dns_provider');
+  const missing = fields.filter((f) => typeof credentials?.[f] !== 'string' || !credentials[f].trim());
+  if (missing.length) throw new UserError(`Missing: ${missing.join(', ')}`, 400, 'acme_dns_credentials');
+  if (provider === 'ovh' && !dnsApi.OVH_ENDPOINTS[credentials.endpoint]) {
+    throw new UserError('Unknown OVHcloud region', 400, 'acme_dns_credentials');
+  }
+}
+
+// Administrator: "Test the connection", with the credentials typed (or those
+// saved): a record is created then removed for each name
+async function testDns({ provider, credentials, names }, user) {
+  const row = await load();
+  let typed = credentials;
+  if (typed === undefined) {
+    if (row?.dns_provider !== provider || !row.dns_credentials) {
+      throw new UserError('Give the credentials of the domain host', 400, 'acme_dns_credentials');
+    }
+    typed = credentialsOf(row);
+  }
+  checkCredentials(provider, typed);
+  const list = normaliseNames(names?.length ? names : row?.names || []);
+  const value = `crispy-portal-test-${Date.now()}`;
+  const records = [...new Set(list.map((n) => `_acme-challenge.${n.replace(/^\*\./, '')}`))].map((record) => ({ record, value }));
+  try {
+    await dnsApi.test(provider, typed, records);
+  } catch (err) {
+    void log(user, 'tls.acme_dns_test', { provider, ok: false, error: err.message });
+    throw new UserError(err.message, 502, 'acme_dns_test');
+  }
+  void log(user, 'tls.acme_dns_test', { provider, ok: true });
+  return { ok: true, records: records.map((r) => r.record) };
 }
 
 // ── Order ────────────────────────────────────────────────────────────────────
 // New order. Authorizations still valid at the authority need no record: when
 // all are, the certificate is issued at once. Returns true when issued.
 async function startOrder(row, user) {
+  await withdraw();
   await update({ last_attempt: new Date(), enabled: true });
   const client = await clientFor(row);
   const order = await client.newOrder(row.names);
@@ -188,7 +313,9 @@ async function startOrder(row, user) {
     order_url: order.url, order_expires: order.expires ? new Date(order.expires) : null,
     challenges: JSON.stringify(challenges), status: 'pending', last_error: null,
   });
-  void log(user, 'tls.acme_action_required', { records: challenges.map(({ record, value }) => ({ record, value })) });
+  if (!(await publish(await load(), challenges, user))) {
+    void log(user, 'tls.acme_action_required', { records: recordsOf(challenges) });
+  }
   return false;
 }
 
@@ -197,6 +324,7 @@ async function issue(row, client, order, user) {
   const chain = await client.finalize(order, csr, { timeoutMs: VALIDATION_WAIT_MS });
   const certificate = fromPem(chain, key);
   await https.install(certificate, user, 'acme');
+  await withdraw();
   await update({ ...NO_ORDER, status: 'idle', last_error: null, reminded: '[]', enabled: true });
   const { validTo, issuer } = describe(certificate.cert);
   void log(user, 'tls.acme_issued', { names: row.names, issuer, validTo });
@@ -211,7 +339,10 @@ async function failed(err, user) {
   const message = refusal ? err.message : `Error: ${err.message}`;
   const row = await load();
   if (!refusal && row?.status === 'pending' && !expired(row)) await update({ last_error: message });
-  else await update({ ...NO_ORDER, status: 'error', last_error: message });
+  else {
+    await withdraw();
+    await update({ ...NO_ORDER, status: 'error', last_error: message });
+  }
   void log(user, 'tls.acme_failed', { error: message });
 }
 
@@ -238,8 +369,11 @@ async function request(user) {
   return exclusive(async () => {
     const row = await load();
     if (!row) throw new UserError('Save the settings first', 400, 'acme_not_configured');
+    // A click gives the domain host API its attempts back
+    await update({ dns_failures: 0, dns_attempt: null, dns_error: null });
     try {
-      return { issued: await startOrder(row, user) };
+      const issued = await startOrder({ ...row, dns_failures: 0 }, user);
+      return { issued, published: !issued && Boolean((await load()).dns_created) };
     } catch (err) {
       return fail(err, user);
     }
@@ -288,6 +422,7 @@ async function verify(options, user) {
 
 // Back to a certificate managed by hand (upload, self-signed)
 async function disable(user) {
+  await withdraw();
   await pool.query(
     `UPDATE acme SET enabled = false, status = 'idle', order_url = NULL, order_expires = NULL,
        challenges = NULL, last_error = NULL, updated_at = now(), updated_by = $1`, [user]);
@@ -314,9 +449,13 @@ async function check() {
   if (row.status === 'pending') {
     if (expired(row)) {
       await startOrder(row, 'system').catch((err) => failed(err, 'system'));
+    } else if (dnsRetryDue(row)) {
+      await publish(row, row.challenges, 'system');
     } else if (!(await missingRecords(row.challenges)).length) {
       // The records appeared: no need to wait for a click
       await verifyHeld(row, {}, 'system').catch(() => {});
+    } else if (published(row) && Date.now() - Date.parse(row.dns_published) > DNS_PROPAGATION_MS) {
+      await verifyHeld(row, { force: true }, 'system').catch(() => {});
     }
   } else if (ours && Date.now() >= renewalDate(stored.cert).getTime()) {
     const retry = row.status === 'idle' || !row.last_attempt
@@ -329,14 +468,26 @@ async function check() {
   }
 }
 
+// Every hour; every minute while records created through the API wait to be
+// seen, or while an API retry is due
+let lastFullCheck = 0;
+async function tick() {
+  const row = await load();
+  const busy = row?.enabled && (published(row) || dnsRetryDue(row));
+  if (!busy && Date.now() - lastFullCheck < CHECK_INTERVAL_MS) return;
+  lastFullCheck = Date.now();
+  await exclusive(check);
+}
+
 function startRenewal() {
-  const tick = () => exclusive(check).catch((err) => {
+  const run = () => tick().catch((err) => {
     if (err.code !== 'acme_busy') logEvent('acme_check_failed', { error: err.message });
   });
-  setTimeout(() => { void tick(); setInterval(tick, CHECK_INTERVAL_MS).unref(); }, FIRST_CHECK_MS).unref();
+  setTimeout(() => { void run(); setInterval(run, TICK_MS).unref(); }, FIRST_CHECK_MS).unref();
 }
 
 module.exports = {
-  LETS_ENCRYPT, LETS_ENCRYPT_STAGING, state, configure, request, verify, disable, check, startRenewal,
+  LETS_ENCRYPT, LETS_ENCRYPT_STAGING, state, configure, request, verify, disable, check, startRenewal, testDns,
+  DNS_MAX_FAILURES, DNS_RETRY_MS, DNS_PROPAGATION_MS,
   normaliseNames, renewalDate, missingRecords,
 };

@@ -13,8 +13,15 @@ const router = express.Router();
 // Component image manifest (injected at build time via Docker ARG)
 // Fallback: hard-coded version labels (updated on version bumps)
 const BUILD_VERSION  = process.env.BUILD_VERSION  || require('../../package.json').version;
-const BUILD_DATE     = process.env.BUILD_DATE     || null;
-const BUILD_COMMIT   = process.env.BUILD_COMMIT   || null;
+// A real date only: images built without ops/update.sh carry "unknown"; the
+// Dockerfile then records the date the image was built
+const isDate = (value) => Boolean(value) && !Number.isNaN(Date.parse(value));
+const BUILD_DATE = [process.env.BUILD_DATE, readBuildDate()].find(isDate) || null;
+const BUILD_COMMIT = process.env.BUILD_COMMIT && process.env.BUILD_COMMIT !== 'unknown' ? process.env.BUILD_COMMIT : null;
+
+function readBuildDate() {
+  try { return require('node:fs').readFileSync(require('node:path').join(__dirname, '../../.build-date'), 'utf8').trim(); } catch { return null; }
+}
 
 const IMAGE_MANIFEST = {
   app:     { image: 'crispy-portal',            tag: BUILD_VERSION },

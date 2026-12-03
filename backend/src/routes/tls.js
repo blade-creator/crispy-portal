@@ -96,6 +96,9 @@ router.get('/acme', handle(async (req, res) => {
   res.json(await acme.state());
 }));
 
+const DnsProvider = z.enum(['ovh', 'cloudflare', 'gandi', 'ionos']);
+const DnsCredentials = z.record(z.string().max(40), z.string().trim().max(500));
+
 const AcmeSettings = z.object({
   directoryUrl: z.url({ protocol: /^https$/ }).max(500),
   caCert: z.string().max(20000).optional().nullable(),
@@ -106,6 +109,11 @@ const AcmeSettings = z.object({
     hmacKey: z.string().trim().regex(/^[A-Za-z0-9_-]+={0,2}$/).max(500),
   }).nullable().optional(),
   names: z.array(z.string().max(253)).min(1).max(20),
+  // Absent: unchanged; provider null: records created by hand
+  dns: z.object({
+    provider: DnsProvider.nullable(),
+    credentials: DnsCredentials.optional(),
+  }).optional(),
 });
 
 router.put('/acme', handle(async (req, res) => {
@@ -116,12 +124,26 @@ router.put('/acme', handle(async (req, res) => {
   await acme.configure(settings, req.session.user.email);
   void log(req.session.user, 'tls.acme_settings', {
     directoryUrl: settings.directoryUrl, names: settings.names, eab: Boolean(settings.eab), caCert: Boolean(settings.caCert),
+    ...(settings.dns ? { dnsProvider: settings.dns.provider } : {}),
   });
   res.status(204).end();
 }));
 
 router.post('/acme/request', handle(async (req, res) => {
   res.json(await acme.request(req.session.user.email));
+}));
+
+// Credentials typed but not saved yet, or absent to test those saved
+const DnsTest = z.object({
+  provider: DnsProvider,
+  credentials: DnsCredentials.optional(),
+  names: z.array(z.string().max(253)).max(20).optional(),
+});
+
+router.post('/acme/dns-test', handle(async (req, res) => {
+  const parsed = DnsTest.safeParse(req.body);
+  if (!parsed.success) throw new UserError('Invalid request', 400, 'acme_invalid');
+  res.json(await acme.testDns(parsed.data, req.session.user.email));
 }));
 
 router.post('/acme/verify', handle(async (req, res) => {

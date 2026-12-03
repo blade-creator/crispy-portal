@@ -77,7 +77,9 @@ info "Version: ${BUILD_VERSION} · Commit: ${BUILD_COMMIT} · Date: ${BUILD_DATE
 # HAProxy runs unprivileged: its mounted files must be readable by everyone
 chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh
 
-if sudo docker compose up -d --build; then
+# sudo drops the caller's environment: hand the build values over explicitly
+if sudo env BUILD_VERSION="$BUILD_VERSION" BUILD_DATE="$BUILD_DATE" BUILD_COMMIT="$BUILD_COMMIT" \
+     docker compose up -d --build; then
   ok "Deploy started"
 else
   die "Build failed — rollback not needed (old container still running)"

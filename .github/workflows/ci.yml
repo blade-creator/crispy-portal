@@ -51,6 +51,11 @@ jobs:
         working-directory: frontend
         run: npm ci --ignore-scripts && npm audit --omit=dev --audit-level=high
 
+      # Domain host APIs (OVHcloud, Cloudflare, Gandi, IONOS) against imitations
+      - name: Unit tests
+        working-directory: backend
+        run: node --test test/
+
   build-and-scan:
     name: Build + Trivy scan
     runs-on: ubuntu-latest

@@ -47,6 +47,9 @@ function formatDetail(action, detailJson, t) {
   if (action === 'tls.acme_action_required') return (d.records || []).map((r) => r.record).join(', ')
   if (action === 'tls.acme_reminder' || action === 'tls.acme_expired') return t('audit.detail.acme_days', { count: d.daysLeft })
   if (action === 'tls.acme_failed') return d.error || ''
+  if (action === 'tls.acme_dns_published') return [d.provider, (d.records || []).join(', ')].filter(Boolean).join(' · ')
+  if (action === 'tls.acme_dns_failed' || action === 'tls.acme_dns_gave_up') return `${d.provider} · ${d.attempt}/${d.max} · ${d.error || ''}`
+  if (action === 'tls.acme_dns_test') return [d.provider, d.ok ? 'OK' : d.error].filter(Boolean).join(' · ')
   if (action === 'tls.acme_disabled') return ''
   if (action === 'tls.options') {
     const state = (on) => t(on ? 'audit.detail.on' : 'audit.detail.off')
@@ -113,6 +116,10 @@ export default function AuditPanel() {
     'tls.acme_reminder': t('audit.actions.tls_acme_reminder'),
     'tls.acme_expired': t('audit.actions.tls_acme_expired'),
     'tls.acme_disabled': t('audit.actions.tls_acme_disabled'),
+    'tls.acme_dns_published': t('audit.actions.tls_acme_dns_published'),
+    'tls.acme_dns_failed': t('audit.actions.tls_acme_dns_failed'),
+    'tls.acme_dns_gave_up': t('audit.actions.tls_acme_dns_gave_up'),
+    'tls.acme_dns_test': t('audit.actions.tls_acme_dns_test'),
     'auth.local.locked': t('audit.actions.auth_local_locked'),
     'auth.local.recovery_code': t('audit.actions.auth_local_recovery_code'),
     'auth.local.otp_enrolled': t('audit.actions.auth_local_otp_enrolled'),

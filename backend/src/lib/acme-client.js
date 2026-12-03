@@ -70,14 +70,16 @@ function externalBinding({ kid, hmacKey }, jwk, url) {
 }
 
 // One HTTPS request. ca: extra trusted certificates (PEM), for an internal authority
-async function request(method, url, { body, accept, ca } = {}) {
+// body: an object sent as JSON, or a string sent as is (it may be signed)
+async function request(method, url, { body, accept, ca, headers: extra = {}, contentType = 'application/jose+json' } = {}) {
   const target = new URL(url);
   if (target.protocol !== 'https:') throw new AcmeError({ detail: `Not an HTTPS address: ${url}` }, 0);
   const host = target.hostname.replace(/^\[|\]$/g, '');
   const address = await resolveAllowed(host);
-  const payload = body === undefined ? null : Buffer.from(JSON.stringify(body));
-  const headers = { 'User-Agent': 'crispy-portal-acme', Accept: accept || 'application/json' };
-  if (payload) Object.assign(headers, { 'Content-Type': 'application/jose+json', 'Content-Length': payload.length });
+  let payload = null;
+  if (body !== undefined) payload = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
+  const headers = { 'User-Agent': 'crispy-portal', Accept: accept || 'application/json', ...extra };
+  if (payload) Object.assign(headers, { 'Content-Type': contentType, 'Content-Length': payload.length });
 
   return new Promise((resolve, reject) => {
     const req = https.request({
@@ -89,7 +91,7 @@ async function request(method, url, { body, accept, ca } = {}) {
       let size = 0;
       res.on('data', (chunk) => {
         size += chunk.length;
-        if (size > MAX_BODY) req.destroy(new Error('ACME answer too large'));
+        if (size > MAX_BODY) req.destroy(new Error(`Answer too large from ${target.host}`));
         else chunks.push(chunk);
       });
       res.on('end', () => {
@@ -101,7 +103,7 @@ async function request(method, url, { body, accept, ca } = {}) {
         resolve({ status: res.statusCode, headers: res.headers, data, text });
       });
     });
-    req.on('timeout', () => req.destroy(new Error(`ACME server does not answer: ${target.host}`)));
+    req.on('timeout', () => req.destroy(new Error(`No answer from ${target.host}`)));
     req.on('error', reject);
     req.end(payload);
   });
@@ -220,5 +222,5 @@ class AcmeClient {
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 module.exports = {
-  AcmeClient, AcmeError, generateAccountKey, publicJwk, thumbprint, dnsValue, recordName, sign, externalBinding,
+  AcmeClient, AcmeError, generateAccountKey, publicJwk, thumbprint, dnsValue, recordName, sign, externalBinding, request,
 };

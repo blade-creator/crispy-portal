@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
@@ -10,6 +10,17 @@ const LETS_ENCRYPT_STAGING = 'https://acme-staging-v02.api.letsencrypt.org/direc
 
 const date = (value) => new Date(value).toLocaleDateString(i18n.language, { year: 'numeric', month: 'long', day: 'numeric' })
 const dateTime = (value) => new Date(value).toLocaleString(i18n.language, { dateStyle: 'long', timeStyle: 'short' })
+
+// Domain hosts the portal can create the records with; secret fields are not
+// sent back by the server
+const PROVIDERS = {
+  ovh: { label: 'OVHcloud', fields: ['endpoint', 'applicationKey', 'applicationSecret', 'consumerKey'] },
+  cloudflare: { label: 'Cloudflare', fields: ['token'] },
+  gandi: { label: 'Gandi', fields: ['token'] },
+  ionos: { label: 'IONOS', fields: ['apiKey'] },
+}
+const OVH_ENDPOINTS = ['ovh-eu', 'ovh-ca', 'ovh-us']
+const providerLabel = (name) => PROVIDERS[name]?.label || name
 
 const authorityOf = (url) => (url === LETS_ENCRYPT ? 'letsencrypt' : url === LETS_ENCRYPT_STAGING ? 'staging' : 'custom')
 
@@ -41,6 +52,14 @@ export default function AcmeForm({ acme, defaultNames, onChange }) {
   }
 
   const pending = acme?.enabled && acme.status === 'pending'
+  const automatic = pending && Boolean(acme.dns?.published)
+
+  // Records created by the portal: the certificate arrives by itself, show it
+  useEffect(() => {
+    if (!automatic) return undefined
+    const timer = setInterval(() => { void onChange() }, 30_000)
+    return () => clearInterval(timer)
+  }, [automatic, onChange])
 
   return (
     <section className="card space-y-5">
@@ -61,9 +80,9 @@ export default function AcmeForm({ acme, defaultNames, onChange }) {
             </StatusBanner>
           )}
 
-          {pending ? (
-            <Records acme={acme} />
-          ) : (
+          {pending && <DnsApiState acme={acme} />}
+          {pending && !automatic && <Records acme={acme} />}
+          {pending ? null : (
             <div className="flex flex-wrap gap-3">
               <button type="button" className="btn-primary" disabled={Boolean(busy)} onClick={run('request', () => api.requestAcme())}>
                 {busy === 'request' ? t('tls.acme.requesting')
@@ -83,7 +102,7 @@ export default function AcmeForm({ acme, defaultNames, onChange }) {
             </div>
           )}
 
-          <Outcome result={result} busy={busy} onForce={run('verify', () => api.verifyAcme(true))} />
+          <Outcome result={result} busy={busy} provider={acme.dns?.provider} onForce={run('verify', () => api.verifyAcme(true))} />
           {error && <StatusBanner tone="danger" role="alert"><span className="break-all">{error}</span></StatusBanner>}
 
           {acme.enabled && (
@@ -100,12 +119,49 @@ export default function AcmeForm({ acme, defaultNames, onChange }) {
 function Status({ acme }) {
   const { t } = useTranslation()
   if (!acme?.enabled) return <StatusPill tone="neutral">{t('tls.acme.state_off')}</StatusPill>
+  if (acme.status === 'pending' && acme.dns?.published) return <StatusPill tone="neutral">{t('tls.acme.state_auto')}</StatusPill>
   if (acme.status === 'pending') return <StatusPill tone="warning">{t('tls.acme.state_action')}</StatusPill>
   if (acme.status === 'error') return <StatusPill tone="danger">{t('tls.acme.state_error')}</StatusPill>
   return (
     <StatusPill tone="success">
       {acme.renewAt ? t('tls.acme.state_ok', { date: date(acme.renewAt) }) : t('tls.acme.state_on')}
     </StatusPill>
+  )
+}
+
+// Records created by the portal, or why it could not
+function DnsApiState({ acme }) {
+  const { t } = useTranslation()
+  const dns = acme.dns || {}
+  if (!dns.provider) return null
+  const provider = providerLabel(dns.provider)
+  if (dns.published) {
+    return (
+      <StatusBanner tone="success" role="status">
+        <div className="space-y-2">
+          <p>{t('tls.acme.dns_published', { provider, date: dateTime(dns.published) })}</p>
+          <details className="text-sm">
+            <summary className="cursor-pointer">{t('tls.acme.dns_published_records')}</summary>
+            <ul className="tech text-[13px] list-disc pl-5 mt-1 break-all">
+              {acme.records.map((r) => <li key={`${r.record}-${r.value}`}>{r.record} TXT {r.value}</li>)}
+            </ul>
+          </details>
+        </div>
+      </StatusBanner>
+    )
+  }
+  if (!dns.error) return null
+  const gaveUp = dns.failures >= dns.maxFailures
+  return (
+    <StatusBanner tone="warning" role="alert">
+      <div className="space-y-2">
+        <p>{gaveUp ? t('tls.acme.dns_gave_up', { provider, max: dns.maxFailures }) : t('tls.acme.dns_failed', { provider })}</p>
+        <p className="tech text-[13px] break-all">{dns.error}</p>
+        {!gaveUp && dns.nextAttempt && (
+          <p className="text-sm">{t('tls.acme.dns_next_attempt', { date: dateTime(dns.nextAttempt), failures: dns.failures, max: dns.maxFailures })}</p>
+        )}
+      </div>
+    </StatusBanner>
   )
 }
 
@@ -129,9 +185,10 @@ function Records({ acme }) {
   )
 }
 
-function Outcome({ result, busy, onForce }) {
+function Outcome({ result, busy, onForce, provider }) {
   const { t } = useTranslation()
   if (!result) return null
+  if (result.published) return <StatusBanner tone="success" role="status">{t('tls.acme.records_created', { provider: providerLabel(provider) })}</StatusBanner>
   if (result.issued) return <StatusBanner tone="success" role="status">{t('tls.acme.issued')}</StatusBanner>
   if (result.renewed) return <StatusBanner tone="warning" role="status">{t('tls.acme.renewed')}</StatusBanner>
   if (result.waiting) return <StatusBanner tone="neutral" role="status">{t('tls.acme.waiting')}</StatusBanner>
@@ -167,8 +224,37 @@ function Settings({ acme, defaultNames, onSaved }) {
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(!acme)
+  const savedProvider = acme?.dns?.provider || null
+  const [provider, setProvider] = useState(savedProvider)   // null: records by hand
+  const [credentials, setCredentials] = useState({ endpoint: acme?.dns?.endpoint || 'ovh-eu' })
+  const [testing, setTesting] = useState(false)
+  const [tested, setTested] = useState('')
 
   const directoryUrl = authority === 'letsencrypt' ? LETS_ENCRYPT : authority === 'staging' ? LETS_ENCRYPT_STAGING : url.trim()
+
+  const nameList = () => names.split(/[\s,]+/).filter(Boolean)
+
+  // Credentials typed: all fields given; none: keep those saved (same host)
+  const dnsCredentials = () => {
+    const fields = PROVIDERS[provider].fields
+    const secrets = fields.filter((f) => f !== 'endpoint')
+    const typed = secrets.filter((f) => credentials[f]?.trim())
+    if (!typed.length && provider === savedProvider) return undefined
+    if (typed.length !== secrets.length) throw new Error(t('tls.acme.dns_fill_all'))
+    return Object.fromEntries(fields.map((f) => [f, (credentials[f] || '').trim()]))
+  }
+
+  const testConnection = async () => {
+    setTesting(true); setError(''); setTested('')
+    try {
+      const answer = await api.testAcmeDns({ provider, credentials: dnsCredentials(), names: nameList() })
+      setTested(t('tls.acme.dns_test_ok', { records: answer.records.join(', ') }))
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setTesting(false)
+    }
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -182,14 +268,17 @@ function Settings({ acme, defaultNames, onSaved }) {
         else if (eabKid.trim() === acme?.eabKid) eab = undefined
         else throw new Error(t('tls.acme.eab_key_needed'))
       }
+      const dns = provider ? { provider, credentials: dnsCredentials() } : { provider: null }
       await api.setAcme({
         directoryUrl,
-        names: names.split(/[\s,]+/).filter(Boolean),
+        dns,
+        names: nameList(),
         email: email.trim(),
         caCert: custom ? (caCert.trim() || (keepCa ? undefined : null)) : null,
         ...(eab === undefined ? {} : { eab }),
       })
       setEabHmac(''); setCaCert('')
+      setCredentials((c) => ({ endpoint: c.endpoint }))
       setSaved(true)
       await onSaved()
     } catch (err) {
@@ -202,7 +291,11 @@ function Settings({ acme, defaultNames, onSaved }) {
   if (!open) {
     return (
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="text-text-muted">{t('tls.acme.summary', { names: acme.names.join(', '), authority: t(`tls.acme.authority_${authorityOf(acme.directoryUrl)}`) })}</span>
+        <span className="text-text-muted">
+          {t(savedProvider ? 'tls.acme.summary_api' : 'tls.acme.summary', {
+            names: acme.names.join(', '), authority: t(`tls.acme.authority_${authorityOf(acme.directoryUrl)}`), provider: providerLabel(savedProvider),
+          })}
+        </span>
         <button type="button" className="link" onClick={() => setOpen(true)}>{t('tls.acme.edit_settings')}</button>
       </div>
     )
@@ -268,6 +361,24 @@ function Settings({ acme, defaultNames, onSaved }) {
         <p className="hint mt-1.5">{t('tls.acme.email_hint')}</p>
       </div>
 
+      <fieldset className="space-y-2">
+        <legend className="field-label">{t('tls.acme.dns_mode')}</legend>
+        {[[null, 'manual'], ['api', 'api']].map(([value, key]) => (
+          <label key={key} className="flex items-start gap-2 text-sm cursor-pointer">
+            <input type="radio" name="acme_dns_mode" className="mt-1" checked={value ? Boolean(provider) : !provider}
+              onChange={() => { setProvider(value ? savedProvider || 'ovh' : null); setTested('') }} />
+            <span>{t(`tls.acme.dns_${key}`)}<span className="block hint mt-0.5">{t(`tls.acme.dns_${key}_hint`)}</span></span>
+          </label>
+        ))}
+      </fieldset>
+
+      {provider && (
+        <DnsConnection provider={provider} saved={provider === savedProvider} credentials={credentials}
+          onProvider={(p) => { setProvider(p); setTested('') }}
+          onField={(f, v) => setCredentials((c) => ({ ...c, [f]: v }))}
+          testing={testing} onTest={testConnection} tested={tested} />
+      )}
+
       {error && <StatusBanner tone="danger" role="alert">{error}</StatusBanner>}
       {saved && <StatusBanner tone="success" role="status">{t('tls.acme.saved')}</StatusBanner>}
       <div className="flex flex-wrap gap-3">
@@ -279,5 +390,43 @@ function Settings({ acme, defaultNames, onSaved }) {
         )}
       </div>
     </form>
+  )
+}
+
+// Domain host and its credentials; secrets already saved are never shown
+function DnsConnection({ provider, saved, credentials, onProvider, onField, testing, onTest, tested }) {
+  const { t } = useTranslation()
+  return (
+    <div className="space-y-4 note">
+      <div>
+        <label htmlFor="acme_dns_provider" className="field-label">{t('tls.acme.dns_provider')}</label>
+        <select id="acme_dns_provider" value={provider} onChange={(e) => onProvider(e.target.value)} className="field">
+          {Object.entries(PROVIDERS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <p className="hint mt-1.5 break-words">{t(`tls.acme.dns_help_${provider}`)}</p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {PROVIDERS[provider].fields.map((field) => (
+          <div key={field}>
+            <label htmlFor={`acme_dns_${field}`} className="field-label">{t(`tls.acme.dns_field_${field}`)}</label>
+            {field === 'endpoint' ? (
+              <select id="acme_dns_endpoint" value={credentials.endpoint || 'ovh-eu'} onChange={(e) => onField(field, e.target.value)} className="field">
+                {OVH_ENDPOINTS.map((e) => <option key={e} value={e}>{t(`tls.acme.dns_endpoint_${e}`)}</option>)}
+              </select>
+            ) : (
+              <input id={`acme_dns_${field}`} type={field === 'applicationKey' ? 'text' : 'password'} autoComplete="off"
+                value={credentials[field] || ''} onChange={(e) => onField(field, e.target.value)}
+                placeholder={saved ? t('tls.acme.dns_saved') : ''} className="field tech" />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className="btn-secondary btn-sm" disabled={testing} onClick={onTest}>
+          {testing ? t('tls.acme.dns_testing') : t('tls.acme.dns_test_btn')}
+        </button>
+      </div>
+      {tested && <StatusBanner tone="success" role="status">{tested}</StatusBanner>}
+    </div>
   )
 }

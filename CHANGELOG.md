@@ -12,6 +12,39 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.11.0 — 2026-12-03
+
+The portal can create the DNS records of the automatic certificate itself,
+through the domain host. Usual update (`ops/update.sh`, one node at a time in a
+cluster); the database migration (`008_acme_dns_api.sql`) runs by itself.
+Nothing changes for those who create the records by hand.
+
+### Added
+- **Records created by the portal** (optional), HTTPS tab, automatic
+  certificate: OVHcloud, Cloudflare, Gandi and IONOS. The portal creates the
+  TXT records, checks every minute, installs the certificate, then deletes the
+  records. Creating them by hand stays the default.
+  - **Test the connection**: creates then deletes a test record, which proves
+    the access and the right to write.
+  - The key is stored encrypted with `APP_SECRET_KEY` and never sent back to
+    the browser; the documentation explains how to limit it to DNS records.
+  - If the host fails: the records are shown for creation by hand, with the
+    usual reminders, and the host is tried again every 6 hours, 4 attempts at
+    most. Audit events `tls.acme_dns_published`, `tls.acme_dns_failed`,
+    `tls.acme_dns_gave_up`, `tls.acme_dns_test`.
+  - Unit tests of the four hosts against imitations of their APIs, run by the
+    continuous integration.
+
+### Fixed
+- System screen, Application: the build date showed “Invalid Date”.
+  `ops/update.sh` ran the build through `sudo`, which dropped the build date,
+  version and commit; they are now passed explicitly. An image built without
+  `ops/update.sh` records its own build date, and an unknown date is left empty.
+
+### Changed
+- `ops/doctor.sh` shows a renewal in progress with records created by the
+  portal as fine, not as an action to take.
+
 ## 1.10.0 — 2026-12-02
 
 Automatic certificate from Let's Encrypt or another ACME authority. Usual update

@@ -346,10 +346,9 @@ export default function SystemPanel() {
   const uptimeM = Math.floor((health.uptime % 3600) / 60)
 
   function fmtDate(iso) {
-    if (!iso) return null
-    try {
-      return new Date(iso).toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })
-    } catch { return iso }
+    const date = iso ? new Date(iso) : null
+    if (!date || Number.isNaN(date.getTime())) return null
+    return date.toLocaleString(i18n.language, { dateStyle: 'short', timeStyle: 'short' })
   }
 
   return (

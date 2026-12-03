@@ -44,6 +44,8 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY backend/ ./
 COPY --from=frontend /build/backend/public ./public
+# Build date when none is given (image built without ops/update.sh)
+RUN date -u +%Y-%m-%dT%H:%M:%SZ > /app/.build-date
 USER node
 EXPOSE 3000
 CMD ["node", "src/server.js"]

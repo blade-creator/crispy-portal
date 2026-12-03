@@ -50,12 +50,19 @@ Browsers that received HSTS keep requiring HTTPS: repair the certificate.
 
 The portal obtains a certificate that browsers trust from a certification
 authority speaking ACME (Let's Encrypt by default), installs it on every node and
-renews it. You prove that the domain is yours with a **DNS record that you create
-yourself** at your domain host (ACME `dns-01` challenge):
+renews it. You prove that the domain is yours with a **DNS record** at your
+domain host (ACME `dns-01` challenge), in one of two ways:
 
-- the portal gets **no access to your DNS**;
-- the portal does **not** have to be reachable from the Internet: no port to open.
-  It only needs to reach the authority over HTTPS (outgoing).
+- **you create it** (default): the portal gets **no access to your DNS**, and
+  shows the record to create at each renewal;
+- **the portal creates it** through the API of your domain host (OVHcloud,
+  Cloudflare, Gandi, IONOS): renewal is fully automatic, but the portal keeps a
+  key that can change your DNS records (see
+  [Records created by the portal](#records-created-by-the-portal)).
+
+Either way, the portal does **not** have to be reachable from the Internet: no
+port to open. It only needs to reach the authority (and the domain host API)
+over HTTPS (outgoing).
 
 ### Before you start
 
@@ -116,6 +123,41 @@ Uploading a certificate, or going back to the self-signed one, stops the
 automatic renewal. **Stop the automatic renewal** does the same and keeps the
 current certificate.
 
+### Records created by the portal
+
+In the settings, **DNS records**: choose **The portal creates them through my
+domain host**, pick the host and paste the key. **Test the connection** creates a
+test record (`_acme-challenge.<name>`, value `crispy-portal-test-…`) for each
+name, then deletes it: it proves both the access and the right to write. Then
+**Save**, and **Request the certificate**.
+
+Create a key **limited to the DNS records of the domain**: it is stored
+encrypted with `APP_SECRET_KEY`, but whoever has it can change those records.
+
+| Host | Key to create |
+|------|---------------|
+| OVHcloud | At `https://eu.api.ovh.com/createToken/` (Canada: `ca.api.ovh.com`, United States: `api.us.ovhcloud.com`), rights `GET /domain/zone`, `POST /domain/zone/<domain>/record`, `POST /domain/zone/<domain>/refresh`, `DELETE /domain/zone/<domain>/record/*`. Give the application key, the application secret and the consumer key. |
+| Cloudflare | **My Profile → API Tokens → Create Token**, template **Edit zone DNS**, limited to the zone. |
+| Gandi | **Organizations → Personal Access Tokens**, limited to the domain, with only **Manage domain technical configurations**. Gandi tokens expire: renew it before (the portal then falls back to records by hand). |
+| IONOS | `developer.hosting.ionos.com` → **API Keys**: paste the whole key, `prefix.secret`. |
+
+What happens:
+
+1. On each request (renewal included), the portal creates the records, then
+   checks every minute. As soon as it sees them, it asks the authority, installs
+   the certificate and **deletes the records** it created. If its own DNS never
+   sees them (internal DNS), it asks the authority anyway after 15 minutes.
+2. If the host refuses or does not answer, the portal **shows the records to
+   create by hand**, with the usual reminders (banner, audit log, Syslog), and
+   tries the host again every 6 hours, **4 attempts at most**. Then it stops
+   trying: fix the connection and click **New request**, or create the records
+   by hand. Audit events: `tls.acme_dns_published`, `tls.acme_dns_failed`,
+   `tls.acme_dns_gave_up`, `tls.acme_dns_test`.
+3. Going back to **I create them myself** erases the key.
+
+The node needs outgoing HTTPS to the host API: `eu.api.ovh.com` (or the other
+region), `api.cloudflare.com`, `api.gandi.net`, `api.hosting.ionos.com`.
+
 ### Internal authority, ZeroSSL (EAB)
 
 Choose **Other ACME authority** and give its directory address (for step-ca,
@@ -164,6 +206,8 @@ managed on the proxy; nothing to upload in the portal.
 | Automatic certificate: "Cannot resolve" or timeout | The node cannot reach the authority over HTTPS: allow outgoing HTTPS to it (for Let's Encrypt, `acme-v02.api.letsencrypt.org`). An outgoing proxy is not supported yet. |
 | `http://` address does not answer, while `https://` works | Port 80 of the portal is not reachable: forward it too (firewall, DNAT), as for port 443. |
 | Automatic certificate installed, but one browser still shows the old certificate or an error | It reuses a connection opened before the change: reload the page, or close and reopen the browser. |
+| Automatic certificate: "refused the record … (HTTP 401/403)" | The key of the domain host is wrong, expired or lacks a right: create a new one (see [Records created by the portal](#records-created-by-the-portal)), **Test the connection**, **Save**, then **New request**. |
+| Automatic certificate: "No DNS zone of this account contains …" | The key does not give access to the domain of that name: check that the domain is at that host and that the key covers it. |
 | Automatic certificate: "rate limit" | Too many failed attempts at Let's Encrypt: wait the time given in the message, and use **Let's Encrypt (test)** to try. |
 
 More in [Troubleshooting](troubleshooting.md).

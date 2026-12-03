@@ -294,7 +294,7 @@
     "hsts_hint": "Browsers that visited the portal refuse HTTP for one year. Needs the redirect and a certificate that is not self-signed.",
     "acme": {
       "title": "Automatic certificate (Let’s Encrypt or another ACME authority)",
-      "intro": "The portal gets a certificate that browsers trust and renews it before it expires. To prove that the domain is yours, you create a DNS record at your domain host: the portal needs no access to your DNS and does not have to be reachable from the Internet. The name must be a public domain (not .local or .lan), and it will appear in the public certificate logs.",
+      "intro": "The portal gets a certificate that browsers trust and renews it before it expires. To prove that the domain is yours, a DNS record is created at your domain host: by you (the portal needs no access to your DNS), or by the portal if you connect it to your domain host. Either way, the portal does not have to be reachable from the Internet. The name must be a public domain (not .local or .lan), and it will appear in the public certificate logs.",
       "state_off": "Off",
       "state_on": "On",
       "state_ok": "On · renewal on {{date}}",
@@ -350,7 +350,39 @@
       "upload_stops": "Uploading a certificate stops the automatic renewal.",
       "alert_records": "The HTTPS certificate must be renewed: a DNS record has to be created.",
       "alert_error": "The automatic renewal of the HTTPS certificate failed.",
-      "alert_link": "Open the HTTPS tab"
+      "alert_link": "Open the HTTPS tab",
+      "dns_mode": "DNS records",
+      "dns_manual": "I create them myself",
+      "dns_manual_hint": "The portal shows the record to create at each renewal (every 2 months with Let’s Encrypt) and reminds you until it is done. No access to your DNS.",
+      "dns_api": "The portal creates them through my domain host",
+      "dns_api_hint": "Fully automatic renewal. The portal keeps a key that can change your DNS records: create one limited to DNS records of this domain. It is stored encrypted.",
+      "dns_provider": "Domain host",
+      "dns_help_cloudflare": "Cloudflare dashboard → My Profile → API Tokens → Create Token → template “Edit zone DNS”, limited to this zone.",
+      "dns_help_gandi": "Gandi admin → Organizations → Personal Access Tokens → Create: limited to this domain, with only “Manage domain technical configurations”.",
+      "dns_help_ionos": "developer.hosting.ionos.com → API Keys → Create: the key is shown as “prefix.secret”, paste it whole.",
+      "dns_help_ovh": "Create the keys at https://eu.api.ovh.com/createToken/ (ca. or api.us.ovhcloud.com for other regions) with only these rights: GET /domain/zone, POST /domain/zone/<domain>/record, POST /domain/zone/<domain>/refresh, DELETE /domain/zone/<domain>/record/*.",
+      "dns_field_token": "API token",
+      "dns_field_apiKey": "API key",
+      "dns_field_endpoint": "Region",
+      "dns_field_applicationKey": "Application key",
+      "dns_field_applicationSecret": "Application secret",
+      "dns_field_consumerKey": "Consumer key",
+      "dns_endpoint_ovh-eu": "Europe (ovh-eu)",
+      "dns_endpoint_ovh-ca": "Canada (ovh-ca)",
+      "dns_endpoint_ovh-us": "United States (ovh-us)",
+      "dns_saved": "Saved: leave empty to keep",
+      "dns_fill_all": "Fill in every field of the connection.",
+      "dns_test_btn": "Test the connection",
+      "dns_testing": "Testing…",
+      "dns_test_ok": "Connection works: a test record was created then deleted for {{records}}.",
+      "dns_published": "The records were created at {{provider}} on {{date}}. The portal checks every minute and installs the certificate as soon as the authority sees them (usually a few minutes). Nothing to do.",
+      "dns_published_records": "Records created",
+      "dns_failed": "The connection to {{provider}} failed: create the records below by hand, or fix the connection in the settings.",
+      "dns_next_attempt": "New automatic attempt on {{date}} (attempt {{failures}} of {{max}}).",
+      "dns_gave_up": "After {{max}} attempts, the portal no longer tries {{provider}}: create the records by hand, or fix the connection and click “New request”.",
+      "state_auto": "In progress (automatic)",
+      "records_created": "Records created at {{provider}}: the portal checks every minute and installs the certificate by itself.",
+      "summary_api": "{{names}} · {{authority}} · records created through {{provider}}"
     }
   },
   "audit": {
@@ -406,7 +438,11 @@
       "tls_acme_failed": "Automatic certificate: failure",
       "tls_acme_reminder": "Automatic certificate: reminder",
       "tls_acme_expired": "Automatic certificate: expired",
-      "tls_acme_disabled": "Automatic certificate stopped"
+      "tls_acme_disabled": "Automatic certificate stopped",
+      "tls_acme_dns_published": "ACME: DNS records created through the domain host",
+      "tls_acme_dns_failed": "ACME: domain host connection failed",
+      "tls_acme_dns_gave_up": "ACME: domain host connection abandoned",
+      "tls_acme_dns_test": "ACME: domain host connection tested"
     },
     "detail": {
       "bulk_update": "{{count}} tile(s) — {{fields}}",
@@ -612,7 +648,9 @@
     "acme_ca_cert": "The authority certificate cannot be read (PEM format expected).",
     "acme_invalid": "Invalid settings: check the ACME address, the e-mail and the names.",
     "acme_not_configured": "Save the settings first.",
-    "acme_no_order": "No request is waiting for DNS records."
+    "acme_no_order": "No request is waiting for DNS records.",
+    "acme_dns_credentials": "Fill in every field of the connection to the domain host.",
+    "acme_dns_provider": "Unknown domain host."
   },
   "shell": {
     "navigation": "Main navigation",

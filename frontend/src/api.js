@@ -64,6 +64,7 @@ export const api = {
   requestAcme: () => request('POST', '/api/tls/acme/request'),
   verifyAcme: (force = false) => request('POST', '/api/tls/acme/verify', { force }),
   disableAcme: () => request('DELETE', '/api/tls/acme'),
+  testAcmeDns: (body) => request('POST', '/api/tls/acme/dns-test', body),
 
   exportBackup: async () => {
     const res = await fetch('/api/backup/export', { credentials: 'same-origin' })

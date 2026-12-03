@@ -169,9 +169,11 @@ fi
 
 # Automatic certificate (ACME): waiting for DNS records, or failed
 ACME=$(sudo docker compose exec -T patroni psql -U postgres -d dashboard -tAc \
-  "SELECT status FROM acme WHERE enabled" 2>/dev/null | tr -d '[:space:]')
+  "SELECT status || CASE WHEN status = 'pending' AND dns_created IS NOT NULL THEN '-auto' ELSE '' END FROM acme WHERE enabled" \
+  2>/dev/null | tr -d '[:space:]')
 case "$ACME" in
   idle) ok "Automatic certificate renewal: up to date" ;;
+  pending-auto) ok "Automatic certificate renewal: in progress (records created at the domain host)" ;;
   pending)
     err "Automatic certificate renewal: DNS records to create"
     hint "Administration, HTTPS tab: create the records shown, then click Check" ;;

@@ -191,8 +191,9 @@ See [Backup and restore](backup-restore.md) for the complete strategy.
   password if there is one. The key must match the certificate, which must be
   valid at that date. It is applied to all nodes without restart.
 - **Automatic certificate**: gets a certificate from Let's Encrypt or another
-  ACME authority, proven by DNS records that you create, and renews it; a banner
-  asks for the new records at each renewal. See
+  ACME authority, proven by DNS records, and renews it. You create the records
+  (a banner asks for the new ones at each renewal), or the portal creates them
+  through your domain host (OVHcloud, Cloudflare, Gandi, IONOS). See
   [HTTPS — Automatic certificate](https.md#automatic-certificate-lets-encrypt-or-another-acme-authority).
 - **Back to the self-signed certificate**: removes yours (and stops the automatic
   renewal).

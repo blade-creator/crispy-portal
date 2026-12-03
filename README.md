@@ -185,6 +185,8 @@ Ideas being considered, without dates:
 - Automatic certificate: one permanent DNS record (`dns-persist-01`) once
   Let's Encrypt offers it
 - A simpler update procedure
+- A load test, to size the servers for a given number of users (the
+  [system requirements](docs/requirements.md) are measured without users so far)
 
 ---
 

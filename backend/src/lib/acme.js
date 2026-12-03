@@ -10,6 +10,21 @@
 // API of the domain host (lib/dns-providers.js). When that fails, the records
 // are shown for creation by hand, and the API is tried again every 6 hours, at
 // most DNS_MAX_FAILURES times.
+//
+// Life of a request (column acme.status):
+//   idle     nothing in progress (certificate valid, or feature never used);
+//   pending  an order is open at the authority: records to create (challenges),
+//            by the administrator or through the API (dns_created);
+//   error    the authority refused: the order is dropped, a new request starts
+//            again (by a click, or by itself 6 hours later at renewal time).
+//
+//   request() / check() ── startOrder() ──► pending ──► verifyHeld() ──► issue() ──► idle
+//                                              │  records seen, or "Check"
+//                                              └─ refusal ──► error
+//
+// Entry points: the routes (routes/tls.js) call state, configure, request,
+// verify, testDns and disable; the server calls startRenewal() once. Columns:
+// db/migrations/007_acme.sql and 008_acme_dns_api.sql.
 
 const dns = require('node:dns');
 const { X509Certificate } = require('node:crypto');
@@ -29,6 +44,9 @@ const LOCK = 4820116;                    // see MIGRATION_LOCK in db/index.js
 const CHECK_INTERVAL_MS = 60 * 60_000;   // renewal check, every hour
 const TICK_MS = 60_000;                  // records created through the API: every minute
 const FIRST_CHECK_MS = 60_000;
+// Domain host API failing (key revoked, service down): attempts spaced by
+// DNS_RETRY_MS, at most DNS_MAX_FAILURES, then manual only until a click on
+// "Request" or a save of the settings (an endless retry would hide a broken key)
 const DNS_RETRY_MS = 6 * 3600_000;
 const DNS_MAX_FAILURES = 4;
 // Records created through the API but still not seen by the portal (its DNS
@@ -121,7 +139,13 @@ async function state() {
 }
 
 // ── Domain host API ──────────────────────────────────────────────────────────
+// Columns: dns_provider (null: records by hand), dns_credentials (encrypted
+// JSON), dns_created (what lib/dns-providers.js needs to delete the records),
+// dns_published (when), dns_failures / dns_attempt / dns_error (failed attempts).
+
 const credentialsOf = (row) => JSON.parse(decrypt(row.dns_credentials));
+// The records of the order in progress were created through the API: the
+// administrator has nothing to do, the periodic check waits for them
 const published = (row) => Boolean(row.dns_provider && row.dns_created && row.status === 'pending');
 const recordsOf = (challenges) => (challenges || []).map(({ record, value }) => ({ record, value }));
 
@@ -149,7 +173,11 @@ async function publish(row, challenges, user) {
   }
 }
 
-// Removes the records the portal created; a failure only leaves records behind
+// Removes the records the portal created. Called before anything that drops or
+// replaces them (new order, certificate issued, refusal, settings changed,
+// disable), with the credentials still in the database. The database is
+// cleared first: a failure at the host only leaves harmless TXT records behind,
+// it never blocks the certificate.
 async function withdraw() {
   const row = await load();
   if (!row?.dns_created) return;
@@ -233,6 +261,9 @@ async function configure({ directoryUrl, caCert, email, eab, names, dns: dnsSett
   });
 }
 
+// Columns to save for the DNS settings of configure(). Saving them (even
+// unchanged) gives the API its attempts back. Only the provider's own fields are
+// kept from what the browser sent.
 function dnsFields(row, settings) {
   if (settings === undefined) return {};
   const provider = settings?.provider || null;
@@ -250,8 +281,10 @@ function dnsFields(row, settings) {
   return { dns_provider: provider, dns_credentials: encrypt(JSON.stringify(pick(credentials, fields))), ...reset };
 }
 
+// Copy of `object` with only the listed keys
 const pick = (object, keys) => Object.fromEntries(keys.map((k) => [k, object[k]]));
 
+// Required fields present and not empty; the OVHcloud region one of the known ones
 function checkCredentials(provider, credentials) {
   const { fields } = dnsApi.PROVIDERS[provider] || {};
   if (!fields) throw new UserError('Unknown domain host', 400, 'acme_dns_provider');
@@ -440,6 +473,11 @@ async function remind(row, stored) {
   });
 }
 
+// What is due now, under the lock (one node). In order: an expired order is
+// replaced; a due API retry is made; visible records lead to the certificate;
+// records created through the API but still invisible to this node's DNS are
+// submitted anyway after DNS_PROPAGATION_MS; a certificate of ours at a third
+// of its lifetime is renewed. Then the reminders.
 async function check() {
   const row = await load();
   if (!row?.enabled) return;
@@ -468,8 +506,10 @@ async function check() {
   }
 }
 
-// Every hour; every minute while records created through the API wait to be
-// seen, or while an API retry is due
+// Runs every minute on every node, but only checks every hour, unless records
+// created through the API are waiting to be seen or an API retry is due: then
+// every minute, so that the certificate arrives within minutes. Each node keeps
+// its own hour; the lock in exclusive() makes the others skip their turn.
 let lastFullCheck = 0;
 async function tick() {
   const row = await load();

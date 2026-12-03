@@ -11,8 +11,11 @@ const LETS_ENCRYPT_STAGING = 'https://acme-staging-v02.api.letsencrypt.org/direc
 const date = (value) => new Date(value).toLocaleDateString(i18n.language, { year: 'numeric', month: 'long', day: 'numeric' })
 const dateTime = (value) => new Date(value).toLocaleString(i18n.language, { dateStyle: 'long', timeStyle: 'short' })
 
-// Domain hosts the portal can create the records with; secret fields are not
-// sent back by the server
+// Domain hosts the portal can create the records with. Must match PROVIDERS in
+// backend/src/lib/dns-providers.js (same names, same fields); the texts are
+// tls.acme.dns_help_<name> and tls.acme.dns_field_<field> in the locales.
+// The server never sends saved secrets back: their fields stay empty, and an
+// empty field on save means "keep the saved value".
 const PROVIDERS = {
   ovh: { label: 'OVHcloud', fields: ['endpoint', 'applicationKey', 'applicationSecret', 'consumerKey'] },
   cloudflare: { label: 'Cloudflare', fields: ['token'] },
@@ -24,8 +27,15 @@ const providerLabel = (name) => PROVIDERS[name]?.label || name
 
 const authorityOf = (url) => (url === LETS_ENCRYPT ? 'letsencrypt' : url === LETS_ENCRYPT_STAGING ? 'staging' : 'custom')
 
-// Certificate from a certification authority over ACME, proven by DNS records
-// that the administrator creates
+// "Automatic certificate" card of the HTTPS tab. Certificate from a
+// certification authority over ACME, proven by DNS records that the
+// administrator creates, or that the portal creates through the domain host.
+// `acme` is the state from the server (lib/acme.js, state()), null before the
+// first save; `onChange` reloads it after each action.
+//
+// Parts: Status (pill), Settings (form, folded once saved), then by state:
+// DnsApiState (records created by the portal, or why not), Records (to create
+// by hand), the action buttons, and Outcome (answer of the last action).
 export default function AcmeForm({ acme, defaultNames, onChange }) {
   const { t } = useTranslation()
   const [result, setResult] = useState(null)   // answer of the last action
@@ -123,6 +133,7 @@ export default function AcmeForm({ acme, defaultNames, onChange }) {
   )
 }
 
+// Pill at the top right: off, in progress, action required, error, or on
 function Status({ acme }) {
   const { t } = useTranslation()
   if (!acme?.enabled) return <StatusPill tone="neutral">{t('tls.acme.state_off')}</StatusPill>
@@ -192,6 +203,8 @@ function Records({ acme }) {
   )
 }
 
+// Banner after a button: the answer of the server to request() or verify().
+// `missing` (records not seen by the portal) offers to ask the authority anyway.
 function Outcome({ result, busy, onForce, provider }) {
   const { t } = useTranslation()
   if (!result) return null
@@ -217,6 +230,9 @@ function Outcome({ result, busy, onForce, provider }) {
   return null
 }
 
+// Form: authority (Let's Encrypt, its test service or another ACME address with
+// its certificate and EAB), names, contact, and how the DNS records are created.
+// Initialised once from `acme`; folded into a one-line summary once saved.
 function Settings({ acme, defaultNames, onSaved }) {
   const { t } = useTranslation()
   const [authority, setAuthority] = useState(authorityOf(acme?.directoryUrl || LETS_ENCRYPT))

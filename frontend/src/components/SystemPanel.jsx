@@ -95,6 +95,16 @@ function actualVersion(installed) {
 }
 
 // One row per vulnerability: identifier, affected component and package
+// Where the fix of a vulnerability comes from (informative: administrators do
+// not update the components themselves, fixes come with Crispy Portal)
+const OFFICIAL_IMAGES = { haproxy: 'HAProxy', etcd: 'etcd' }
+function cveStatus(v, t) {
+  if (!v.fixed) return t('system.cve.status_nofix')
+  if (v.component.startsWith('npm:')) return t('system.cve.status_npm')
+  if (OFFICIAL_IMAGES[v.component]) return t('system.cve.status_official', { name: OFFICIAL_IMAGES[v.component] })
+  return t('system.cve.status_built')
+}
+
 function CveList({ result }) {
   const { t } = useTranslation()
   const [noFixOnly, setNoFixOnly] = useState(false)
@@ -116,6 +126,7 @@ function CveList({ result }) {
         <p className="text-[13px] font-medium text-warn">{t('system.cve.list_missing')}</p>
       ) : (
         <>
+          <p className="text-sm mb-4">{t('system.cve.policy')}</p>
           <div className="flex items-center gap-4 flex-wrap mb-4">
             <input
               type="search" value={search} onChange={e => setSearch(e.target.value)}
@@ -134,7 +145,7 @@ function CveList({ result }) {
             <table className="data-table text-[13px]">
               <thead className="sticky top-0 bg-surface">
                 <tr>
-                  {['col_id', 'col_severity', 'col_component', 'col_package', 'col_installed', 'col_fixed'].map(k => (
+                  {['col_id', 'col_severity', 'col_component', 'col_package', 'col_installed', 'col_fixed', 'col_status'].map(k => (
                     <th key={k}>{t(`system.cve.${k}`)}</th>
                   ))}
                 </tr>
@@ -162,8 +173,9 @@ function CveList({ result }) {
                       )}
                     </td>
                     <td className={`break-all ${v.fixed ? 'tech text-ok' : 'text-warn font-semibold'}`}>
-                      {v.fixed || t('system.cve.no_fix')}
+                      {['available', 'npm audit fix'].includes(v.fixed) ? t('system.cve.fix_available') : v.fixed || t('system.cve.no_fix')}
                     </td>
+                    <td className="min-w-64">{cveStatus(v, t)}</td>
                   </tr>
                 ))}
               </tbody>

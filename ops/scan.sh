@@ -84,7 +84,7 @@ else:  # npm audit: advisories are listed in "via"; npm gives GHSA identifiers
                 if isinstance(fix, dict) and fix.get("isSemVerMajor"):
                     fixed = "major upgrade: %s@%s" % (fix.get("name"), fix.get("version"))
                 else:
-                    fixed = "npm audit fix" if fix else ""
+                    fixed = "available" if fix else ""
                 rows.append((str(via.get("url", "")).rstrip("/").split("/")[-1] or via.get("source"),
                              str(via.get("severity", "")).upper(), name, via.get("range"), fixed))
 rows = sorted({tuple(clean(x) for x in r) for r in rows if r[1] in ("CRITICAL", "HIGH")},
@@ -296,8 +296,8 @@ if [ "$HAS_CRITICAL" -gt 0 ]; then
   echo ""
   printf "Without any published fix yet: %d CRITICAL · %d HIGH (wait for a vendor update)\n" "$TOTAL_NOFIX_CRIT" "$TOTAL_NOFIX_HIGH"
   echo ""
-  printf "${YELLOW}Check compatibility and test the build before applying any update.${NC}\n"
-  echo "  • A newer package or image version can break the application"
+  printf "${YELLOW}Do not update the components yourself: they are tested together.${NC}\n"
+  echo "  • Fixes come with the versions of Crispy Portal (System screen, Status column)"
   echo "  • Advisory details: https://nvd.nist.gov/vuln"
   [ "$FAIL_ON_HIGH" -eq 1 ] && exit 1
   [ "$INCOMPLETE" -eq 1 ] && exit 2

@@ -520,7 +520,14 @@
       "no_fix": "No fix",
       "truncated": "List limited to 300 entries per component.",
       "actual_version": "Actual version: {{version}}",
-      "actual_hint": "Debian \"+really\" suffix: this is the version of the code actually installed. Compare it with the range given in the advisory."
+      "actual_hint": "Debian \"+really\" suffix: this is the version of the code actually installed. Compare it with the range given in the advisory.",
+      "policy": "Do not update these components yourself: they are tested together, and a version changed by hand can break the cluster. Fixes come with the versions of Crispy Portal; the “Status” column says where each one stands.",
+      "col_status": "Status",
+      "status_official": "Fix not yet in the official {{name}} image. Crispy Portal uses this image without modifying it: it will take the fixed official image in a next version.",
+      "status_built": "Image built by Crispy Portal: the fix is applied at the next update of Crispy Portal.",
+      "status_npm": "Dependency of Crispy Portal: fixed in a next version.",
+      "status_nofix": "No fix published by the publisher yet.",
+      "fix_available": "Fix published"
     },
     "images": {
       "update_hint": "To update: ops/update.sh"

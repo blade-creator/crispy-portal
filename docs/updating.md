@@ -237,27 +237,26 @@ npm is not installed on the host). It can be run from any node: the result is
 saved on the primary and shown by the **System** screen of the whole cluster. It
 describes the node it ran on. Details: [`ops/scan.sh`](scripts.md#opsscansh--cve-scan).
 
-### What to do about a HIGH/CRITICAL vulnerability?
+### Who fixes a vulnerability?
 
-> ⚠ **Check compatibility and test the build before any update.** A newer version
-> of a package or image can break the application, especially across a major
-> version change. Back up first (`ops/backup.sh`).
+> 🛑 **Do not update the components yourself** (HAProxy, etcd, PostgreSQL,
+> Patroni, npm packages): they are tested together, and a version changed by
+> hand can break the cluster. Fixes reach you through the versions of Crispy
+> Portal: keep it up to date ([Releases](https://github.com/blade-creator/crispy-portal/releases)).
 
-- **npm dependency** (backend or frontend): `npm update <package>` in the relevant
-  directory, check the build (`sudo docker compose build app`), then update as
-  above.
-- **Docker image**: bump the tag + the digest in `Dockerfile` or
-  `docker-compose.yml` (search for `@sha256:`), then update as above.
-- **Patroni or one of its Python dependencies**: exact versions and their
-  fingerprints are in `ha/patroni-requirements.txt` (Dependabot proposes the
-  updates). Rebuild and test the image on one node before the others.
-- A vulnerability **with no published fix** appears in an orange box in the
-  **System** screen: assess your exposure and scan again regularly.
-- See https://nvd.nist.gov/vuln for the details of a CVE.
+The **Status** column of the vulnerability table (**System** screen) says where
+each fix stands:
 
-> If the repository is hosted on GitHub: **Dependabot** (`.github/dependabot.yml`)
-> automatically opens pull requests to update dependencies. Continuous integration
-> checks that nothing breaks before you merge.
+| Component | Where the fix comes from |
+|---|---|
+| Images built by Crispy Portal: `crispy-portal`, `crispy-portal-patroni` | They take the Alpine or Debian fixes at each build: a published fix is applied at the next update of Crispy Portal. |
+| Official images used as they are: `haproxy`, `etcd` | Crispy Portal does not modify them, on purpose: rebuilding third-party images means maintaining them. A fix arrives when the official image includes it, then in the next version of Crispy Portal, which pins that image. |
+| npm dependencies of the portal (`npm:backend`, `npm:frontend`) | Fixed in a next version of Crispy Portal. |
+| Any component, **no published fix** | Nobody can fix it yet: the publisher has not released a fix. Assess your exposure (orange box in the **System** screen) and scan again regularly. |
+
+To report a vulnerability that needs a quick fix: see [SECURITY.md](../SECURITY.md).
+Details of a CVE: https://nvd.nist.gov/vuln. Updating the components in the code
+of Crispy Portal: [Contributing](../CONTRIBUTING.md#updating-the-components-maintainer).
 
 ## Upgrading etcd 3.5 → 3.6
 

@@ -57,6 +57,13 @@ Nothing changes for those who create the records by hand.
   what it extracts from the images is now deleted after each scan, the
   vulnerability database is kept.
 
+### Security
+- HIGH vulnerabilities of busybox and openssl fixed in the application image.
+  The latest official Node image (24.23.0) does not carry these Alpine fixes
+  yet: the image now installs them at each build (`apk upgrade`).
+- HAProxy 3.2.28 (was 3.2.27). Its official image does not carry the busybox
+  and openssl fixes yet either: they will come with a later official image.
+
 ### Documentation
 - New page **System requirements** (`docs/requirements.md`): processor, memory,
   disk and outgoing network access per server, measured on a test cluster. At

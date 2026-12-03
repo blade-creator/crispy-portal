@@ -26,7 +26,7 @@ services:
   # volumes created as root by earlier versions. Reuses the HAProxy image
   # (already pulled) for its chown.
   etcd-perms:
-    image: haproxy:3.2-alpine@sha256:7816a9801a6846b912bc37e48529808e2fa87c3c47992441940f68e393ebcfeb
+    image: haproxy:3.2-alpine@sha256:6e68cf7542cc9e23f052ce6bf95af9d3373685fe1f766caa58a6620188f34099
     user: "0:0"
     entrypoint: ["chown", "-R", "65532:65532", "/etcd-data"]
     network_mode: none
@@ -122,7 +122,7 @@ services:
   # ── HAProxy ── HTTP load balancer + DB proxy (internal only) ───────────────
   # Digest-pinned — bump: change tag+digest together (see ops/scan.sh for CVEs).
   haproxy:
-    image: haproxy:3.2-alpine@sha256:7816a9801a6846b912bc37e48529808e2fa87c3c47992441940f68e393ebcfeb
+    image: haproxy:3.2-alpine@sha256:6e68cf7542cc9e23f052ce6bf95af9d3373685fe1f766caa58a6620188f34099
     restart: unless-stopped
     # Runs as the image's unprivileged "haproxy" user (99), with no capability.
     # Group 1000 is the application's: it shares the certificate volume.

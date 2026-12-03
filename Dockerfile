@@ -1,7 +1,7 @@
 # ── Stage 1: frontend build ───────────────────────────────────────────────────
 # Digest-pinned image for reproducible builds.
 # To update: change both the tag AND the digest (ops/scan.sh reports CVEs).
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS frontend
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS frontend
 WORKDIR /build/frontend
 COPY frontend/package*.json ./
 # No dependency script runs during installation (esbuild works without its own)
@@ -12,13 +12,13 @@ RUN npm run build
 # ── Stage 2: backend dependencies ────────────────────────────────────────────
 # sharp 0.33+ uses pre-built binaries: no toolchain required.
 # pg (node-postgres) is pure JS: no compilation needed.
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS deps
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS deps
 WORKDIR /app
 COPY backend/package*.json ./
 RUN npm ci --omit=dev --ignore-scripts
 
 # ── Stage 3: minimal runtime ──────────────────────────────────────────────────
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS runtime
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS runtime
 
 # Build metadata (injected by docker compose or ops/update.sh)
 # docker compose build --build-arg BUILD_DATE=2026-11-29 --build-arg BUILD_COMMIT=abc1234
@@ -34,8 +34,10 @@ ENV BUILD_VERSION=${BUILD_VERSION} \
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
            /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
 
+# Alpine fixes published after the base image (busybox, openssl…): the shipped
+# image gets them at each build, without waiting for a new Node image.
 # openssl: reads uploaded PFX files and creates the self-signed certificate
-RUN apk add --no-cache openssl
+RUN apk upgrade --no-cache && apk add --no-cache openssl
 
 # Volume shared with HAProxy (user 99, group "node"). The file makes Docker copy
 # the owner and mode to the new volume.

@@ -213,7 +213,10 @@ const ovh = {
       }
       const timestamp = String(Math.floor(Date.now() / 1000) + delta);
       const payload = body === undefined ? '' : JSON.stringify(body);
-      const signature = '$1$' + crypto.createHash('sha1')
+      // The OVHcloud API defines this signature ("$1$" + SHA-1 of the application
+      // secret, consumer key, request and time): another algorithm is refused.
+      // Its strength rests on the secret, not on SHA-1 collisions.
+      const signature = '$1$' + crypto.createHash('sha1') // NOSONAR: algorithm imposed by the OVHcloud API
         .update([credentials.applicationSecret, credentials.consumerKey, method, url, payload, timestamp].join('+'))
         .digest('hex');
       return http(method, url, {

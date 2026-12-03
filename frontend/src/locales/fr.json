@@ -359,10 +359,9 @@
       "dns_provider": "Hébergeur de domaine",
       "dns_help_cloudflare": "Tableau de bord Cloudflare → Mon profil → Jetons d’API → Créer un jeton → modèle « Modifier la zone DNS », limité à cette zone.",
       "dns_help_gandi": "Interface Gandi → Organisations → Jetons d’accès personnels → Créer : limité à ce domaine, avec seulement « Gérer la configuration technique des domaines ».",
-      "dns_help_ionos": "developer.hosting.ionos.com → API Keys → Créer : la clé s’affiche sous la forme « préfixe.secret », collez-la en entier.",
+      "dns_help_ionos": "developer.hosting.ionos.com → API Keys → Créer : copiez le préfixe public et le secret (affiché une seule fois) dans leurs deux champs.",
       "dns_help_ovh": "Créez les clés sur https://eu.api.ovh.com/createToken/ (ca. ou api.us.ovhcloud.com pour les autres régions) avec seulement ces droits : GET /domain/zone, POST /domain/zone/<domaine>/record, POST /domain/zone/<domaine>/refresh, DELETE /domain/zone/<domaine>/record/*.",
       "dns_field_token": "Jeton d’API",
-      "dns_field_apiKey": "Clé d’API",
       "dns_field_endpoint": "Région",
       "dns_field_applicationKey": "Application key",
       "dns_field_applicationSecret": "Application secret",
@@ -384,7 +383,9 @@
       "records_created": "Enregistrements créés chez {{provider}} : le portail vérifie chaque minute et installe le certificat de lui-même.",
       "summary_api": "{{names}} · {{authority}} · enregistrements créés via {{provider}}",
       "renewal_manual": "Prochain renouvellement le {{date}} : le portail vous demandera alors de créer un enregistrement DNS, vous le rappellera jusqu’à ce que ce soit fait, puis installera le nouveau certificat sur tous les nœuds.",
-      "renewal_api": "Prochain renouvellement le {{date}} : le portail créera lui-même l’enregistrement DNS chez {{provider}} et installera le nouveau certificat sur tous les nœuds. Rien à faire."
+      "renewal_api": "Prochain renouvellement le {{date}} : le portail créera lui-même l’enregistrement DNS chez {{provider}} et installera le nouveau certificat sur tous les nœuds. Rien à faire.",
+      "dns_field_prefix": "Préfixe public",
+      "dns_field_secret": "Secret"
     }
   },
   "audit": {

@@ -92,12 +92,17 @@ test('IONOS: API key header, zone list, removal by id', async () => {
     }],
     ['DELETE', /\/zones\/zz\/records\/(\w+)$/, (m) => { records.delete(m[1]); return {}; }],
   ]);
-  const created = await dnsApi.add('ionos', { apiKey: 'pre.secret' }, RECORDS, http);
-  assert.equal(calls[0].headers['X-API-Key'], 'pre.secret');
+  const credentials = { prefix: 'pre', secret: 'secret' };
+  const created = await dnsApi.add('ionos', credentials, RECORDS, http);
+  assert.equal(calls[0].headers['X-API-Key'], 'pre.secret', 'prefix and secret joined with a dot');
   assert.equal(calls.filter((c) => c.url.endsWith('/zones')).length, 1, 'zone list read once');
   assert.deepEqual([...records.values()][0], { name: '_acme-challenge.portal.example.com', type: 'TXT', content: 'value-a', ttl: 300, disabled: false });
-  await dnsApi.remove('ionos', { apiKey: 'pre.secret' }, created, http);
+  await dnsApi.remove('ionos', credentials, created, http);
   assert.equal(records.size, 0);
+  // The whole key pasted as the secret is not doubled
+  const again = fake([['GET', /\/dns\/v1\/zones$/, () => ({ data: [] })]]);
+  await assert.rejects(dnsApi.add('ionos', { prefix: 'pre', secret: 'pre.secret' }, RECORDS, again.http), /No DNS zone/);
+  assert.equal(again.calls[0].headers['X-API-Key'], 'pre.secret');
 });
 
 test('OVHcloud: signed requests, relative names, zone refreshed', async () => {
@@ -144,6 +149,6 @@ test('connection test creates then removes', async () => {
     ['POST', /\/zones\/zz\/records$/, (m, body) => { records.set('x', body[0]); return { data: [{ id: 'x' }] }; }],
     ['DELETE', /\/zones\/zz\/records\/x$/, () => { records.delete('x'); return {}; }],
   ]);
-  await dnsApi.test('ionos', { apiKey: 'k' }, [RECORDS[0]], http);
+  await dnsApi.test('ionos', { prefix: 'p', secret: 'k' }, [RECORDS[0]], http);
   assert.equal(records.size, 0);
 });

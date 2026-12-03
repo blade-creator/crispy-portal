@@ -239,7 +239,7 @@ What the script does:
    `sudo docker save`, then analysed with `trivy image --severity HIGH,CRITICAL
    --scanners vuln`, at the lowest processor and disk priority. What Trivy
    extracted is deleted at the end (`trivy clean --scan-cache`); its
-   vulnerability database (about 1 GB) is kept for the next scan
+   vulnerability database (about 2 GB) is kept for the next scan
 3. Runs `npm audit --omit=dev` on `backend/` and `frontend/` (with the host's npm,
    otherwise in the Node image used to build the application)
 4. Shows for each target: the number of CRITICAL/HIGH and the affected packages

@@ -139,7 +139,7 @@ encrypted with `APP_SECRET_KEY`, but whoever has it can change those records.
 | OVHcloud | At `https://eu.api.ovh.com/createToken/` (Canada: `ca.api.ovh.com`, United States: `api.us.ovhcloud.com`), rights `GET /domain/zone`, `POST /domain/zone/<domain>/record`, `POST /domain/zone/<domain>/refresh`, `DELETE /domain/zone/<domain>/record/*`. Give the application key, the application secret and the consumer key. |
 | Cloudflare | **My Profile → API Tokens → Create Token**, template **Edit zone DNS**, limited to the zone. |
 | Gandi | **Organizations → Personal Access Tokens**, limited to the domain, with only **Manage domain technical configurations**. Gandi tokens expire: renew it before (the portal then falls back to records by hand). |
-| IONOS | `developer.hosting.ionos.com` → **API Keys**: paste the whole key, `prefix.secret`. |
+| IONOS | `developer.hosting.ionos.com` → **API Keys** → **Create**: copy the **public prefix** and the **secret** (shown once) into their two fields. The portal joins them as IONOS expects (`prefix.secret`). |
 
 What happens:
 

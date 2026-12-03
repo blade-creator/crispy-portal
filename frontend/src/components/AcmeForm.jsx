@@ -17,7 +17,7 @@ const PROVIDERS = {
   ovh: { label: 'OVHcloud', fields: ['endpoint', 'applicationKey', 'applicationSecret', 'consumerKey'] },
   cloudflare: { label: 'Cloudflare', fields: ['token'] },
   gandi: { label: 'Gandi', fields: ['token'] },
-  ionos: { label: 'IONOS', fields: ['apiKey'] },
+  ionos: { label: 'IONOS', fields: ['prefix', 'secret'] },
 }
 const OVH_ENDPOINTS = ['ovh-eu', 'ovh-ca', 'ovh-us']
 const providerLabel = (name) => PROVIDERS[name]?.label || name
@@ -421,7 +421,7 @@ function DnsConnection({ provider, saved, credentials, onProvider, onField, test
                 {OVH_ENDPOINTS.map((e) => <option key={e} value={e}>{t(`tls.acme.dns_endpoint_${e}`)}</option>)}
               </select>
             ) : (
-              <input id={`acme_dns_${field}`} type={field === 'applicationKey' ? 'text' : 'password'} autoComplete="off"
+              <input id={`acme_dns_${field}`} type={field === 'applicationKey' || field === 'prefix' ? 'text' : 'password'} autoComplete="off"
                 value={credentials[field] || ''} onChange={(e) => onField(field, e.target.value)}
                 placeholder={saved ? t('tls.acme.dns_saved') : ''} className="field tech" />
             )}

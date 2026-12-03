@@ -144,13 +144,23 @@ const gandi = {
   },
 };
 
-// ── IONOS: API key "prefix.secret" from developer.hosting.ionos.com ─────────
+// ── IONOS: API key from developer.hosting.ionos.com, shown as a public prefix
+// and a secret; the API wants them joined: "prefix.secret" ─────────────────────
+const ionosKey = ({ prefix, secret }) => {
+  const p = String(prefix).trim();
+  const s = String(secret).trim();
+  // The whole key pasted in one of the fields: keep it as it is
+  if (s.startsWith(`${p}.`)) return s;
+  if (p.endsWith(`.${s}`)) return p;
+  return `${p}.${s}`;
+};
+
 const ionos = {
   label: 'IONOS',
-  fields: ['apiKey'],
+  fields: ['prefix', 'secret'],
   client(credentials, http) {
     const base = 'https://api.hosting.ionos.com/dns/v1';
-    const headers = { 'X-API-Key': credentials.apiKey };
+    const headers = { 'X-API-Key': ionosKey(credentials) };
     const call = (method, path, body) => http(method, `${base}${path}`, { body, headers, contentType: 'application/json' });
     let zones = null;
     return {

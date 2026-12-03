@@ -359,10 +359,9 @@
       "dns_provider": "Domain host",
       "dns_help_cloudflare": "Cloudflare dashboard → My Profile → API Tokens → Create Token → template “Edit zone DNS”, limited to this zone.",
       "dns_help_gandi": "Gandi admin → Organizations → Personal Access Tokens → Create: limited to this domain, with only “Manage domain technical configurations”.",
-      "dns_help_ionos": "developer.hosting.ionos.com → API Keys → Create: the key is shown as “prefix.secret”, paste it whole.",
+      "dns_help_ionos": "developer.hosting.ionos.com → API Keys → Create: copy the public prefix and the secret (shown only once) into their two fields.",
       "dns_help_ovh": "Create the keys at https://eu.api.ovh.com/createToken/ (ca. or api.us.ovhcloud.com for other regions) with only these rights: GET /domain/zone, POST /domain/zone/<domain>/record, POST /domain/zone/<domain>/refresh, DELETE /domain/zone/<domain>/record/*.",
       "dns_field_token": "API token",
-      "dns_field_apiKey": "API key",
       "dns_field_endpoint": "Region",
       "dns_field_applicationKey": "Application key",
       "dns_field_applicationSecret": "Application secret",
@@ -384,7 +383,9 @@
       "records_created": "Records created at {{provider}}: the portal checks every minute and installs the certificate by itself.",
       "summary_api": "{{names}} · {{authority}} · records created through {{provider}}",
       "renewal_manual": "Next renewal on {{date}}: the portal will then ask you to create a DNS record, remind you until it is done, then install the new certificate on every node.",
-      "renewal_api": "Next renewal on {{date}}: the portal will create the DNS record at {{provider}} itself and install the new certificate on every node. Nothing to do."
+      "renewal_api": "Next renewal on {{date}}: the portal will create the DNS record at {{provider}} itself and install the new certificate on every node. Nothing to do.",
+      "dns_field_prefix": "Public prefix",
+      "dns_field_secret": "Secret"
     }
   },
   "audit": {

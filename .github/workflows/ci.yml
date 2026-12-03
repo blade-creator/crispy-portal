@@ -54,7 +54,7 @@ jobs:
       # Domain host APIs (OVHcloud, Cloudflare, Gandi, IONOS) against imitations
       - name: Unit tests
         working-directory: backend
-        run: node --test test/
+        run: node --test test/*.test.js
 
   build-and-scan:
     name: Build + Trivy scan

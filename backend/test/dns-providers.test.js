@@ -1,7 +1,7 @@
 'use strict';
 
 // Domain host APIs against in-memory imitations: request shapes, zone lookup,
-// creation, removal of only what the portal created. Run: node --test backend/test
+// creation, removal of only what the portal created. Run: node --test backend/test/*.test.js
 
 const test = require('node:test');
 const assert = require('node:assert/strict');

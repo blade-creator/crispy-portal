@@ -216,7 +216,7 @@ async function acme(secure, served) {
     'name without a domain refused').data.code, 'acme_names');
   expect(await secure('PUT', '/api/tls/acme', settings), 204, 'ACME settings saved');
 
-  assert.deepEqual(expect(await secure('POST', '/api/tls/acme/request'), 200, 'certificate requested').data, { issued: false });
+  assert.deepEqual(expect(await secure('POST', '/api/tls/acme/request'), 200, 'certificate requested').data, { issued: false, published: false });
   let state = (await status()).acme;
   assert.equal(state.status, 'pending');
   assert.deepEqual(sorted(state.records.map((r) => r.record)), ['_acme-challenge.ci.test', '_acme-challenge.portal.ci.test']);

@@ -135,7 +135,8 @@ fi
 section "CVE Scan — Docker images"
 
 # Same references as the deployment (including digests)
-IMAGES=$(awk '$1 == "image:" {print $2}' docker-compose.yml)
+# (an image used by two services is scanned and counted once)
+IMAGES=$(awk '$1 == "image:" && !seen[$2]++ {print $2}' docker-compose.yml)
 [ -n "$IMAGES" ] || incomplete "No image found in docker-compose.yml"
 
 for IMG in $IMAGES; do

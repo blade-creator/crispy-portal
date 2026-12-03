@@ -51,6 +51,8 @@ Nothing changes for those who create the records by hand.
   installation; the documentation already said so). The cluster procedure in
   `docs/updating.md` gains a vulnerability scan at the end (step 8), on one
   node that does not hold the virtual IP.
+- `ops/scan.sh` scanned the HAProxy image twice (it is also used by the
+  `etcd-perms` service) and counted its vulnerabilities twice in the totals.
 - `ops/scan.sh` left more than 1 GB in the Trivy cache (`/root/.cache/trivy`):
   what it extracts from the images is now deleted after each scan, the
   vulnerability database is kept.

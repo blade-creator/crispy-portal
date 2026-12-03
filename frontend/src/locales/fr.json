@@ -520,7 +520,14 @@
       "no_fix": "Aucun correctif",
       "truncated": "Liste limitée à 300 entrées par composant.",
       "actual_version": "Version réelle : {{version}}",
-      "actual_hint": "Suffixe Debian « +really » : c'est la version du code réellement installé. C'est elle qu'il faut comparer à la plage indiquée dans la fiche."
+      "actual_hint": "Suffixe Debian « +really » : c'est la version du code réellement installé. C'est elle qu'il faut comparer à la plage indiquée dans la fiche.",
+      "policy": "Ne mettez pas à jour ces composants vous-même : ils sont testés ensemble, et une version changée à la main peut casser le cluster. Les correctifs arrivent par les versions de Crispy Portal ; la colonne « Statut » indique où en est chacun.",
+      "col_status": "Statut",
+      "status_official": "Correctif pas encore inclus dans l’image officielle {{name}}. Crispy Portal utilise cette image sans la modifier : il reprendra l’image officielle corrigée dans une prochaine version.",
+      "status_built": "Image construite par Crispy Portal : le correctif est repris à la prochaine mise à jour de Crispy Portal.",
+      "status_npm": "Dépendance de Crispy Portal : corrigée dans une prochaine version.",
+      "status_nofix": "Aucun correctif publié par l’éditeur pour l’instant.",
+      "fix_available": "Correctif publié"
     },
     "images": {
       "update_hint": "Pour mettre à jour : ops/update.sh"

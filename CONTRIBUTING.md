@@ -104,6 +104,26 @@ The **Release** workflow then publishes the GitHub Release: the archive
 `crispy-portal-X.Y.Z.tar.gz`, its `.sha256` fingerprint and the CHANGELOG
 section. For a tag that already exists: **Actions → Release → Run workflow**.
 
+## Updating the components (maintainer)
+
+What fixes the vulnerabilities reported by `ops/scan.sh` and the CI, in the code
+of Crispy Portal (administrators get them with the next version):
+
+- **npm dependency** (backend or frontend): `npm update <package>` in the
+  relevant directory, then check the build (`sudo docker compose build app`).
+- **Image used as it is** (HAProxy, etcd): bump the tag **and** the digest in
+  `docker-compose.yml` (search for `@sha256:`) once the official image carries
+  the fix. These images are not rebuilt on purpose.
+- **Base image of an image we build** (`Dockerfile`, `ha/Dockerfile.patroni`):
+  bump the tag and the digest. Their Alpine and Debian fixes are already
+  installed at each build (`apk upgrade`, `apt-get upgrade`).
+- **Patroni or one of its Python dependencies**: exact versions and their
+  fingerprints are in `ha/patroni-requirements.txt` (Dependabot proposes the
+  updates).
+
+A newer version can break the application, especially across a major version:
+run the CI and test on a cluster before releasing.
+
 ## Code style
 
 - No TypeScript (plain JavaScript + JSDoc comments where needed)

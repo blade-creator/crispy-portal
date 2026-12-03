@@ -12,6 +12,27 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.11.1 — 2026-12-03
+
+The vulnerability table says where each fix comes from. Display and
+documentation only: usual update, no database change.
+
+### Changed
+- **System screen, vulnerability details**: a **Status** column says, for each
+  vulnerability, where its fix comes from: an image built by Crispy Portal
+  (applied at the next update), an official image used as it is, such as HAProxy
+  or etcd (Crispy Portal does not modify it and takes the fixed official image in
+  a next version), a dependency of the portal, or no fix published yet. A line
+  above the table asks not to update the components by hand: they are tested
+  together, and fixes come with the versions of Crispy Portal.
+- npm dependencies with a fix show “Fix published” instead of the
+  `npm audit fix` command; `ops/scan.sh` ends with the same advice.
+
+### Documentation
+- `docs/updating.md`: “Who fixes a vulnerability?” replaces the instructions
+  for updating the components by hand, which move to `CONTRIBUTING.md`
+  (maintainers).
+
 ## 1.11.0 — 2026-12-03
 
 The portal can create the DNS records of the automatic certificate itself,

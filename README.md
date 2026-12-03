@@ -167,9 +167,13 @@ yet:
 | Identity provider | Keycloak, with OIDC and with SAML |
 | Deployment | Standalone, and a 3-node cluster with keepalived |
 | Updates | Rolling update of a 3-node cluster, one node at a time |
-| HTTPS | Uploaded certificate, HTTPS on a port other than 443 |
+| HTTPS | Uploaded certificate, HTTPS on a port other than 443 (port forwarding to the virtual IP) |
+| Automatic certificate | Let's Encrypt on a 3-node cluster: TXT record created by hand, then records created and removed by the portal through IONOS; certificate installed on every node, renewal |
+| Vulnerability scan | `ops/scan.sh` on a cluster node, on a node that does not hold the virtual IP |
+| Server size | Nodes with 1 vCPU and 2 GB: the portal runs, but a scan on the node holding the virtual IP made it move (hence the [2 vCPU minimum](docs/requirements.md)) |
 
-Feedback on Entra ID, Authentik, Okta or ADFS is welcome: open an issue.
+Feedback on Entra ID, Authentik, Okta or ADFS, and on the automatic certificate
+with OVHcloud, Cloudflare or Gandi, is welcome: open an issue.
 
 ---
 

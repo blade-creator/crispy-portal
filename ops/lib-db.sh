@@ -21,3 +21,11 @@ db_super() {
       -h haproxy -p 5432 -U "${PATRONI_SUPERUSER_USERNAME:-postgres}" \
       -q -X -v ON_ERROR_STOP=1 "$@"' sh "$@"
 }
+
+# holds_vip: true when this server currently holds the cluster's virtual IP
+# (VIP_IP in .env). Heavy scripts (scan, image build) slow the portal down; on
+# this node, keepalived would then move the virtual IP.
+holds_vip() {
+  _vip=$(grep -E '^VIP_IP=' "${PROJECT_DIR:-.}/.env" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r ')
+  [ -n "$_vip" ] && ip -br addr 2>/dev/null | grep -qwF -- "$_vip"
+}

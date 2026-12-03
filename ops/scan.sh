@@ -39,6 +39,23 @@ add_component() {
   fi
 }
 
+# In a cluster, the node holding the virtual IP must stay responsive: the scan
+# takes the processor for minutes, and one node is enough (the result is shared)
+if holds_vip; then
+  printf "${YELLOW}⚠  This node holds the virtual IP: the scan will slow the portal down, and\n"
+  printf "   keepalived may move the virtual IP. Run it on another node instead.${NC}\n"
+  if [ -t 0 ]; then
+    printf "Scan on this node anyway? [yes/NO]: "
+    read -r ANSWER
+    [ "$ANSWER" = "yes" ] || { echo "Cancelled."; exit 2; }
+  fi
+fi
+
+# Lowest priority: the portal keeps the processor and the disk while Trivy runs
+LOW=""
+command -v nice >/dev/null 2>&1 && LOW="nice -n 19"
+command -v ionice >/dev/null 2>&1 && LOW="$LOW ionice -c 3"
+
 # Work directory inside the project (image archives are too large for a small /tmp)
 WORK=$(mktemp -d "$PROJECT_DIR/.scan-tmp.XXXXXX") || exit 2
 trap 'rm -rf "$WORK"' EXIT
@@ -129,8 +146,9 @@ for IMG in $IMAGES; do
     incomplete "Image not accessible — NOT scanned (build the stack first, check sudo)"
     continue
   fi
-  if ! TMPDIR="$WORK" trivy image --input "$WORK/image.tar" --severity HIGH,CRITICAL \
-       --format json --no-progress --quiet > "$WORK/result.json" 2>"$WORK/trivy.log"; then
+  # Vulnerabilities only: looking for secrets in the image is the slowest part
+  if ! TMPDIR="$WORK" $LOW trivy image --input "$WORK/image.tar" --severity HIGH,CRITICAL \
+       --scanners vuln --format json --no-progress --quiet > "$WORK/result.json" 2>"$WORK/trivy.log"; then
     incomplete "Trivy failed — image NOT scanned"
     tail -3 "$WORK/trivy.log"
     continue
@@ -172,6 +190,17 @@ for x in sorted(v, key=lambda x: x["Severity"] != "CRITICAL")[:10]:
     printf "${GREEN}  ✅ No HIGH/CRITICAL${NC}\n"
   fi
 done
+
+# Trivy keeps what it extracted from each image (often more than 1 GB): only its
+# vulnerability database is worth keeping between two scans
+if [ "$HAS_TRIVY" -eq 1 ]; then
+  if trivy clean --scan-cache >/dev/null 2>&1; then
+    printf "\n${GREEN}✅ Trivy cache emptied (vulnerability database kept: %s)${NC}\n" \
+      "$(du -sh "${TRIVY_CACHE_DIR:-$HOME/.cache/trivy}" 2>/dev/null | cut -f1)"
+  else
+    printf "\n${YELLOW}⚠  Could not empty the Trivy cache: trivy clean --scan-cache${NC}\n"
+  fi
+fi
 
 # ── npm dependency audit ───────────────────────────────────────────────────────
 section "npm dependency audit"

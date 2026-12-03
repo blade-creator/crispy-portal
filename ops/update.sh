@@ -8,6 +8,7 @@ set -u
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR"
+. "$PROJECT_DIR/ops/lib-db.sh"
 
 SKIP_SCAN=0; AUTO_YES=0
 for arg in "$@"; do
@@ -38,6 +39,9 @@ ok ".env valid"
 section "2/6 CVE scan"
 if [ "$SKIP_SCAN" -eq 1 ]; then
   warn "CVE scan skipped (--skip-scan)"
+elif holds_vip; then
+  # The scan takes the processor for minutes; one node is enough for the cluster
+  warn "CVE scan skipped: this node holds the virtual IP (run ops/scan.sh on another node)"
 else
   if sh ops/scan.sh --fail-on-high; then
     ok "No HIGH/CRITICAL"

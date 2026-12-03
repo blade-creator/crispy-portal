@@ -1,0 +1,98 @@
+# System requirements
+
+What each server needs, standalone or in a cluster (the same for each of the
+3 nodes). Read it before choosing the virtual machines.
+
+## Contents
+
+- [Per server](#per-server)
+- [What the figures come from](#what-the-figures-come-from)
+- [Heavy scripts: not on the node holding the virtual IP](#heavy-scripts-not-on-the-node-holding-the-virtual-ip)
+- [Disk](#disk)
+- [Outgoing network access](#outgoing-network-access)
+- [Operating system](#operating-system)
+
+---
+
+## Per server
+
+| | Minimum | Recommended |
+|---|---|---|
+| Processor | **2 vCPU** | 2 to 4 vCPU |
+| Memory | 2 GB | 4 GB |
+| Disk for Docker (`/var/lib/docker`) | 15 GB | 30 GB |
+| Free disk for the project folder and `/root` | 3 GB | 5 GB |
+
+**One vCPU is not enough**, even for a small portal: the scripts that build or
+scan images (`ops/update.sh`, `ops/scan.sh`) take the whole processor for
+several minutes. The portal then answers too slowly, and in a cluster keepalived
+moves the virtual IP to another node (it checks every 5 seconds that the portal
+answers within 3 seconds).
+
+## What the figures come from
+
+Measured on a 3-node test cluster (1 vCPU, 2 GB, no users):
+
+| Service | Memory at rest |
+|---|---|
+| PostgreSQL + Patroni | 125 MB (grows up to about 400 MB with use: `shared_buffers` is 256 MB) |
+| Application | 90 MB |
+| etcd | 65 MB |
+| HAProxy | 25 MB |
+| **Total** | **about 300 MB**, plus the system |
+
+During `ops/scan.sh`, at least 1.1 GB of memory stayed available: memory was not
+the limit, the single processor was. The memory figures with many users have
+not been measured yet: take the recommended 4 GB for production.
+
+## Heavy scripts: not on the node holding the virtual IP
+
+`ops/scan.sh` (vulnerability scan) and `ops/update.sh` (image build) load the
+server for several minutes. In a cluster:
+
+- run `ops/scan.sh` on a node that **does not hold the virtual IP**: the scan
+  result is shared by all nodes, one node is enough. The script warns when it
+  runs on the node that holds it;
+- update the node that holds the virtual IP **last** (see
+  [Updating](updating.md)).
+
+To see which node holds it: `ip -br a | grep <VIP_IP>` on each node.
+
+## Disk
+
+What takes space, measured on the test cluster:
+
+| What | Size | Where |
+|---|---|---|
+| Docker images | about 2.3 GB | `/var/lib/docker` |
+| Build cache (grows with each update) | 2 to 4 GB | `/var/lib/docker` |
+| Database (volume) | 0.6 GB, grows with the audit log | `/var/lib/docker` |
+| Trivy vulnerability database, kept between scans | about 1 GB | `/root/.cache/trivy` |
+| Image copied during a scan, deleted at the end | up to the largest image | project folder |
+| Backups (30 days kept) | a few MB per day | `backups/` in the project folder |
+
+The build cache can be emptied safely between two updates:
+`sudo docker builder prune -f` (the next update takes a little longer).
+
+## Outgoing network access
+
+The portal does not need to be reachable from the Internet. It needs outgoing
+HTTPS (443) to:
+
+| Destination | When |
+|---|---|
+| `registry-1.docker.io`, `quay.io` and the Docker Hub storage | Install and update: base images |
+| `registry.npmjs.org` | Install and update (build); `ops/scan.sh` (npm audit) |
+| `github.com`, `objects.githubusercontent.com` | `ops/scan.sh`: Trivy download, once |
+| `mirror.gcr.io`, `ghcr.io` | `ops/scan.sh`: Trivy vulnerability database |
+| Your identity provider (OIDC / SAML) | Sign-in |
+| `acme-v02.api.letsencrypt.org` (or your ACME authority) | Automatic certificate, if used |
+| API of your domain host | Automatic certificate with records created by the portal, if used ([HTTPS](https.md#records-created-by-the-portal)) |
+
+Between the nodes of a cluster: see
+[Ports between the nodes](install-cluster.md#ports-between-the-nodes).
+
+## Operating system
+
+A 64-bit Linux (x86-64 or ARM64) with Docker Engine and Docker Compose v2;
+tested on Debian. keepalived, `curl` and `iproute2` on the host for a cluster.

@@ -54,6 +54,10 @@ server, see [Standalone installation](install-standalone.md).
 
 ## Prerequisites on each node
 
+Each node needs at least **2 vCPU, 2 GB of memory and 15 GB for Docker**: see
+[System requirements](requirements.md). With a single vCPU, the update and scan
+scripts slow the portal down enough for keepalived to move the virtual IP.
+
 ```bash
 # Docker + Docker Compose v2 (without adding to the docker group)
 curl -fsSL https://get.docker.com | sh

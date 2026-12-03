@@ -57,6 +57,9 @@ One node at a time.
 
 **Order: both replicas first, the leader last**, after moving the leader role. The
 order depends on the database role, not on the VRRP priority or the virtual IP.
+On the node that holds the virtual IP, `ops/update.sh` skips the vulnerability
+scan: it takes the processor for minutes, and the scan of another node is
+enough (see [System requirements](requirements.md#heavy-scripts-not-on-the-node-holding-the-virtual-ip)).
 Expect writes to be interrupted for a few seconds during the switchover.
 
 | Step | Where to run it |

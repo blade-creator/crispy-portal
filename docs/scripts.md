@@ -220,7 +220,9 @@ on the other nodes.
 ## `ops/scan.sh` — CVE scan
 
 **When to use it:** before going to production, or periodically to watch for new
-CVEs.
+CVEs. In a cluster, on **one node that does not hold the virtual IP**: the scan
+takes the processor for minutes, and its result is shared by all nodes. On the
+node that holds it, the script warns and asks for confirmation.
 
 ```bash
 ops/scan.sh                 # scan + report, returns 0 even if CVEs are found
@@ -234,7 +236,10 @@ What the script does:
    otherwise `~/.local/bin`. A download that does not match is refused
 2. Scans the 4 deployed Docker images (`crispy-portal`, `crispy-portal-patroni`,
    `haproxy`, `etcd`): references read from `docker-compose.yml`, exported with
-   `sudo docker save`, then analysed with `trivy image --severity HIGH,CRITICAL`
+   `sudo docker save`, then analysed with `trivy image --severity HIGH,CRITICAL
+   --scanners vuln`, at the lowest processor and disk priority. What Trivy
+   extracted is deleted at the end (`trivy clean --scan-cache`); its
+   vulnerability database (about 1 GB) is kept for the next scan
 3. Runs `npm audit --omit=dev` on `backend/` and `frontend/` (with the host's npm,
    otherwise in the Node image used to build the application)
 4. Shows for each target: the number of CRITICAL/HIGH and the affected packages
@@ -267,7 +272,7 @@ ops/update.sh --yes         # non-interactive (CI/CD), continues even with CVEs
 Pipeline:
 1. **`.env` validation** with `check-env.sh` — stops on error
 2. **CVE scan** with `scan.sh --fail-on-high` — asks for confirmation on
-   HIGH/CRITICAL
+   HIGH/CRITICAL; skipped on the node that holds the virtual IP
 3. **Backup** into `backups/pre-update/` — stops if the backup fails
 4. **Rollback tag**: the current image is tagged `crispy-portal:rollback`
 5. **Build and deploy**: `docker compose up -d --build`

@@ -16,6 +16,9 @@ The simplest option — do this first to validate the installation. Read
 
 ## Prerequisites
 
+The server needs at least **2 vCPU, 2 GB of memory and 15 GB for Docker**: see
+[System requirements](requirements.md).
+
 ```bash
 # Docker + Docker Compose v2
 curl -fsSL https://get.docker.com | sh

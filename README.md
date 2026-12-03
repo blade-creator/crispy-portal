@@ -145,6 +145,7 @@ other nodes and run `sh ops/install.sh join cluster.env` there: see
 | Guide | What you will find |
 |-------|--------------------|
 | [Documentation index](docs/README.md) | How it works, and where to look |
+| [System requirements](docs/requirements.md) | Processor, memory, disk, outgoing network access, per server |
 | [Standalone installation](docs/install-standalone.md) | One server, `.env` reference, first login |
 | [Cluster installation](docs/install-cluster.md) | Three servers, virtual IP, firewall, failover test |
 | [HTTPS](docs/https.md) | Your certificate, automatic certificate (ACME), another port, reverse proxy |

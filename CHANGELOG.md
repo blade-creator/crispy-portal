@@ -41,6 +41,21 @@ Nothing changes for those who create the records by hand.
   version and commit; they are now passed explicitly. An image built without
   `ops/update.sh` records its own build date, and an unknown date is left empty.
 
+- `ops/scan.sh` could make the portal unreachable: on a node with a single
+  processor, Trivy took it for minutes, the portal answered too slowly and
+  keepalived moved the virtual IP. Trivy now runs at the lowest priority and
+  looks for vulnerabilities only (no longer for secrets in the images, the
+  slowest part). On the node that holds the virtual IP, `ops/scan.sh` warns and
+  asks for confirmation, and `ops/update.sh` skips its scan.
+- `ops/scan.sh` left more than 1 GB in the Trivy cache (`/root/.cache/trivy`):
+  what it extracts from the images is now deleted after each scan, the
+  vulnerability database is kept.
+
+### Documentation
+- New page **System requirements** (`docs/requirements.md`): processor, memory,
+  disk and outgoing network access per server, measured on a test cluster. At
+  least 2 vCPU: with one, the update and scan scripts can move the virtual IP.
+
 ### Changed
 - `ops/doctor.sh` shows a renewal in progress with records created by the
   portal as fine, not as an action to take.

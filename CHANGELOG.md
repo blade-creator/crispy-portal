@@ -12,6 +12,39 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.13.0 — 2026-12-06
+
+Install and update with one command. **Usual update**, no database change.
+
+### Added
+- **`install.sh`**: installs or updates Crispy Portal with one command,
+  `curl -fsSL https://crispyportal.com/install.sh | sudo sh`, or in two steps to
+  read it first. Published with each release (also at
+  `releases/latest/download/install.sh`). It checks the prerequisites (and
+  offers to install Docker), downloads the release, refuses an archive that does
+  not match its sha256 fingerprint, and keeps it next to the installation.
+  - **New installation** in `/opt/crispy-portal/crispy` (`--dir` to change it,
+    recorded in `/etc/crispy-portal.conf`): one server, first node or node 2/3 of
+    a cluster (`--join cluster.env`), then the usual assistant.
+  - **Update**, same command. Standalone: restore point, then `ops/update.sh`.
+    Cluster: this node only, following `docs/updating.md`. It refuses an
+    incomplete cluster, and refuses the leader until both replicas run the new
+    version, then offers to move the leader role. It then backs up, keeps a
+    restore point, builds, restarts and waits until the node is back.
+  - `--version X.Y.Z` installs a given version (latest by default); an older
+    one needs `--force`. `--yes` answers the confirmations.
+
+### Fixed
+- `ops/install.sh firewall`, run again on a node that already had the firewall,
+  applied the new rules with a restart that removed the old ones first: the
+  cluster ports were open for a moment. It now reloads the rules in place.
+
+### To do after the update
+- **Cluster with the firewall**: run `sudo sh ops/install.sh firewall` again on
+  each node (fix above).
+- An installation made before this version is found when the command runs from
+  its folder (or with `--dir`); the folder is then recorded for the next times.
+
 ## 1.12.0 — 2026-12-06
 
 Security: fixes from an outside scan of the code, and stricter defaults.

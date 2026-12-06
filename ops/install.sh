@@ -658,6 +658,8 @@ PartOf=docker.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=$FW_SCRIPT apply
+# Reload = apply again: the new rules replace the old ones without a gap
+ExecReload=$FW_SCRIPT apply
 ExecStop=$FW_SCRIPT remove
 
 [Install]
@@ -667,7 +669,9 @@ UNIT_EOF
   $SUDO install -m 644 "$UNIT" "$FW_UNIT" || die "Cannot write $FW_UNIT"
   $SUDO systemctl daemon-reload
   $SUDO systemctl enable crispy-firewall >/dev/null 2>&1 || die "Cannot enable the service"
-  $SUDO systemctl restart crispy-firewall || die "Rules not applied: journalctl -u crispy-firewall"
+  # Already running: "reload" applies the new rules in place ("restart" would
+  # remove them first, leaving the ports open for a moment)
+  $SUDO systemctl reload-or-restart crispy-firewall || die "Rules not applied: journalctl -u crispy-firewall"
   ok "Firewall active (check: sudo $FW_SCRIPT status)"
 }
 

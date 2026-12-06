@@ -1,0 +1,445 @@
+#!/bin/sh
+# install.sh — Install or update Crispy Portal with one command.
+#
+#   curl -fsSL https://crispyportal.com/install.sh | sudo sh
+#   curl -fsSL https://crispyportal.com/install.sh | sudo sh -s -- --version 1.13.0
+#
+# Or in two steps, to read the script first:
+#   curl -fsSLO https://crispyportal.com/install.sh
+#   less install.sh
+#   sudo sh install.sh
+#
+# Options:
+#   --dir DIR         installation folder (default /opt/crispy-portal/crispy)
+#   --version X.Y.Z   version to install (default: the latest release)
+#   --join FILE       new node of a cluster: cluster.env created by the first node
+#   --force           allow installing again the same or an older version
+#   --yes             answer yes to the confirmations (updates without a terminal)
+#
+# ── How it works (for contributors) ───────────────────────────────────────────
+# This file is published with each GitHub Release (release.yml), next to the
+# archive. crispyportal.com/install.sh redirects to the latest one. It is
+# deliberately one self-contained POSIX sh file that people can read before
+# running: it downloads and checks the release, then hands over to the scripts
+# of the release itself (ops/install.sh, ops/update.sh, ops/backup.sh…).
+#
+# 1. Finds the installation folder: --dir, else /etc/crispy-portal.conf, else
+#    the current folder (or its "crispy" subfolder) when it holds an
+#    installation, else /opt/crispy-portal/crispy. The folder used is written
+#    to /etc/crispy-portal.conf, so the next run finds it by itself.
+# 2. Picks the version (--version or the latest release), downloads
+#    crispy-portal-X.Y.Z.tar.gz and its .sha256 into the folder's parent (kept,
+#    as docs/updating.md asks), and refuses an archive whose fingerprint differs.
+# 3. No .env in the folder → new installation: extracts the archive, then runs
+#    ops/install.sh init (or join), start, and vip / firewall for a cluster.
+#    A .env → update:
+#    - one server: restore point, new files, then ops/update.sh (backup, build,
+#      scan, deploy, automatic rollback);
+#    - cluster: this node only, following docs/updating.md. Replicas first; on
+#      the leader, only once both replicas run the new version, after moving
+#      the leader role to one of them. Restore point, new files, build, restart,
+#      then waits until the node is back in the cluster.
+#
+# The whole script is in main(), called on the last line: a download cut in the
+# middle (curl | sh) runs nothing.
+set -u
+
+REPO="${CRISPY_REPO:-blade-creator/crispy-portal}"
+CONF=/etc/crispy-portal.conf
+DEFAULT_DIR=/opt/crispy-portal/crispy
+
+GREEN='\033[0;32m'; YELLOW='\033[0;33m'; RED='\033[0;31m'; CYAN='\033[0;36m'; NC='\033[0m'
+ok()      { printf "${GREEN}✅ %s${NC}\n" "$1"; }
+warn()    { printf "${YELLOW}⚠  %s${NC}\n" "$1"; }
+err()     { printf "${RED}✘  %s${NC}\n" "$1"; }
+info()    { printf "${CYAN}   %s${NC}\n" "$1"; }
+section() { printf "\n${CYAN}── %s ──────────────────────────────${NC}\n" "$1"; }
+die()     { err "$1"; exit 1; }
+
+# ── Questions ─────────────────────────────────────────────────────────────────
+# With "curl | sh" the script itself arrives on stdin: answers are read from
+# the terminal (/dev/tty), and the scripts of the release get it as stdin too.
+TTY=/dev/tty
+has_tty() { [ -r "$TTY" ] && (: < "$TTY") 2>/dev/null; }
+
+# confirm "Question" → true only on "yes" (or with --yes)
+confirm() {
+  [ "$AUTO_YES" -eq 1 ] && { info "$1 yes (--yes)"; return 0; }
+  has_tty || die "No terminal to answer \"$1\": run again with --yes, or from a terminal"
+  printf '%s [yes/NO]: ' "$1"
+  read -r _answer < "$TTY" || return 1
+  [ "$_answer" = "yes" ]
+}
+
+# ask "Question" "default" → REPLY
+ask() {
+  has_tty || { REPLY="$2"; return 0; }
+  printf '%s [%s]: ' "$1" "$2"
+  read -r REPLY < "$TTY" || REPLY=""
+  [ -n "$REPLY" ] || REPLY="$2"
+}
+
+# Runs a script of the release from the installation folder, with the terminal
+run_tty() {
+  if has_tty; then (cd "$DIR" && "$@" < "$TTY"); else (cd "$DIR" && "$@"); fi
+}
+
+# ── Small helpers ─────────────────────────────────────────────────────────────
+# env_get KEY — value of KEY=value in the installation's .env (read, never sourced)
+env_get() {
+  _v=$(grep "^$1=" "$DIR/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r')
+  case "$_v" in \"*\") _v=${_v#\"}; _v=${_v%\"} ;; \'*\') _v=${_v#\'}; _v=${_v%\'} ;; *) _v=${_v%% #*} ;; esac
+  printf '%s' "$_v"
+}
+
+# X.Y.Z → a number that compares like the version
+version_number() { printf '%s\n' "$1" | awk -F. '{ printf "%d\n", $1 * 1000000 + $2 * 1000 + $3 }'; }
+valid_version() { printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; }
+
+# Version of an installation folder (backend/package.json), empty if unknown
+folder_version() {
+  sed -n 's/^  "version": "\([0-9.]*\)",$/\1/p' "$1/backend/package.json" 2>/dev/null | head -1
+}
+
+# Version answered by the application of a node (port 3000, reserved to the nodes)
+node_version() {
+  curl -s --max-time 5 "http://$1:3000/api/system/version" 2>/dev/null |
+    sed -n 's/.*"version" *: *"\([0-9.]*\)".*/\1/p'
+}
+
+is_installation() { [ -f "$1/docker-compose.yml" ] && [ -f "$1/ops/install.sh" ]; }
+
+# ── 1. Prerequisites ──────────────────────────────────────────────────────────
+check_prerequisites() {
+  section "Prerequisites"
+  [ "$(id -u)" -eq 0 ] || die "Run as root: curl -fsSL <address> | sudo sh"
+  for cmd in curl tar sha256sum gzip awk sed grep; do
+    command -v "$cmd" >/dev/null 2>&1 || die "\"$cmd\" is missing: install it, then run again"
+  done
+  if ! command -v docker >/dev/null 2>&1; then
+    warn "Docker is not installed."
+    info "It can be installed now with Docker's official script (https://get.docker.com)."
+    if confirm "Install Docker now?"; then
+      curl -fsSL https://get.docker.com | sh || die "Docker installation failed"
+    else
+      info "Install it with:  curl -fsSL https://get.docker.com | sh"
+      die "Docker is required"
+    fi
+  fi
+  docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is missing (\"docker compose\"): https://docs.docker.com/compose/install/"
+  docker info >/dev/null 2>&1 || die "Docker does not answer: systemctl start docker"
+  # The scripts of the release call "sudo docker …"; a server used only as root
+  # may not have sudo: a stand-in that runs the command as is (we are root)
+  if ! command -v sudo >/dev/null 2>&1; then
+    _shim=$(mktemp -d) || die "Cannot create a temporary folder"
+    CLEANUP="$CLEANUP $_shim"
+    printf '#!/bin/sh\nexec "$@"\n' > "$_shim/sudo" && chmod 755 "$_shim/sudo"
+    PATH="$_shim:$PATH"; export PATH
+  fi
+  ok "curl, tar, Docker and Compose v2 available"
+}
+
+# ── 2. Installation folder ────────────────────────────────────────────────────
+find_folder() {
+  if [ -n "$OPT_DIR" ]; then
+    DIR=$OPT_DIR
+  elif [ -f "$CONF" ] && _d=$(sed -n 's/^CRISPY_DIR=//p' "$CONF" | tail -1) && [ -n "$_d" ]; then
+    DIR=$_d
+  elif is_installation "$PWD"; then
+    DIR=$PWD
+  elif is_installation "$PWD/crispy"; then
+    DIR=$PWD/crispy
+  else
+    DIR=$DEFAULT_DIR
+  fi
+  case "$DIR" in /*) ;; *) DIR="$PWD/$DIR" ;; esac
+  DIR=${DIR%/}
+  case "$DIR" in /|/bin|/boot|/dev|/etc|/lib*|/proc|/root|/sbin|/sys|/usr|/var) die "Refusing to install into $DIR" ;; esac
+  PARENT=$(dirname "$DIR")
+  if [ -f "$DIR/.env" ]; then MODE=update; else MODE=install; fi
+  if [ "$MODE" = install ] && [ -d "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/null)" ] && ! is_installation "$DIR"; then
+    die "$DIR is not empty and is not a Crispy Portal installation: choose another folder with --dir"
+  fi
+}
+
+remember_folder() {
+  (umask 022; printf '# Written by the Crispy Portal install.sh: folder of this installation\nCRISPY_DIR=%s\n' "$DIR" > "$CONF") 2>/dev/null \
+    || warn "Could not write $CONF (the next run will need --dir)"
+}
+
+# ── 3. Version and download ───────────────────────────────────────────────────
+pick_version() {
+  if [ -n "$OPT_VERSION" ]; then
+    VERSION=${OPT_VERSION#v}
+  else
+    # The latest release: GitHub redirects /releases/latest to /releases/tag/vX.Y.Z
+    _url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") \
+      || die "Cannot reach GitHub to find the latest version"
+    VERSION=${_url##*/v}
+  fi
+  valid_version "$VERSION" || die "Not a version number: $VERSION (expected X.Y.Z)"
+  CURRENT=""
+  [ "$MODE" = update ] && CURRENT=$(folder_version "$DIR")
+}
+
+download() {
+  ARCHIVE="crispy-portal-$VERSION.tar.gz"
+  BASE="https://github.com/$REPO/releases/download/v$VERSION"
+  mkdir -p "$PARENT" || die "Cannot create $PARENT"
+  section "Downloading Crispy Portal $VERSION"
+  _tmp=$(mktemp -d "$PARENT/.crispy-download.XXXXXX") || die "Cannot write into $PARENT"
+  CLEANUP="$CLEANUP $_tmp"
+  curl -fsSL -o "$_tmp/$ARCHIVE" "$BASE/$ARCHIVE" || die "Download failed: $BASE/$ARCHIVE"
+  curl -fsSL -o "$_tmp/$ARCHIVE.sha256" "$BASE/$ARCHIVE.sha256" || die "Download failed: $BASE/$ARCHIVE.sha256"
+  # The fingerprint file names the archive: checked where both are
+  (cd "$_tmp" && sha256sum -c "$ARCHIVE.sha256" >/dev/null 2>&1) \
+    || die "The archive does not match its sha256 fingerprint: nothing was changed"
+  ok "Archive checked (sha256)"
+  # Every file of the archive must stay inside "crispy/"
+  if tar tzf "$_tmp/$ARCHIVE" | grep -qvE '^crispy(/|$)' || tar tzf "$_tmp/$ARCHIVE" | grep -q '\.\./'; then
+    die "Unexpected content in the archive: nothing was changed"
+  fi
+  mv -f "$_tmp/$ARCHIVE" "$_tmp/$ARCHIVE.sha256" "$PARENT/" || die "Cannot write into $PARENT"
+  rm -rf "$_tmp"
+  ok "Kept in $PARENT/$ARCHIVE (keep the archives of previous versions)"
+}
+
+# New files over the folder: .env, backups/ and other local files are kept
+extract() {
+  mkdir -p "$DIR" || die "Cannot create $DIR"
+  tar xzf "$PARENT/$ARCHIVE" -C "$DIR" --strip-components=1 || die "Extraction failed"
+  # HAProxy runs unprivileged: its mounted files must be readable by everyone
+  chmod a+r "$DIR/ha/haproxy.cfg" "$DIR/ha/haproxy-entrypoint.sh"
+  ok "Files of $VERSION in $DIR"
+}
+
+# ── 4a. New installation ──────────────────────────────────────────────────────
+new_installation() {
+  section "New installation in $DIR"
+  has_tty || die "A new installation asks questions: run it from a terminal"
+  if [ -n "$OPT_JOIN" ]; then
+    JOIN=$OPT_JOIN
+  else
+    info "1) a single server, or the first node of a cluster of 3"
+    info "2) node 2 or 3 of a cluster (needs the cluster.env file created by the first node)"
+    ask "This server is" "1"
+    JOIN=""
+    if [ "$REPLY" = 2 ]; then
+      ask "Path of cluster.env" "$PWD/cluster.env"
+      JOIN=$REPLY
+    fi
+  fi
+  if [ -n "$JOIN" ]; then
+    case "$JOIN" in /*) ;; *) JOIN="$PWD/$JOIN" ;; esac
+    [ -f "$JOIN" ] || die "File not found: $JOIN"
+  fi
+  confirm "Install Crispy Portal $VERSION in $DIR?" || die "Nothing changed"
+  download
+  extract
+  remember_folder
+  if [ -n "$JOIN" ]; then run_tty sh ops/install.sh join "$JOIN" || exit 1
+  else run_tty sh ops/install.sh init || exit 1; fi
+  run_tty sh ops/install.sh start
+  CLUSTER=0
+  [ -n "$(env_get NODE2_IP)" ] && [ "$(env_get NODE2_IP)" != "$(env_get NODE1_IP)" ] && CLUSTER=1
+  if [ "$CLUSTER" -eq 1 ]; then
+    [ -n "$(env_get VIP_IP)" ] && run_tty sh ops/install.sh vip
+    run_tty sh ops/install.sh firewall
+  fi
+  section "Done"
+  info "Folder: $DIR (recorded in $CONF)"
+  info "Diagnosis at any time:  cd $DIR && sh ops/doctor.sh"
+  info "Update later: run the same command again."
+}
+
+# ── 4b. Update ────────────────────────────────────────────────────────────────
+restore_point() {
+  _name="before-update-${CURRENT:-unknown}-to-$VERSION.tar.gz"
+  (umask 077; tar czf "$PARENT/$_name" -C "$PARENT" "$(basename "$DIR")") || die "Restore point failed: nothing was changed"
+  docker tag crispy-portal:latest crispy-portal:previous 2>/dev/null || true
+  docker tag crispy-portal-patroni:latest crispy-portal-patroni:previous 2>/dev/null || true
+  ok "Restore point: $PARENT/$_name (contains secrets) and images tagged :previous"
+}
+
+rollback_help() {
+  err "$1"
+  info "To go back to $CURRENT on this node:"
+  info "  cd $DIR && docker compose down          # WITHOUT -v"
+  info "  cd $PARENT && tar xzf $_name"
+  info "  docker tag crispy-portal:previous crispy-portal:latest"
+  info "  docker tag crispy-portal-patroni:previous crispy-portal-patroni:latest"
+  info "  cd $DIR && docker compose up -d"
+  exit 1
+}
+
+update_standalone() {
+  confirm "Update this server from $CURRENT to $VERSION?" || die "Nothing changed"
+  download
+  restore_point
+  extract
+  _args=""; [ "$AUTO_YES" -eq 1 ] && _args="--yes"
+  # shellcheck disable=SC2086  # optional argument
+  run_tty sh ops/update.sh $_args || rollback_help "The update did not complete (see above)"
+}
+
+# One line per cluster member: "name role state lag", read by Patroni's own Python
+members() {
+  (cd "$DIR" && docker compose exec -T patroni sh -c \
+    'patronictl -c /tmp/patroni.yml list -f json | python3 -c "
+import json, sys
+for m in json.load(sys.stdin):
+    print(m.get(\"Member\"), m.get(\"Role\", \"\").replace(\" \", \"_\"), m.get(\"State\"), m.get(\"Lag in MB\") or 0)
+"' 2>/dev/null)
+}
+
+# The cluster must be complete and in sync before a node is stopped
+cluster_healthy() {
+  _m=$(members) || return 1
+  [ "$(printf '%s\n' "$_m" | grep -c .)" -eq 3 ] || return 1
+  [ "$(printf '%s\n' "$_m" | awk '$2 == "Leader"' | grep -c .)" -eq 1 ] || return 1
+  printf '%s\n' "$_m" | awk '$3 != "running" && $3 != "streaming" { bad = 1 } $4 + 0 > 1 { bad = 1 } END { exit bad }'
+}
+
+# Waits until this node is back: in the cluster, in sync, application ready
+wait_node_back() {
+  info "Waiting for this node to come back (up to 10 minutes)…"
+  _i=0
+  while [ "$_i" -lt 120 ]; do
+    if cluster_healthy && printf '%s\n' "$(members)" | grep -q "^$ME " &&
+       curl -s --max-time 3 "http://$MY_IP:3000/readyz" | grep -q '"ok" *: *true'; then
+      return 0
+    fi
+    _i=$((_i + 1)); sleep 5
+  done
+  return 1
+}
+
+update_cluster_node() {
+  ME=$(env_get NODE_NAME); MY_IP=$(env_get NODE_IP)
+  section "Cluster: node $ME ($MY_IP)"
+  cluster_healthy || die "The cluster is not complete and in sync (patronictl list): fix it before updating a node"
+  MY_ROLE=$(printf '%s\n' "$(members)" | awk -v me="$ME" '$1 == me { print $2 }')
+  [ -n "$MY_ROLE" ] || die "This node ($ME) is not in the cluster list: check NODE_NAME in .env"
+
+  # Version of each other node, as its application answers
+  OTHERS_OLD=""; CANDIDATE=""
+  for i in 1 2 3; do
+    _ip=$(env_get "NODE${i}_IP"); [ -n "$_ip" ] && [ "$_ip" != "$MY_IP" ] || continue
+    _name=$(env_get "NODE${i}_NAME"); _v=$(node_version "$_ip")
+    info "$_name ($_ip): ${_v:-version unknown}"
+    if [ "$_v" = "$VERSION" ]; then CANDIDATE=${CANDIDATE:-$_name}; else OTHERS_OLD="$OTHERS_OLD $_name"; fi
+  done
+  info "$ME (this node, $MY_ROLE): $CURRENT"
+
+  if [ "$MY_ROLE" = Leader ]; then
+    if [ -n "$OTHERS_OLD" ]; then
+      err "This node is the leader: update the replicas first:$OTHERS_OLD"
+      info "Run the same command on each of them, then here again."
+      exit 1
+    fi
+    warn "Both replicas run $VERSION: the leader role moves to $CANDIDATE before this node is updated."
+    info "Writes stop for a few seconds during the switchover."
+    confirm "Move the leader role to $CANDIDATE now?" || die "Nothing changed"
+    (cd "$DIR" && docker compose exec -T patroni patronictl -c /tmp/patroni.yml switchover \
+      --leader "$ME" --candidate "$CANDIDATE" --force) || die "Switchover failed: nothing else was changed"
+    _i=0
+    until [ "$(printf '%s\n' "$(members)" | awk -v me="$ME" '$1 == me { print $2 }')" != Leader ] && cluster_healthy; do
+      _i=$((_i + 1)); [ "$_i" -le 60 ] || die "The switchover did not settle after 5 minutes: check patronictl list"
+      sleep 5
+    done
+    ok "$CANDIDATE is the leader; this node is now a replica"
+  fi
+
+  _vip=$(env_get VIP_IP)
+  if [ -n "$_vip" ] && ip -br addr 2>/dev/null | grep -qwF -- "$_vip"; then
+    info "This node holds the virtual IP: it moves to another node while this one restarts."
+  fi
+  confirm "Update this node from $CURRENT to $VERSION (about 5 minutes, the others keep serving)?" || die "Nothing changed"
+  download
+  section "Backup"
+  (cd "$DIR" && sh ops/backup.sh) || die "Backup failed: nothing was changed"
+  restore_point
+  extract
+  run_tty sh ops/check-env.sh .env || rollback_help ".env is not valid for $VERSION"
+  [ -n "$(cd "$DIR" && docker compose ps -q)" ] \
+    || rollback_help "docker compose ps lists no container: the project name changed (COMPOSE_PROJECT_NAME in .env?)"
+
+  section "Build, then restart"
+  (cd "$DIR" && docker compose build) || rollback_help "Build failed (the node still runs $CURRENT)"
+  (cd "$DIR" && docker compose down) || rollback_help "docker compose down failed"
+  (cd "$DIR" && docker compose up -d) || rollback_help "docker compose up failed"
+  wait_node_back || rollback_help "The node did not come back in the cluster after 10 minutes (docker compose logs --tail=50)"
+  ok "This node runs $VERSION and is back in the cluster"
+
+  next_nodes
+}
+
+# What is left to do on the other nodes of the cluster
+next_nodes() {
+  MY_IP=$(env_get NODE_IP); LEFT=""
+  for i in 1 2 3; do
+    _ip=$(env_get "NODE${i}_IP"); [ -n "$_ip" ] && [ "$_ip" != "$MY_IP" ] || continue
+    [ "$(node_version "$_ip")" = "$VERSION" ] || LEFT="$LEFT $(env_get "NODE${i}_NAME")"
+  done
+  section "Next"
+  if [ -n "$LEFT" ]; then
+    info "Run the same command on:$LEFT (the leader last)."
+  else
+    ok "All nodes run $VERSION"
+    info "Check everything: sh ops/doctor.sh, and the System screen."
+    [ -x /usr/local/sbin/crispy-firewall ] && info "Firewall: run \"sudo sh ops/install.sh firewall\" on each node to install its new rules script."
+  fi
+}
+
+update() {
+  section "Update of $DIR"
+  [ -n "$CURRENT" ] || die "Cannot read the installed version ($DIR/backend/package.json)"
+  if [ "$(version_number "$VERSION")" -lt "$(version_number "$CURRENT")" ] && [ "$FORCE" -eq 0 ]; then
+    die "$CURRENT is installed: going back to $VERSION needs --force (and may need a database restore)"
+  fi
+  remember_folder
+  N1=$(env_get NODE1_IP); N2=$(env_get NODE2_IP)
+  CLUSTER=0; [ -n "$N2" ] && [ "$N2" != "$N1" ] && CLUSTER=1
+  if [ "$VERSION" = "$CURRENT" ] && [ "$FORCE" -eq 0 ]; then
+    ok "Crispy Portal $CURRENT is already installed here. Nothing to do on this server."
+    [ "$CLUSTER" -eq 1 ] && next_nodes
+    return 0
+  fi
+  if [ "$CLUSTER" -eq 1 ]; then update_cluster_node; else update_standalone; fi
+}
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+main() {
+  OPT_DIR=""; OPT_VERSION=""; OPT_JOIN=""; FORCE=0; AUTO_YES=0
+  CLEANUP=""
+  # shellcheck disable=SC2086  # list of temporary paths created by this script
+  trap 'rm -rf $CLEANUP' EXIT
+  trap 'exit 130' INT TERM
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --dir) OPT_DIR=${2:-}; shift ;;
+      --version) OPT_VERSION=${2:-}; shift ;;
+      --join) OPT_JOIN=${2:-}; shift ;;
+      --force) FORCE=1 ;;
+      --yes) AUTO_YES=1 ;;
+      -h|--help) sed -n '2,17p' "$0" 2>/dev/null || echo "See https://github.com/$REPO"; exit 0 ;;
+      *) die "Unknown option: $1 (see --help)" ;;
+    esac
+    shift
+  done
+
+  echo ""
+  echo "╔══════════════════════════════════════════════╗"
+  echo "║   Crispy Portal — Install or update          ║"
+  echo "╚══════════════════════════════════════════════╝"
+  check_prerequisites
+  find_folder
+  pick_version
+  if [ "$MODE" = install ]; then
+    new_installation
+  else
+    update
+  fi
+}
+
+main "$@"

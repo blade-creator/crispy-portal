@@ -7,7 +7,8 @@ The simplest option — do this first to validate the installation. Read
 ## Contents
 
 - [Prerequisites](#prerequisites)
-- [Installation with the assistant (recommended)](#installation-with-the-assistant-recommended)
+- [Installation with one command (recommended)](#installation-with-one-command-recommended)
+- [Installation from the archive](#installation-from-the-archive)
 - [`.env` variables](#env-variables)
 - [First login](#first-login)
 - [Next steps](#next-steps)
@@ -28,9 +29,58 @@ curl -fsSL https://get.docker.com | sh
 Docker commands are run with `sudo` (see
 [Docker without the docker group](README.md#docker-without-the-docker-group)).
 
-## Installation with the assistant (recommended)
+## Installation with one command (recommended)
 
 ```bash
+curl -fsSL https://crispyportal.com/install.sh | sudo sh
+```
+
+Or in two steps, to read the script before running it:
+
+```bash
+curl -fsSLO https://crispyportal.com/install.sh
+less install.sh
+sudo sh install.sh
+```
+
+`https://crispyportal.com/install.sh` leads to the `install.sh` of the
+[latest release](https://github.com/blade-creator/crispy-portal/releases/latest);
+`https://github.com/blade-creator/crispy-portal/releases/latest/download/install.sh`
+is the same file.
+
+The script:
+1. checks `curl`, `tar`, Docker and Docker Compose v2. When Docker is missing,
+   it offers to install it with Docker's official script (`get.docker.com`);
+2. downloads `crispy-portal-X.Y.Z.tar.gz` and its `.sha256` file, and refuses an
+   archive that does not match its fingerprint. The archive is kept next to the
+   installation folder;
+3. extracts it into `/opt/crispy-portal/crispy` and writes that folder into
+   `/etc/crispy-portal.conf`, so that the next run finds it;
+4. asks whether this server is a single server (or the first node of a cluster),
+   or node 2 or 3 of a cluster, then runs the assistant below (`init` or `join`,
+   then `start`; for a cluster also `vip` and `firewall`).
+
+| Option | Effect |
+|---|---|
+| `--dir DIR` | Installation folder (default `/opt/crispy-portal/crispy`) |
+| `--version X.Y.Z` | Version to install (default: the latest release) |
+| `--join FILE` | Node 2 or 3 of a cluster: the `cluster.env` created by the first node |
+| `--force` | Install again the same or an older version |
+| `--yes` | Answer yes to the confirmations (updates run without a terminal) |
+
+With `curl … | sudo sh`, options go after `-s --`:
+`curl -fsSL https://crispyportal.com/install.sh | sudo sh -s -- --dir /srv/crispy`.
+
+**To update**, run the same command again: see [Updating](updating.md).
+
+## Installation from the archive
+
+Download `crispy-portal-X.Y.Z.tar.gz` and its `.sha256` file from the
+[Releases](https://github.com/blade-creator/crispy-portal/releases) page, then:
+
+```bash
+sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256   # must print "OK"
+tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy
 sh ops/install.sh init     # answer "1" to the number of nodes
 sh ops/install.sh start    # checks, starts, then follows the startup
 ```

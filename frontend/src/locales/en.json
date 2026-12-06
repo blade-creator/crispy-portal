@@ -482,7 +482,7 @@
       "choice_1825": "5 years",
       "choice_0": "Unlimited",
       "desc": "Older events are deleted automatically, several times a day. The log lives in the database: it is copied to every node and into every backup. For a longer archive without weighing down the database, turn on Syslog.",
-      "cnil": "The French data protection authority (CNIL) recommends keeping access logs between 6 months and 1 year.",
+      "rules": "Data protection rules (the GDPR in the EU, for example) usually ask to keep access logs no longer than needed: 6 months to 1 year is a common practice. Check the rules that apply to your organisation.",
       "rows": "Events",
       "size": "Size in the database",
       "oldest": "Oldest",

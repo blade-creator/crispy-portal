@@ -482,7 +482,7 @@
       "choice_1825": "5 ans",
       "choice_0": "Illimitée",
       "desc": "Les événements plus anciens sont supprimés automatiquement, plusieurs fois par jour. Le journal est dans la base de données : il est recopié sur chaque nœud et dans chaque sauvegarde. Pour une archive plus longue sans alourdir la base, activez Syslog.",
-      "cnil": "La CNIL recommande de conserver les traces d'accès entre 6 mois et 1 an.",
+      "rules": "Les règles de protection des données (le RGPD dans l'Union européenne, par exemple) demandent en général de ne garder les traces d'accès que le temps nécessaire : 6 mois à 1 an est une pratique courante. Vérifiez les règles qui s'appliquent à votre organisation.",
       "rows": "Événements",
       "size": "Poids dans la base",
       "oldest": "Plus ancien",

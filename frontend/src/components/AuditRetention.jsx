@@ -39,7 +39,7 @@ export default function AuditRetention() {
   return (
     <section className="card space-y-4">
       <h2 className="card-title">{t('audit.retention.title')}</h2>
-      <p className="hint">{t('audit.retention.desc')} {t('audit.retention.cnil')}</p>
+      <p className="hint">{t('audit.retention.desc')} {t('audit.retention.rules')}</p>
 
       {stats && (
         <>

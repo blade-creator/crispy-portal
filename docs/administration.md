@@ -268,9 +268,10 @@ events, size in the database, oldest event, current rate per day, and the
 estimated size for the chosen duration (per year when unlimited), plus the size
 of the whole database.
 
-The French data protection authority (CNIL) recommends keeping access logs
-between 6 months and 1 year. To keep them longer without weighing down the
-database, turn on **Syslog**: each event is sent to the collector as it
+Data protection rules (the GDPR in the European Union, for example) usually
+ask to keep access logs no longer than needed; 6 months to 1 year is a common
+practice. Check the rules that apply to your organisation. To keep them longer
+without weighing down the database, turn on **Syslog**: each event is sent to the collector as it
 happens, the purge does not touch what the collector received.
 
 ---

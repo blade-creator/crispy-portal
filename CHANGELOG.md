@@ -12,6 +12,22 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.13.2 — 2026-12-06
+
+**Usual update**, no database change.
+
+### Fixed
+- **Cluster update with `install.sh`**: the firewall of each node is applied
+  again with the rules of the new version, right after the node is updated (on
+  the nodes that have it, same allowed addresses). Before, the command was only
+  suggested on the last node, although every node needs it.
+  `ops/install.sh firewall --yes` applies without asking.
+
+### To do after the update
+- **Cluster with the firewall, updated to 1.13.x before this version**: run
+  `sudo sh ops/install.sh firewall` on the nodes where it was not run after
+  the update (from now on, `install.sh` does it).
+
 ## 1.13.1 — 2026-12-06
 
 Security fixes of the database image. **Usual update**, no database change.

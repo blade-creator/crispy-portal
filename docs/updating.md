@@ -55,7 +55,11 @@ puts the new files in place, then runs `ops/update.sh` (next section).
 3. keeps a restore point (folder and images tagged `:previous`), puts the new
    files in place, backs up the database (read from the leader), builds,
    restarts;
-4. waits until the node is back in the cluster, then says which nodes are left.
+4. waits until the node is back in the cluster;
+5. on a node with the firewall (`ops/install.sh firewall`), applies again the
+   rules of the new version, with the same allowed addresses: the rules are
+   replaced in place, the ports are never open meanwhile;
+6. says which nodes are left.
 
 If a step fails after the new files are in place, the next run of the command
 resumes the update (a `.crispy-update` file in the folder marks it as
@@ -66,8 +70,7 @@ the version says so and changes nothing. If a step fails, the script stops and
 prints the commands to go back (same as [Rollback](#rollback)).
 
 > After updating every node, check with `sh ops/doctor.sh` and the **System**
-> screen. A version that changes the firewall rules asks, in its upgrade notes,
-> to run `sudo sh ops/install.sh firewall` again on each node.
+> screen. The firewall of each node is already up to date (step 5).
 
 ## Updating a standalone installation
 

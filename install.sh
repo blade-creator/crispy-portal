@@ -423,6 +423,14 @@ update_cluster_node() {
   wait_node_back || rollback_help "The node did not come back in the cluster after 10 minutes (docker compose logs --tail=50)"
   unmark_update
   ok "This node runs $VERSION and is back in the cluster"
+  # The firewall rules script is a copy in /usr/local/sbin: a node that has it
+  # gets the one of the new version, with the same allowed addresses (.env).
+  # The rules are replaced in place, the ports are never open meanwhile.
+  if [ -x /usr/local/sbin/crispy-firewall ]; then
+    section "Firewall"
+    run_tty sh ops/install.sh firewall --yes \
+      || warn "Firewall not re-applied (the previous rules stay in place): cd $DIR && sudo sh ops/install.sh firewall"
+  fi
 
   next_nodes
 }
@@ -440,7 +448,6 @@ next_nodes() {
   else
     ok "All nodes run $VERSION"
     info "Check everything: sh ops/doctor.sh, and the System screen."
-    [ -x /usr/local/sbin/crispy-firewall ] && info "Firewall: run \"sudo sh ops/install.sh firewall\" on each node to install its new rules script."
   fi
 }
 

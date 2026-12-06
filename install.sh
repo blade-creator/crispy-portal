@@ -423,16 +423,20 @@ update_cluster_node() {
   wait_node_back || rollback_help "The node did not come back in the cluster after 10 minutes (docker compose logs --tail=50)"
   unmark_update
   ok "This node runs $VERSION and is back in the cluster"
-  # The firewall rules script is a copy in /usr/local/sbin: a node that has it
-  # gets the one of the new version, with the same allowed addresses (.env).
-  # The rules are replaced in place, the ports are never open meanwhile.
-  if [ -x /usr/local/sbin/crispy-firewall ]; then
-    section "Firewall"
-    run_tty sh ops/install.sh firewall --yes \
-      || warn "Firewall not re-applied (the previous rules stay in place): cd $DIR && sudo sh ops/install.sh firewall"
-  fi
-
+  refresh_firewall
   next_nodes
+}
+
+# The firewall rules script is a copy in /usr/local/sbin: a node that has it
+# gets the one of the installed version, with the same allowed addresses
+# (.env). The rules are replaced in place, the ports are never open meanwhile.
+# Run after each node update, and again when the command is run on a node that
+# is already up to date: a refresh that failed is retried that way.
+refresh_firewall() {
+  [ -x /usr/local/sbin/crispy-firewall ] || return 0
+  section "Firewall"
+  run_tty sh ops/install.sh firewall --yes \
+    || warn "Firewall not re-applied (the previous rules stay in place): run this command again, or cd $DIR && sudo sh ops/install.sh firewall"
 }
 
 # What is left to do on the other nodes of the cluster
@@ -471,8 +475,8 @@ update() {
   N1=$(env_get NODE1_IP); N2=$(env_get NODE2_IP)
   CLUSTER=0; [ -n "$N2" ] && [ "$N2" != "$N1" ] && CLUSTER=1
   if [ "$VERSION" = "$CURRENT" ] && [ "$FORCE" -eq 0 ]; then
-    ok "Crispy Portal $CURRENT is already installed here. Nothing to do on this server."
-    [ "$CLUSTER" -eq 1 ] && next_nodes
+    ok "Crispy Portal $CURRENT is already installed here."
+    if [ "$CLUSTER" -eq 1 ]; then refresh_firewall; next_nodes; fi
     return 0
   fi
   if [ "$CLUSTER" -eq 1 ]; then update_cluster_node; else update_standalone; fi

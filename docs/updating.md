@@ -66,7 +66,7 @@ resumes the update (a `.crispy-update` file in the folder marks it as
 unfinished) instead of saying the version is already installed.
 
 So: run it on one replica, then the other, then the leader. A node already on
-the version says so and changes nothing. If a step fails, the script stops and
+the version says so and only applies its firewall again (if it has one). If a step fails, the script stops and
 prints the commands to go back (same as [Rollback](#rollback)).
 
 > After updating every node, check with `sh ops/doctor.sh` and the **System**

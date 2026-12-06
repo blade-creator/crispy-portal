@@ -21,7 +21,9 @@ The version shown by the application comes from `backend/package.json`
   again with the rules of the new version, right after the node is updated (on
   the nodes that have it, same allowed addresses). Before, the command was only
   suggested on the last node, although every node needs it.
-  `ops/install.sh firewall --yes` applies without asking.
+  Running the command again on a node already up to date applies it again too
+  (a refresh that failed is retried that way). `ops/install.sh firewall --yes`
+  applies without asking.
 
 ### To do after the update
 - **Cluster with the firewall, updated to 1.13.x before this version**: run

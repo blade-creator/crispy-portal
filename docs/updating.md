@@ -6,6 +6,7 @@ upgrade etcd. The version history and the upgrade notes of each version are in
 
 ## Contents
 
+- [Updating with one command (recommended)](#updating-with-one-command-recommended)
 - [Updating a standalone installation](#updating-a-standalone-installation)
 - [Updating a cluster](#updating-a-cluster)
   - [Step 1 — Note the roles](#step-1--note-the-roles)
@@ -25,7 +26,52 @@ upgrade etcd. The version history and the upgrade notes of each version are in
 
 ---
 
+## Updating with one command (recommended)
+
+Read the upgrade notes of the new version in [CHANGELOG.md](../CHANGELOG.md),
+then, on the server (or on each node, one at a time):
+
+```bash
+curl -fsSL https://crispyportal.com/install.sh | sudo sh
+```
+
+The script finds the installation (the folder recorded in
+`/etc/crispy-portal.conf` at installation; for an installation made by hand, run
+the command from its folder, or give `--dir`), downloads the latest release
+(`--version X.Y.Z` for another one), checks its sha256 fingerprint, and keeps the
+archive next to the folder. An older version is refused without `--force`.
+
+**Standalone**: it keeps a restore point of the folder
+(`before-update-<old>-to-<new>.tar.gz` next to it, it contains the secrets),
+puts the new files in place, then runs `ops/update.sh` (next section).
+
+**Cluster**: it updates **this node only**, following the steps of
+[Updating a cluster](#updating-a-cluster):
+1. refuses to start if the cluster is not complete and in sync (3 members, one
+   leader, no lag);
+2. shows the version of each node. **On the leader**, it refuses as long as a
+   replica still runs the old version; once both run the new one, it offers to
+   move the leader role to one of them (a few seconds without writes);
+3. keeps a restore point (folder and images tagged `:previous`), puts the new
+   files in place, backs up the database (read from the leader), builds,
+   restarts;
+4. waits until the node is back in the cluster, then says which nodes are left.
+
+If a step fails after the new files are in place, the next run of the command
+resumes the update (a `.crispy-update` file in the folder marks it as
+unfinished) instead of saying the version is already installed.
+
+So: run it on one replica, then the other, then the leader. A node already on
+the version says so and changes nothing. If a step fails, the script stops and
+prints the commands to go back (same as [Rollback](#rollback)).
+
+> After updating every node, check with `sh ops/doctor.sh` and the **System**
+> screen. A version that changes the firewall rules asks, in its upgrade notes,
+> to run `sudo sh ops/install.sh firewall` again on each node.
+
 ## Updating a standalone installation
+
+By hand, from the folder of the installation, once the new files are in place:
 
 ```bash
 sudo ops/update.sh
@@ -33,11 +79,13 @@ sudo ops/update.sh
 
 This script:
 1. Validates `.env`
-2. Runs a CVE scan (optional — can be skipped with `--skip-scan`)
-3. **Backs up** the database automatically before anything else
-4. Rebuilds and redeploys the containers
-5. Checks that the app answers after deployment
-6. **Rolls back automatically** if it does not answer within 5 minutes
+2. **Backs up** the database automatically before anything else
+3. Builds the new images, while the current version keeps running
+4. Runs a CVE scan of the new images (optional — `--skip-scan`); answering no
+   leaves the current version running
+5. Deploys the containers
+6. Checks that the app answers after deployment, and **rolls back
+   automatically** if it does not answer within 5 minutes
 7. Runs the smoke tests: if one fails, it stops in error and prints the rollback
    command (no automatic rollback: the new version may already have changed the database)
 
@@ -49,7 +97,8 @@ Details of each step: [`ops/update.sh`](scripts.md#opsupdatesh--safe-update-with
 
 ## Updating a cluster
 
-One node at a time.
+One node at a time. [The command above](#updating-with-one-command-recommended)
+follows these steps for you; this section is the procedure by hand.
 
 > 🛑 **Never stop 2 nodes at the same time.** With a single node left, etcd loses
 > quorum: the database becomes read-only and the application stops working.

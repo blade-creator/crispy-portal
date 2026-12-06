@@ -114,19 +114,27 @@ Details: [How it works](docs/README.md#how-it-works).
 
 ---
 
-## Quick start (standalone, single node)
+## Quick start
 
-**Prerequisites:** a Linux server with Docker Engine and Docker Compose v2,
-`curl` and `iproute2`.
-
-Download `crispy-portal-X.Y.Z.tar.gz` and its `.sha256` file from the
-[latest release](https://github.com/blade-creator/crispy-portal/releases/latest), then:
+**Prerequisites:** a Linux server (2 vCPU, 2 GB of memory, see
+[System requirements](docs/requirements.md)) with `curl`. Docker is installed for
+you if it is missing (after your confirmation).
 
 ```bash
-sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256   # must print "OK"
-tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy
-sh ops/install.sh init    # asks a few questions, generates secrets, writes .env
-sh ops/install.sh start   # checks the node, starts the stack and follows progress
+curl -fsSL https://crispyportal.com/install.sh | sudo sh
+```
+
+The script downloads the latest release, checks its sha256 fingerprint, installs
+it in `/opt/crispy-portal/crispy` (`--dir` to change it), then asks a few
+questions: one server, or a cluster of three. **The same command updates** an
+existing installation, one node at a time in a cluster.
+
+Prefer to read it first? Download it, read it, then run it:
+
+```bash
+curl -fsSLO https://crispyportal.com/install.sh
+less install.sh
+sudo sh install.sh
 ```
 
 Then open `http://<NODE_IP>` (or `https://`, self-signed at first). Sign in the
@@ -134,9 +142,11 @@ first time at `http://<NODE_IP>/debug-admin` with `ADMIN_BOOTSTRAP_EMAIL` /
 `ADMIN_BOOTSTRAP_PASSWORD` from `.env`: you will choose a new password and set up
 two-step verification, then configure SSO.
 
-For three nodes, answer `3` to `init`, copy the generated `cluster.env` to the
-other nodes and run `sh ops/install.sh join cluster.env` there: see
-[Cluster installation](docs/install-cluster.md).
+For three nodes, run the command on the first node and answer `3`, copy the
+generated `cluster.env` to the other two and run the command there, choosing
+"node 2 or 3": see [Cluster installation](docs/install-cluster.md). Without the
+script, the archive can still be installed by hand: see
+[Standalone installation](docs/install-standalone.md).
 
 ---
 
@@ -184,7 +194,6 @@ Ideas being considered, without dates:
 - SAML: signed authentication requests
 - Automatic certificate: one permanent DNS record (`dns-persist-01`) once
   Let's Encrypt offers it
-- A simpler update procedure
 - A load test, to size the servers for a given number of users (the
   [system requirements](docs/requirements.md) are measured without users so far)
 
@@ -206,6 +215,7 @@ major change → major (2.0.0). History and upgrade notes: [CHANGELOG.md](CHANGE
 ├── docs/             Documentation
 ├── ha/               Patroni, HAProxy, keepalived config templates
 ├── ops/              Shell scripts (install, doctor, backup, restore, scan, update…)
+├── install.sh        Install or update with one command
 ├── docker-compose.yml
 ├── Dockerfile
 └── .env.example

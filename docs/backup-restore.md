@@ -38,8 +38,9 @@ sudo ops/install-cron.sh
 # Logs: ./backups/backup-cron.log
 ```
 
-In a cluster, one node is enough: every node holds a full copy of the database
-(the replicas are kept in sync), and the file stays on the node that made it. The
+In a cluster, one node is enough: the dump is always read from the leader
+(through HAProxy, like the application), whatever node runs it, and the file
+stays on the node that made it. The
 **System** screen and `ops/doctor.sh` show the date of the last backup and the
 node that holds the file.
 

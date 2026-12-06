@@ -7,6 +7,7 @@ with ✅ / ✘ and return 0 (OK) or 1 (error). The ones that need Docker ask for
 
 | Script | In one line | Typical use |
 |---|---|---|
+| [`install.sh`](#installsh--install-or-update-with-one-command) (at the root) | Downloads, checks and installs or updates a release | `curl … \| sudo sh`, new version |
 | [`install.sh`](#opsinstallsh--installation-assistant) | Installation assistant: `.env`, start, status, virtual IP, firewall | Installation, checking a node |
 | [`check-env.sh`](#opscheck-envsh--env-file-validation) | Checks a `.env` file without starting anything | After editing `.env` |
 | [`doctor.sh`](#opsdoctorsh--full-diagnosis) | Full diagnosis with the command to run for each problem | "It does not work" |
@@ -21,6 +22,32 @@ with ✅ / ✘ and return 0 (OK) or 1 (error). The ones that need Docker ask for
 `ops/lib-db.sh` is not run directly: it is shared by the scripts that write to
 the database.
 
+
+---
+
+## `install.sh` — Install or update with one command
+
+At the root of the project, and published with each release:
+
+```bash
+curl -fsSL https://crispyportal.com/install.sh | sudo sh                        # install or update
+curl -fsSL https://crispyportal.com/install.sh | sudo sh -s -- --version 1.13.0 # a given version
+sudo sh install.sh --help                                                      # the options
+```
+
+- Finds the installation (`--dir`, then `/etc/crispy-portal.conf`, then the
+  current folder), or installs into `/opt/crispy-portal/crispy`.
+- Downloads over HTTPS only, refuses an archive that does not match its sha256
+  fingerprint, keeps it next to the folder.
+- New installation: runs `ops/install.sh init` or `join`, `start`, then `vip`
+  and `firewall` for a cluster.
+- Update: restore point `before-update-<old>-to-<new>.tar.gz` and images tagged
+  `:previous`, then `ops/update.sh` (standalone) or the node-by-node procedure
+  (cluster). A `.crispy-update` file marks an update that did not finish: the
+  next run resumes it.
+
+Details: [Installation with one command](install-standalone.md#installation-with-one-command-recommended)
+and [Updating with one command](updating.md#updating-with-one-command-recommended).
 
 ---
 
@@ -168,7 +195,8 @@ ops/backup.sh /mnt/nas/backups 60    # custom destination and retention
 What the script does:
 1. Checks that the `patroni` container is reachable
 2. Creates the destination directory if missing
-3. Runs `pg_dump` through `docker compose exec` and compresses to `.sql.gz`
+3. Runs `pg_dump` in the `patroni` container, connected to the leader through
+   HAProxy (a replica can be a little behind), and compresses to `.sql.gz`
 4. Deletes backups older than the configured retention
 5. Writes the date, node name and file path to the database
    (`settings.last_backup_at`, `last_backup_node`, `last_backup_file`) → shown by
@@ -176,7 +204,7 @@ What the script does:
 
 Name of the produced file: `backup_dashboard_YYYYMMDD_HHMMSS.sql.gz`
 
-> **Note:** the script uses `DB=dashboard` and `PGUSER=postgres` directly without
+> **Note:** the script uses `DB=dashboard` directly without
 > loading `.env`. Reason: in `sh`, `. .env` looks for the file in the `PATH` and
 > not in the current folder, which stops the script; in addition, the shell would
 > interpret the values in the file.

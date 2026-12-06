@@ -88,7 +88,16 @@ firewall does not protect them: use `ops/install.sh firewall` (see
 
 ## Create the configuration
 
-Extract the archive on the 3 nodes (`cd crispy`).
+**With one command** (recommended): on node 1, run
+`curl -fsSL https://crispyportal.com/install.sh | sudo sh`, answer "1" (first
+node), then `3` to the number of nodes. Copy the `cluster.env` it creates to
+nodes 2 and 3 (see below), then run the same command there and answer "2"
+(node 2 or 3), or pass the file directly:
+`curl -fsSL https://crispyportal.com/install.sh | sudo sh -s -- --join /root/cluster.env`.
+The script then starts each node and offers the virtual IP and the firewall.
+Details: [Installation with one command](install-standalone.md#installation-with-one-command-recommended).
+
+**From the archive**: extract it on the 3 nodes (`cd crispy`), then:
 
 **On node 1:**
 
@@ -280,7 +289,8 @@ live in Docker's `DOCKER-USER` chain (the only one Docker does not bypass); a
 `crispy-firewall` systemd service puts them back at every boot, after Docker.
 
 Run the command again on every node after changing `NODEx_IP`, `VIP_IP` or
-`FIREWALL_ALLOW`. To remove everything: `sh ops/install.sh firewall --remove`.
+`FIREWALL_ALLOW`: the new rules replace the old ones in place, without a moment
+where the ports are open. To remove everything: `sh ops/install.sh firewall --remove`.
 
 > Commands such as `curl http://<NODE_IP>:8008/health` in this documentation must
 > then be run from a node, or from an address in `FIREWALL_ALLOW`.

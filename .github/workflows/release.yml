@@ -43,6 +43,14 @@ jobs:
           sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
           cat "$ARCHIVE.sha256"
 
+          # The one-command installer (from 1.13.0): published with each version,
+          # so releases/latest/download/install.sh is always the latest one
+          ASSETS="$ARCHIVE $ARCHIVE.sha256"
+          if git cat-file -e "$TAG:install.sh" 2>/dev/null; then
+            git show "$TAG:install.sh" > install.sh
+            ASSETS="$ASSETS install.sh"
+          fi
+
           # Section "## X.Y.Z — date" of the CHANGELOG, up to the next version
           git show "$TAG:CHANGELOG.md" | awk -v v="$VERSION" '
             index($0, "## " v " ") == 1 { on = 1; next }
@@ -53,6 +61,15 @@ jobs:
             echo
             echo "### Installation"
             echo
+            if [ -f install.sh ]; then
+              echo "Install or update with one command (details in docs/install-standalone.md):"
+              echo
+              echo '```'
+              echo "curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/install.sh | sudo sh -s -- --version $VERSION"
+              echo '```'
+              echo
+              echo "Or by hand:"
+            fi
             echo "Download \`$ARCHIVE\`, check it with \`sha256sum -c $ARCHIVE.sha256\`, then follow the"
             echo "[documentation](https://github.com/${GITHUB_REPOSITORY}/blob/$TAG/docs/README.md)."
             echo "To update an existing installation, read the upgrade notes above and"
@@ -62,6 +79,7 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
+          echo "ASSETS=$ASSETS" >> "$GITHUB_ENV"
 
       - name: Publish
         env:
@@ -70,9 +88,11 @@ jobs:
           set -eu
           if gh release view "$TAG" >/dev/null 2>&1; then
             # Already published: replace the files and the notes
-            gh release upload "$TAG" "$ARCHIVE" "$ARCHIVE.sha256" --clobber
+            # shellcheck disable=SC2086  # list of file names without spaces
+            gh release upload "$TAG" $ASSETS --clobber
             gh release edit "$TAG" --title "Crispy Portal $VERSION" --notes-file notes.md
           else
-            gh release create "$TAG" "$ARCHIVE" "$ARCHIVE.sha256" \
+            # shellcheck disable=SC2086
+            gh release create "$TAG" $ASSETS \
               --title "Crispy Portal $VERSION" --notes-file notes.md --verify-tag
           fi

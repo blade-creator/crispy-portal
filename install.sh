@@ -107,7 +107,9 @@ folder_version() {
 
 # Version answered by the application of a node (port 3000, reserved to the nodes)
 node_version() {
-  curl -s --max-time 5 "http://$1:3000/api/system/version" 2>/dev/null |
+  # Plain HTTP on purpose: port 3000 is the application itself, on the private
+  # network between the nodes, without TLS (HTTPS is served by HAProxy)
+  curl -s --max-time 5 "http://$1:3000/api/system/version" 2>/dev/null |  # NOSONAR
     sed -n 's/.*"version" *: *"\([0-9.]*\)".*/\1/p'
 }
 
@@ -124,7 +126,7 @@ check_prerequisites() {
     warn "Docker is not installed."
     info "It can be installed now with Docker's official script (https://get.docker.com)."
     if confirm "Install Docker now?"; then
-      curl -fsSL https://get.docker.com | sh || die "Docker installation failed"
+      curl --proto '=https' --tlsv1.2 -fsSL https://get.docker.com | sh || die "Docker installation failed"
     else
       info "Install it with:  curl -fsSL https://get.docker.com | sh"
       die "Docker is required"
@@ -177,7 +179,7 @@ pick_version() {
     VERSION=${OPT_VERSION#v}
   else
     # The latest release: GitHub redirects /releases/latest to /releases/tag/vX.Y.Z
-    _url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") \
+    _url=$(curl --proto '=https' --tlsv1.2 -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") \
       || die "Cannot reach GitHub to find the latest version"
     VERSION=${_url##*/v}
   fi
@@ -193,8 +195,9 @@ download() {
   section "Downloading Crispy Portal $VERSION"
   _tmp=$(mktemp -d "$PARENT/.crispy-download.XXXXXX") || die "Cannot write into $PARENT"
   CLEANUP="$CLEANUP $_tmp"
-  curl -fsSL -o "$_tmp/$ARCHIVE" "$BASE/$ARCHIVE" || die "Download failed: $BASE/$ARCHIVE"
-  curl -fsSL -o "$_tmp/$ARCHIVE.sha256" "$BASE/$ARCHIVE.sha256" || die "Download failed: $BASE/$ARCHIVE.sha256"
+  # --proto =https: a redirection is never followed to plain HTTP
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$_tmp/$ARCHIVE" "$BASE/$ARCHIVE" || die "Download failed: $BASE/$ARCHIVE"
+  curl --proto '=https' --tlsv1.2 -fsSL -o "$_tmp/$ARCHIVE.sha256" "$BASE/$ARCHIVE.sha256" || die "Download failed: $BASE/$ARCHIVE.sha256"
   # The fingerprint file names the archive: checked where both are
   (cd "$_tmp" && sha256sum -c "$ARCHIVE.sha256" >/dev/null 2>&1) \
     || die "The archive does not match its sha256 fingerprint: nothing was changed"
@@ -329,7 +332,7 @@ wait_node_back() {
   _i=0
   while [ "$_i" -lt 120 ]; do
     if cluster_healthy && printf '%s\n' "$(members)" | grep -q "^$ME " &&
-       curl -s --max-time 3 "http://$MY_IP:3000/readyz" | grep -q '"ok" *: *true'; then
+       curl -s --max-time 3 "http://$MY_IP:3000/readyz" | grep -q '"ok" *: *true'; then  # NOSONAR (see node_version)
       return 0
     fi
     _i=$((_i + 1)); sleep 5

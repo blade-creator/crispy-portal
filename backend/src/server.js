@@ -14,6 +14,8 @@ const { pool, migrate, waitForDatabase } = require('./db');
 const { limit } = require('./lib/rate-limit-pg-store');
 const https = require('./lib/https');
 const acme = require('./lib/acme');
+const auditRetention = require('./lib/audit-retention');
+const { log: auditLog } = require('./lib/audit');
 const { serverError } = require('./lib/errors');
 const { checkLocalSession, checkSsoAdmin } = require('./auth/middleware');
 const localAdmins = require('./lib/local-admins');
@@ -164,6 +166,7 @@ async function boot() {
   await localAdmins.bootstrap();
   https.startSync();
   acme.startRenewal();
+  auditRetention.startPurge(auditLog);
 
   app.listen(PORT, () =>
     console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'start', mode: 'http', port: PORT })));

@@ -68,10 +68,14 @@ What takes space, measured on the test cluster:
 |---|---|---|
 | Docker images | about 2.3 GB | `/var/lib/docker` |
 | Build cache (grows with each update) | 2 to 4 GB | `/var/lib/docker` |
-| Database (volume) | 0.6 GB, grows with the audit log | `/var/lib/docker` |
+| Database (volume) | 0.6 GB, grows with the audit log (kept 1 year by default) | `/var/lib/docker` |
+| Container logs (3 × 10 MB per container) | 120 MB at most | `/var/lib/docker/containers` |
 | Trivy vulnerability database, kept between scans | about 2 GB | `/root/.cache/trivy` |
 | Image copied during a scan, deleted at the end | up to the largest image | project folder |
 | Backups (30 days kept) | a few MB per day | `backups/` in the project folder |
+
+The **System** screen shows the size of the database, of the audit log and
+where the container logs are (see [Administration](administration.md#system)).
 
 The build cache can be emptied safely between two updates:
 `sudo docker builder prune -f` (the next update takes a little longer).

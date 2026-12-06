@@ -449,7 +449,9 @@
       "tls_acme_dns_published": "ACME: DNS records created through the domain host",
       "tls_acme_dns_failed": "ACME: domain host connection failed",
       "tls_acme_dns_gave_up": "ACME: domain host connection abandoned",
-      "tls_acme_dns_test": "ACME: domain host connection tested"
+      "tls_acme_dns_test": "ACME: domain host connection tested",
+      "audit_purge": "Log purge",
+      "audit_retention": "Log retention"
     },
     "detail": {
       "bulk_update": "{{count}} tile(s) — {{fields}}",
@@ -465,7 +467,33 @@
       "on": "on",
       "off": "off",
       "acme_days_one": "expires in {{count}} day",
-      "acme_days_other": "expires in {{count}} days"
+      "acme_days_other": "expires in {{count}} days",
+      "purge": "{{count}} events older than {{days}} days deleted",
+      "retention": "Retention: {{label}}"
+    },
+    "retention": {
+      "title": "Log retention",
+      "duration": "Keep events for",
+      "choice_90": "3 months",
+      "choice_182": "6 months",
+      "choice_365": "1 year",
+      "choice_730": "2 years",
+      "choice_1095": "3 years",
+      "choice_1825": "5 years",
+      "choice_0": "Unlimited",
+      "desc": "Older events are deleted automatically, several times a day. The log lives in the database: it is copied to every node and into every backup. For a longer archive without weighing down the database, turn on Syslog.",
+      "cnil": "The French data protection authority (CNIL) recommends keeping access logs between 6 months and 1 year.",
+      "rows": "Events",
+      "size": "Size in the database",
+      "oldest": "Oldest",
+      "per_day": "Current rate",
+      "per_day_value": "{{count}} per day",
+      "projected": "Estimate for the chosen duration",
+      "projected_unlimited": "Estimate per year (no limit)",
+      "projected_value": "≈ {{size}} ({{rows}} events)",
+      "database": "Whole database",
+      "saved": "Duration saved",
+      "empty": "—"
     }
   },
   "system": {
@@ -482,7 +510,8 @@
       "backups": "Backups",
       "security": "Security / CVE",
       "images": "Deployed images",
-      "acme": "Automatic certificate"
+      "acme": "Automatic certificate",
+      "logs": "Logs and storage"
     },
     "db": {
       "reachable": "Reachable",
@@ -606,6 +635,20 @@
       "valid_to": "Expires on",
       "renew_at": "Renewal planned",
       "hint": "See the HTTPS tab of the administration."
+    },
+    "logs": {
+      "database": "Database",
+      "audit": "Audit log",
+      "audit_value": "{{size}} · kept {{label}}",
+      "audit_link": "Set the retention",
+      "docker_title": "Container logs (on each node)",
+      "docker_limit": "Limit",
+      "docker_limit_value": "3 files of 10 MB per container, 120 MB at most per node",
+      "docker_where": "Location",
+      "docker_paths": "Exact path of each file (from the Crispy Portal folder):",
+      "docker_sizes": "Real size, rotated files included:",
+      "docker_doctor": "sh ops/doctor.sh also shows these paths and sizes (\"Disk space\" section).",
+      "copy": "Copy"
     }
   },
   "groups": {
@@ -667,7 +710,8 @@
     "acme_dns_provider": "Unknown domain host.",
     "saml_base_url": "SAML needs the public address of the portal: set APP_BASE_URL in the .env file, then recreate the application container.",
     "admin_recheck": "Sign in again to confirm your admin rights.",
-    "auth_mode_disabled": "This sign-in method is not enabled."
+    "auth_mode_disabled": "This sign-in method is not enabled.",
+    "audit_retention_invalid": "This retention duration is not offered"
   },
   "shell": {
     "navigation": "Main navigation",

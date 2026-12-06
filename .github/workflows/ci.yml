@@ -189,6 +189,30 @@ jobs:
           FILE=$(ls -t backups/backup_dashboard_*.sql.gz | head -1)
           sh ops/restore.sh --test "$FILE"
 
+      # 1.14.0: every container log is limited (docker-compose.yml, x-logging),
+      # and the audit purge deletes the rows older than the retention, and only
+      # them (run here at once: the application runs it one hour after start)
+      - name: Log rotation and audit retention
+        run: |
+          set -eu
+          for svc in etcd patroni haproxy app; do
+            MAX=$(sudo docker inspect -f '{{index .HostConfig.LogConfig.Config "max-size"}}' "$(sudo docker compose ps -q $svc)")
+            [ "$MAX" = "10m" ] || { echo "$svc: log max-size is '$MAX', expected 10m"; exit 1; }
+          done
+          psql_db() { sudo docker compose exec -T patroni psql -h /var/run/postgresql -U postgres -d dashboard -tAc "$1"; }
+          [ "$(psql_db "SELECT value FROM settings WHERE key='audit_retention_days'")" = "365" ]
+          psql_db "INSERT INTO audit_log (user_email, action, ts) VALUES
+            ('ci-old@example.com', 'ci.old', now() - interval '400 days'),
+            ('ci-recent@example.com', 'ci.recent', now() - interval '300 days')" >/dev/null
+          sudo docker compose exec -T app node -e "
+            const r = require('./src/lib/audit-retention');
+            r.purge({ log: require('./src/lib/audit').log })
+              .then((n) => { console.log('deleted', n); process.exit(n >= 1 ? 0 : 1); })
+              .catch((e) => { console.error(e); process.exit(1); });"
+          [ "$(psql_db "SELECT count(*) FROM audit_log WHERE action='ci.old'")" = "0" ]
+          [ "$(psql_db "SELECT count(*) FROM audit_log WHERE action='ci.recent'")" = "1" ]
+          [ "$(psql_db "SELECT count(*) FROM audit_log WHERE action='audit.purge'")" -ge 1 ]
+
       # The application and HAProxy containers only get the variables they use
       # (docker-compose.yml); Patroni removes CREATEDB from the application
       # account on the leader at startup (ha/patroni-on-role.sh): given back

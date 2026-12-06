@@ -12,18 +12,43 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
-## 1.13.3 — 2026-12-06
+## 1.14.0 — 2026-12-07
 
-**Usual update**, no database change.
+Logs: retention of the audit log, limit of the container logs, and their size
+shown in the administration. **Usual update**: a database migration adds the
+retention setting.
+
+### Added
+- **Retention of the audit log**: **Audit** screen, **Log retention** card.
+  Events older than the chosen duration (3 months to 5 years, or unlimited;
+  **1 year by default**) are deleted automatically several times a day. The
+  card shows what the log weighs (events, size, oldest, rate per day, estimate
+  for the chosen duration, size of the whole database). Each purge and each
+  change of the duration is recorded in the audit log. Until now the log was
+  never purged: it grew in the database, on every node and in every backup.
+- **Logs and storage** card on the **System** screen: size of the database and
+  of the audit log, and the container logs: limit, location on the node, and
+  two commands to copy that show the exact path and size of each file.
+- `ops/doctor.sh` shows the path and size of each container's logs, and the
+  disk usage of Docker's folder.
 
 ### Fixed
+- **Container logs grew without limit** (HAProxy writes one line per
+  connection, Patroni one every 10 seconds). Each container now keeps 3 files of
+  10 MB at most: 120 MB at most per node.
 - **The opening of a tile was no longer recorded in the audit log** (since
   1.4.0). The portal refused the request, which lacked the header that every
   change needs (protection against cross-site requests). Openings are recorded
-  again (`app.access` in the audit log, and Syslog when enabled), also when
-  the tile opens in the same tab.
-- A test now checks that every change sent by the web interface carries this
-  header.
+  again (`app.access` in the audit log, and Syslog when enabled), also when the
+  tile opens in the same tab. A test now checks that every change sent by the
+  web interface carries this header.
+
+### To do after the update
+- At the first purge (one hour after the update), the events older than 1 year
+  are deleted. To keep them: choose a longer duration, or **Unlimited**,
+  in **Audit → Log retention** right after the update.
+- The log limit applies to containers created by the update: nothing to do.
+  `ops/doctor.sh` warns about a container that would still have no limit.
 
 ## 1.13.2 — 2026-12-06
 

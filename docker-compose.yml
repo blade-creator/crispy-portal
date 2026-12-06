@@ -15,6 +15,18 @@
 # COMPOSE_PROJECT_NAME in .env takes precedence: never change it once data exists.
 name: crispy
 
+# Logs of every container: Docker keeps them on the host, in
+# /var/lib/docker/containers/<id>/<id>-json.log (exact path:
+# docker inspect -f '{{.LogPath}}' <container>). Without a limit they grow
+# forever (HAProxy writes one line per connection). Here: 3 files of 10 MB at
+# most per container, the oldest is deleted. Applied when a container is
+# created again (docker compose up after an update).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
 
   # ── etcd ── consensus DCS (1 member standalone, 3 members HA) ─────────────
@@ -31,6 +43,7 @@ services:
     entrypoint: ["chown", "-R", "65532:65532", "/etcd-data"]
     network_mode: none
     restart: "no"
+    logging: *logging
     cap_drop:
       - ALL
     cap_add:
@@ -45,6 +58,7 @@ services:
   etcd:
     image: quay.io/coreos/etcd:v3.6.17@sha256:316f5d367455f75a327f9dc72f669cbf645651859fa2e272f692a1f2dee6f5c9
     restart: unless-stopped
+    logging: *logging
     user: "65532:65532"
     cap_drop:
       - ALL
@@ -89,6 +103,7 @@ services:
         BUILD_DATE: ${BUILD_DATE:-unknown}
     image: crispy-portal-patroni:latest
     restart: unless-stopped
+    logging: *logging
     env_file: .env
     environment:
       - PATRONI_SCOPE=${PATRONI_SCOPE:-crispy-portal-cluster}
@@ -127,6 +142,7 @@ services:
   haproxy:
     image: haproxy:3.2-alpine@sha256:6e68cf7542cc9e23f052ce6bf95af9d3373685fe1f766caa58a6620188f34099
     restart: unless-stopped
+    logging: *logging
     # Runs as the image's unprivileged "haproxy" user (99), with no capability.
     # Group 1000 is the application's: it shares the certificate volume.
     # The sysctl (limited to this container) lets it listen on ports 80 and 443.
@@ -177,6 +193,7 @@ services:
         BUILD_COMMIT: ${BUILD_COMMIT:-unknown}
     image: crispy-portal:latest
     restart: unless-stopped
+    logging: *logging
     # Only the variables the application reads (grep "env\." and "env\[" in
     # backend/src), not the whole .env: the database superuser, replication
     # and VRRP passwords stay out of this container. A new variable read by the

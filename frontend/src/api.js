@@ -92,6 +92,8 @@ export const api = {
   importBackup: (text) => request('POST', '/api/backup/import', text, true),
 
   getAudit: (limit = 100) => request('GET', `/api/audit?limit=${limit}`),
+  getAuditStats: () => request('GET', '/api/audit/stats'),
+  setAuditRetention: (days) => request('PUT', '/api/audit/retention', { days }),
 
   getLocalAdmins: () => request('GET', '/api/local-admins'),
   createLocalAdmin: (data) => request('POST', '/api/local-admins', data),

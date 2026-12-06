@@ -12,6 +12,19 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.13.3 — 2026-12-06
+
+**Usual update**, no database change.
+
+### Fixed
+- **The opening of a tile was no longer recorded in the audit log** (since
+  1.4.0). The portal refused the request, which lacked the header that every
+  change needs (protection against cross-site requests). Openings are recorded
+  again (`app.access` in the audit log, and Syslog when enabled), also when
+  the tile opens in the same tab.
+- A test now checks that every change sent by the web interface carries this
+  header.
+
 ## 1.13.2 — 2026-12-06
 
 **Usual update**, no database change.

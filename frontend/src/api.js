@@ -38,7 +38,16 @@ export const api = {
   updateApp: (id, fd) => request('PUT', `/api/apps/${id}`, fd),
   deleteApp: (id) => request('DELETE', `/api/apps/${id}`),
   reorderApps: (items) => request('PUT', '/api/apps/reorder', items),
-  logAppAccess: (id) => fetch(`/api/apps/${id}/access`, { method: 'POST', credentials: 'same-origin' }).catch(() => {}),
+  // Records the opening of a tile in the audit log. Not through request(): the
+  // click must never wait for it or show an error. keepalive lets it finish
+  // even if the tile opens in this tab. The header is the one every change needs
+  // (without it the server refused the request, and nothing was recorded).
+  logAppAccess: (id) => fetch(`/api/apps/${id}/access`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    keepalive: true,
+    headers: { 'X-Requested-With': 'crispy-portal' },
+  }).catch(() => {}),
   uploadAppLogo: (fd) => request('POST', '/api/apps/upload-logo', fd),
   bulkUpdateApps: (payload) => request('PUT', '/api/apps/bulk', payload),
   importAppsCsv: (fd) => request('POST', '/api/apps/import-csv', fd),

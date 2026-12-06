@@ -84,6 +84,9 @@ services:
     build:
       context: .
       dockerfile: ha/Dockerfile.patroni
+      args:
+        # Changes at each update: the Debian fixes are applied again (see the Dockerfile)
+        BUILD_DATE: ${BUILD_DATE:-unknown}
     image: crispy-portal-patroni:latest
     restart: unless-stopped
     env_file: .env

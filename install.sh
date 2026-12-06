@@ -414,7 +414,10 @@ update_cluster_node() {
     || rollback_help "docker compose ps lists no container: the project name changed (COMPOSE_PROJECT_NAME in .env?)"
 
   section "Build, then restart"
-  (cd "$DIR" && docker compose build) || rollback_help "Build failed (the node still runs $CURRENT)"
+  # The build date makes Docker apply the Alpine/Debian fixes again instead of
+  # reusing an old layer from its cache (same values as ops/update.sh)
+  (cd "$DIR" && BUILD_VERSION=$VERSION BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) BUILD_COMMIT=v$VERSION \
+    docker compose build) || rollback_help "Build failed (the node still runs $CURRENT)"
   (cd "$DIR" && docker compose down) || rollback_help "docker compose down failed"
   (cd "$DIR" && docker compose up -d) || rollback_help "docker compose up failed"
   wait_node_back || rollback_help "The node did not come back in the cluster after 10 minutes (docker compose logs --tail=50)"

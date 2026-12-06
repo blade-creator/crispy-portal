@@ -12,7 +12,28 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
-## 1.13.0 — 2026-12-06
+## 1.13.1 — 2026-12-06
+
+Security fixes of the database image. **Usual update**, no database change.
+
+### Fixed
+- **The Patroni (database) image did not take the Debian fixes any more.** Its
+  build applies them (`apt-get upgrade`), but Docker reused that step from its
+  cache at each update: openssl, zstd and others stayed on the versions of the
+  first build. The step now runs again at each update, like the one of the
+  application image. This update applies the fixes available today (openssl
+  3.5.10 among others).
+- `install.sh` (cluster update) built the images without their date: the
+  application image could come from the cache too.
+
+### Not fixed yet
+- **HAProxy**: the official `haproxy:3.2-alpine` image has not been rebuilt
+  with the Alpine fixes (busybox, openssl) yet. A version of Crispy Portal will
+  move to it once it is published.
+- **Database image**: the vulnerabilities without a published fix (libxml2,
+  Python 3.13, expat…) are fixed by Debian later; the next updates apply them.
+
+
 
 Install and update with one command. **Usual update**, no database change.
 

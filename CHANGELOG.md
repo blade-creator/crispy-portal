@@ -12,6 +12,16 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.14.1 — 2026-12-07
+
+**Usual update**, no database change.
+
+### Fixed
+- **Audit → Log retention** showed "Internal error" under its text, and the
+  **System → Logs and storage** card had no sizes: the query that measures the
+  audit log was incomplete. The duration and the automatic purge were not
+  affected. The continuous integration now runs this query on a real database.
+
 ## 1.14.0 — 2026-12-07
 
 Logs: retention of the audit log, limit of the container logs, and their size

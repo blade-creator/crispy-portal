@@ -60,7 +60,7 @@ ops/install.sh check              # pre-start checks
 ops/install.sh start              # starts and follows the startup
 ops/install.sh status             # state of each node
 ops/install.sh vip [--print-only] # virtual IP (keepalived), after confirmation
-ops/install.sh firewall [--remove] # reserve the cluster ports to the nodes
+ops/install.sh firewall [--remove|--yes] # reserve the cluster ports to the nodes
 ```
 
 - `init` asks for the number of nodes, the names, the addresses, the

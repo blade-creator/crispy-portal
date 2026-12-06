@@ -290,7 +290,8 @@ live in Docker's `DOCKER-USER` chain (the only one Docker does not bypass); a
 
 Run the command again on every node after changing `NODEx_IP`, `VIP_IP` or
 `FIREWALL_ALLOW`: the new rules replace the old ones in place, without a moment
-where the ports are open. To remove everything: `sh ops/install.sh firewall --remove`.
+where the ports are open. An update with `install.sh` does it on each node by
+itself. To remove everything: `sh ops/install.sh firewall --remove`.
 
 > Commands such as `curl http://<NODE_IP>:8008/health` in this documentation must
 > then be run from a node, or from an address in `FIREWALL_ALLOW`.

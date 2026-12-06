@@ -7,7 +7,8 @@
 #   ops/install.sh start              start the stack and follow the progress
 #   ops/install.sh status             show which nodes are ready
 #   ops/install.sh vip [--print-only] configure the virtual IP (keepalived)
-#   ops/install.sh firewall [--remove] reserve the cluster ports to the nodes
+#   ops/install.sh firewall [--remove|--yes] reserve the cluster ports to the nodes
+#                                     (--yes: apply without asking, used by install.sh)
 #
 # Nothing runs as root without your confirmation. .env is read, never sourced.
 set -u
@@ -603,8 +604,13 @@ FW_SCRIPT=/usr/local/sbin/crispy-firewall
 FW_UNIT=/etc/systemd/system/crispy-firewall.service
 
 cmd_firewall() {
-  REMOVE=0
-  case "${1:-}" in --remove) REMOVE=1 ;; "") ;; *) die "Usage: ops/install.sh firewall [--remove]" ;; esac
+  REMOVE=0; FW_YES=0
+  case "${1:-}" in
+    --remove) REMOVE=1 ;;
+    --yes) FW_YES=1 ;;   # same actions, no question (install.sh, after an update)
+    "") ;;
+    *) die "Usage: ops/install.sh firewall [--remove|--yes]" ;;
+  esac
   SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
 
   if [ "$REMOVE" -eq 1 ]; then
@@ -640,7 +646,9 @@ cmd_firewall() {
   info "2. write $FW_UNIT (applies them at every boot, after Docker)"
   info "3. enable the service and apply the rules now"
   info "Run it on every node, and again after changing NODEx_IP, VIP_IP or FIREWALL_ALLOW."
-  confirm "Apply these actions now?" || { warn "Nothing changed"; return 0; }
+  if [ "$FW_YES" -eq 0 ]; then
+    confirm "Apply these actions now?" || { warn "Nothing changed"; return 0; }
+  fi
 
   NEW=$(mktemp "$PROJECT_DIR/.firewall.XXXXXX") || die "Cannot create a temporary file"
   TMP_FILES="$TMP_FILES $NEW"

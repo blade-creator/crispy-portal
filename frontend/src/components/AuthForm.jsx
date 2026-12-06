@@ -57,8 +57,11 @@ function KeycloakConfig({ t }) {
 }
 
 // Values to declare on the identity provider (same idea as the Keycloak block of OIDC)
+// The values come from APP_BASE_URL, the address the server itself uses: SAML
+// refuses to work without it (see _callbackUrl in backend/src/auth/saml.js)
 function SamlSpConfig({ settings, t }) {
-  const origin = window.location.origin
+  const origin = settings._appBaseUrl
+  if (!origin) return <StatusBanner tone="warning" role="status">{t('errors.saml_base_url')}</StatusBanner>
   return (
     <div className="note space-y-3">
       <p className="eyebrow">{t('auth.saml.idp_title')}</p>
@@ -117,6 +120,9 @@ function SamlImport({ set, t }) {
           </button>
         </div>
       </div>
+      {/^http:\/\//i.test(url.trim()) && (
+        <StatusBanner tone="warning" role="status">{t('auth.saml.import_http_warning')}</StatusBanner>
+      )}
       <div>
         <p className="field-label">{t('auth.saml.import_file')}</p>
         <FileInput key={round} accept=".xml,text/xml,application/xml" onChange={fromFile} disabled={busy} />

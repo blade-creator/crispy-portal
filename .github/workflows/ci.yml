@@ -180,6 +180,33 @@ jobs:
           DNS_API: http://127.0.0.1:8055
         run: node .github/tests/https.js 127.0.0.1 admin@example.com
 
+      # The application and HAProxy containers only get the variables they use
+      # (docker-compose.yml); Patroni removes CREATEDB from the application
+      # account on the leader at startup (ha/patroni-on-role.sh): given back
+      # here, as on a cluster created before 1.12.0, then removed at restart.
+      - name: Secrets out of the app and HAProxy containers, no CREATEDB
+        run: |
+          set -eu
+          for SVC in app haproxy; do
+            if sudo docker compose exec -T "$SVC" printenv POSTGRES_SUPERUSER_PASSWORD >/dev/null 2>&1; then
+              echo "$SVC holds POSTGRES_SUPERUSER_PASSWORD"; exit 1
+            fi
+          done
+          sudo docker compose exec -T app printenv SESSION_SECRET >/dev/null || { echo "app lost SESSION_SECRET"; exit 1; }
+          psql_su() { sudo docker compose exec -T patroni psql -h /var/run/postgresql -U postgres -tAc "$1"; }
+          [ "$(psql_su "SELECT rolcreatedb FROM pg_roles WHERE rolname='dashboard'")" = "f" ] \
+            || { echo "new cluster: dashboard has CREATEDB"; exit 1; }
+          psql_su 'ALTER ROLE dashboard CREATEDB' >/dev/null
+          sudo docker compose restart patroni
+          for i in $(seq 1 60); do
+            [ "$(psql_su "SELECT rolcreatedb FROM pg_roles WHERE rolname='dashboard'" 2>/dev/null || true)" = "f" ] \
+              && { echo "CREATEDB removed after restart"; exit 0; }
+            sleep 2
+          done
+          echo "CREATEDB still present 2 minutes after the restart"
+          sudo docker compose logs --tail=30 patroni
+          exit 1
+
       - name: Logs on failure
         if: failure()
         run: |

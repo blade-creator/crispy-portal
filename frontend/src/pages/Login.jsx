@@ -6,6 +6,7 @@ import LanguageButton from '../components/LanguageButton'
 import Illustration from '../components/Illustration'
 import Icon from '../components/Icons'
 import Wordmark from '../components/Logo'
+import { ssoSignInUrl } from '../lib/admin-rights'
 
 export default function Login() {
   const { t } = useTranslation()
@@ -40,7 +41,7 @@ export default function Login() {
           <div className="mt-8">
             {!showLocal ? (
               <>
-                <a href={`/auth/${authMode}/login`}
+                <a href={ssoSignInUrl(authMode, new URLSearchParams(window.location.search).get('next'))}
                   className="flex items-center justify-center gap-2.5 w-full min-h-12 px-4 py-3 rounded-control bg-amber-400 text-on-accent text-[15px] font-semibold text-center hover:opacity-90">
                   <Icon name="key" />
                   {btnText}

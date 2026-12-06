@@ -39,7 +39,9 @@ menu (route `/admin`).
 
 ## Authentication (SSO)
 
-**Authentication** screen. Choose **OIDC** or **SAML** mode.
+**Authentication** screen. Choose **OIDC** or **SAML** mode. Only the selected
+mode signs people in: the sign-in addresses of the other one are refused, even
+if it is still configured.
 
 ### OIDC (Keycloak, Azure AD, Okta…)
 
@@ -55,6 +57,11 @@ On the IdP side, declare the redirect URL:
 `https://<your-domain>/auth/oidc/callback`.
 
 ### SAML 2.0
+
+SAML needs `APP_BASE_URL` in `.env` (the public address of the portal, with its
+port if it is not 443): the callback address and the portal's metadata are built
+from it, never from the address the browser used. Without it, the screen shows a
+warning and SAML sign-in is refused.
 
 | Field | Description |
 |-------|-------------|
@@ -87,6 +94,10 @@ the IdP (Keycloak: *Import client*, ADFS: *Add a relying party trust*, Entra ID:
 upload the file), or open it and save the XML file. It carries the Entity ID and
 the callback URL, so nothing has to be typed on the IdP side.
 
+Import the metadata from an `https://` address, or from the file: over
+`http://` the screen warns that the metadata, and the certificate it carries,
+could be changed on the way.
+
 > **Security:** keep "Require SAML assertion signing" enabled. When it is
 > disabled, assertions are no longer verified cryptographically. In that case the
 > IdP certificate can be left empty.
@@ -95,6 +106,15 @@ the callback URL, so nothing has to be typed on the IdP side.
 
 List of the groups whose members get admin rights. A user is an admin if one of
 their SSO groups appears in this list.
+
+The groups are read from the identity provider at sign-in. **The admin rights
+are checked again one hour after sign-in**: when an administrator opens an
+admin screen after that, the portal sends them through the identity provider
+again (usually without a prompt, as its own session is still open), reads their
+groups, and brings them back to the screen. Someone removed from the admin group
+on the identity provider therefore loses the admin rights within an hour, even if
+they keep using the portal. Plain users and local administrator accounts are not
+affected.
 
 > **Set at least one admin group**: matching the email of
 > `ADMIN_BOOTSTRAP_EMAIL` does not make an SSO user an admin.

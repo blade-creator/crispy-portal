@@ -16,30 +16,54 @@ NODE_IP="@NODE_IP@"
 ALLOWED="@ALLOWED@"
 PORTS="2379,2380,8008,5432,3000"
 CHAIN="CRISPY-FW"
+NEXT="CRISPY-FW-NEXT"   # built aside during "apply", then renamed to $CHAIN
 
-hook() {   # hook -I|-C|-D : the DOCKER-USER rule sending these connections to $CHAIN
-  iptables "$1" DOCKER-USER -p tcp -m multiport --dports "$PORTS" \
-    -m conntrack --ctstate NEW --ctorigdst "$NODE_IP" -j "$CHAIN"
+hook() {   # hook <chain> : puts first in DOCKER-USER the rule sending these connections to <chain>
+  iptables -I DOCKER-USER -p tcp -m multiport --dports "$PORTS" \
+    -m conntrack --ctstate NEW --ctorigdst "$NODE_IP" -j "$1"
+}
+
+# Deletes every DOCKER-USER rule that jumps to <chain>, whatever its other
+# options: an older rule (another NODE_IP, older version) is removed as well
+unhook() {
+  iptables -S DOCKER-USER 2>/dev/null | grep -- "-j $1\$" | sed 's/^-A /-D /' | while read -r rule; do
+    # shellcheck disable=SC2086  # the rule is split into iptables arguments on purpose
+    iptables $rule
+  done
+}
+
+drop_chain() {
+  unhook "$1"
+  iptables -F "$1" 2>/dev/null || true
+  iptables -X "$1" 2>/dev/null || true
 }
 
 remove() {
-  while hook -D 2>/dev/null; do :; done
-  iptables -F "$CHAIN" 2>/dev/null || true
-  iptables -X "$CHAIN" 2>/dev/null || true
+  drop_chain "$NEXT"
+  drop_chain "$CHAIN"
 }
 
+# The new rules never replace the live ones in place: flushing the live chain
+# would let everything through until it is filled again. Instead:
+#   1. build the complete new chain under another name;
+#   2. hook it first in DOCKER-USER (new and old rules are both active: a
+#      connection must pass both, so nothing is let through by mistake);
+#   3. unhook and delete the old chain;
+#   4. rename the new chain (the hook follows the rename).
 apply() {
   iptables -n -L DOCKER-USER >/dev/null 2>&1 \
     || { echo "crispy-firewall: no DOCKER-USER chain — is Docker running?" >&2; exit 1; }
-  # Build the chain completely before hooking it: no window with a half rule set
-  iptables -N "$CHAIN" 2>/dev/null || iptables -F "$CHAIN"
-  iptables -A "$CHAIN" -i docker0 -j RETURN
-  iptables -A "$CHAIN" -i br-+ -j RETURN
+  drop_chain "$NEXT"   # left over by an interrupted run
+  iptables -N "$NEXT"
+  iptables -A "$NEXT" -i docker0 -j RETURN
+  iptables -A "$NEXT" -i br-+ -j RETURN
   for src in $ALLOWED; do
-    iptables -A "$CHAIN" -s "$src" -j RETURN
+    iptables -A "$NEXT" -s "$src" -j RETURN
   done
-  iptables -A "$CHAIN" -j DROP
-  hook -C 2>/dev/null || hook -I
+  iptables -A "$NEXT" -j DROP
+  hook "$NEXT"
+  drop_chain "$CHAIN"
+  iptables -E "$NEXT" "$CHAIN"
 }
 
 case "${1:-apply}" in

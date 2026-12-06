@@ -48,6 +48,11 @@ while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in [A-Za-z_]*=*) ;; *) continue ;; esac
   key=${line%%=*}; val=${line#*=}
   case "$key" in *[!A-Za-z0-9_]*) continue ;; esac
+  # Keys that would change how this script itself runs are not loaded: a PATH
+  # line in .env would make it run other programs than the system's
+  case "$key" in
+    PATH|HOME|SHELL|IFS|ENV|BASH_ENV|CDPATH|PS4|LD_*|DYLD_*) continue ;;
+  esac
   case "$val" in
     \"*\") val=${val#\"}; val=${val%\"} ;;
     \'*\') val=${val#\'}; val=${val%\'} ;;

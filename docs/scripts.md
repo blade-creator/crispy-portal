@@ -101,6 +101,17 @@ Checks, in order:
 10. Last recorded backup: date, node that holds the file, and its path. The same
     answer is given on every node (the information is stored in the database)
 
+In a cluster, a **Cluster network** section also checks what runs on the server
+itself, outside Docker:
+- the firewall (`ops/install.sh firewall`): a warning when it is missing, since
+  etcd (no password), Patroni and PostgreSQL are then reachable from the whole
+  network;
+- when the virtual IP is managed on the nodes (`VIP_IP` in `.env`): keepalived
+  installed and running, which node holds the virtual IP, and that **a single
+  node** holds it (two holders make the portal answer only part of the time).
+  This last check needs `arping` (package `iputils-arping`); without it the
+  script says how to install it.
+
 Prints a summary box (`N error(s) · N warning(s)`) at the end. Returns 1 if at
 least one error is detected.
 
@@ -272,12 +283,15 @@ ops/update.sh --yes         # non-interactive (CI/CD), continues even with CVEs
 
 Pipeline:
 1. **`.env` validation** with `check-env.sh` — stops on error
-2. **CVE scan** with `scan.sh --fail-on-high` — asks for confirmation on
-   HIGH/CRITICAL
-3. **Backup** into `backups/pre-update/` — stops if the backup fails
-4. **Rollback tag**: the current image is tagged `crispy-portal:rollback`
-5. **Build and deploy**: `docker compose up -d --build`
-6. **Health check**: waits for `/readyz` → 200 for 5 minutes (60 attempts × 5 s)
+2. **Backup** into `backups/pre-update/` — stops if the backup fails
+3. **Rollback tags**: the current images are tagged `crispy-portal:rollback` and
+   `crispy-portal-patroni:rollback`
+4. **Build**: `docker compose build` — the running version keeps answering
+5. **CVE scan of the new images** with `scan.sh --fail-on-high` — asks for
+   confirmation on HIGH/CRITICAL. Answering no puts the previous images back:
+   nothing was started, the running version is unchanged
+6. **Deploy**: `docker compose up -d`
+7. **Health check**: waits for `/readyz` → 200 for 5 minutes (60 attempts × 5 s)
    - If OK: smoke tests (`smoke.sh`); if they pass, rollback tag removed;
      if they fail, exit code 1 and the rollback command is printed (the tag is kept)
    - If not: **automatic rollback** to `crispy-portal:rollback`, then a check

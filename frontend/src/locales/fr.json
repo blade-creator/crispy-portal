@@ -97,7 +97,10 @@
       "system": "Système",
       "accounts": "Comptes locaux"
     },
-    "render_error": "Erreur de rendu"
+    "render_error": "Erreur de rendu",
+    "recheck_title": "Confirmation de vos droits d’administration",
+    "recheck_desc": "Les droits d’administration sont revérifiés une heure après la connexion. Vous passez par votre fournisseur d’identité, puis revenez sur cet écran.",
+    "recheck_link": "Continuer"
   },
   "apps": {
     "count_one": "{{count}} vignette",
@@ -238,7 +241,8 @@
       "idp_metadata": "Métadonnées du fournisseur de service (adresse à importer côté IdP, ou ouvrez-la pour enregistrer le fichier)",
       "idp_acs": "Assertion Consumer Service URL (ACS, binding POST)",
       "idp_entity": "Entity ID / Audience (le SP Issuer ci-dessous)",
-      "idp_notes": "Name ID : tout format est accepté. L'e-mail est lu dans l'attribut « email » (ou « mail ») : ajoutez un mapper d'attribut (User Property, email) et un mapper de groupes nommé comme le « Groups attribute » ci-dessous. Signer les assertions (obligatoire sauf désactivation ci-dessous)."
+      "idp_notes": "Name ID : tout format est accepté. L'e-mail est lu dans l'attribut « email » (ou « mail ») : ajoutez un mapper d'attribut (User Property, email) et un mapper de groupes nommé comme le « Groups attribute » ci-dessous. Signer les assertions (obligatoire sauf désactivation ci-dessous).",
+      "import_http_warning": "Cette adresse est en http:// : les métadonnées et le certificat du fournisseur d’identité pourraient être modifiés en chemin. Préférez https://, ou importez le fichier."
     },
     "breakglass_title": "Accès de secours (breakglass)",
     "breakglass_desc": "En cas de panne SSO, la connexion admin locale reste disponible à /debug-admin. À noter dans votre runbook.",
@@ -250,7 +254,7 @@
     "export_desc": "Vignettes, groupes, apparence et paramètres SSO. Les secrets sont chiffrés avec votre APP_SECRET_KEY. Le certificat et les options HTTPS ne sont pas restaurés par un import.",
     "export_btn": "Télécharger la config",
     "import_title": "Importer une configuration",
-    "import_desc": "Remplace toutes les vignettes et paramètres. La même APP_SECRET_KEY est nécessaire pour déchiffrer les secrets.",
+    "import_desc": "Remplace toutes les vignettes et catégories. Les paramètres présents dans le fichier remplacent les paramètres actuels ; ceux qui n’y figurent pas gardent leur valeur actuelle (un fichier ancien ne remet donc pas à zéro les réglages ajoutés depuis). La même APP_SECRET_KEY est nécessaire pour déchiffrer les secrets.",
     "export_ok": "Export téléchargé.",
     "export_error": "Export échoué",
     "csv_template_error": "Erreur téléchargement template",
@@ -660,7 +664,10 @@
     "acme_not_configured": "Enregistrez d’abord les réglages.",
     "acme_no_order": "Aucune demande n’attend d’enregistrement DNS.",
     "acme_dns_credentials": "Remplissez tous les champs de la connexion à l’hébergeur de domaine.",
-    "acme_dns_provider": "Hébergeur de domaine inconnu."
+    "acme_dns_provider": "Hébergeur de domaine inconnu.",
+    "saml_base_url": "SAML a besoin de l’adresse publique du portail : renseignez APP_BASE_URL dans le fichier .env, puis recréez le conteneur de l’application.",
+    "admin_recheck": "Reconnectez-vous pour confirmer vos droits d’administration.",
+    "auth_mode_disabled": "Cette méthode de connexion n’est pas activée."
   },
   "shell": {
     "navigation": "Navigation principale",

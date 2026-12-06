@@ -1,12 +1,17 @@
 #!/bin/sh
 # ops/install-cron.sh — Schedule the automatic daily backup (host cron).
-# Usage: sudo ops/install-cron.sh [hour] (default: 02:00)
+# Usage: sudo ops/install-cron.sh [hour] [minute] (default: 02:00)
 # Installs a cron entry for root.
 set -eu
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 HOUR="${1:-02}"
 MINUTE="${2:-00}"
+# The values go into the crontab line: plain numbers only, in range
+case "$HOUR" in ''|*[!0-9]*) echo "Hour must be a number from 0 to 23: $HOUR" >&2; exit 1 ;; esac
+case "$MINUTE" in ''|*[!0-9]*) echo "Minute must be a number from 0 to 59: $MINUTE" >&2; exit 1 ;; esac
+[ "${#HOUR}" -le 2 ] && [ "$HOUR" -le 23 ] || { echo "Hour must be a number from 0 to 23: $HOUR" >&2; exit 1; }
+[ "${#MINUTE}" -le 2 ] && [ "$MINUTE" -le 59 ] || { echo "Minute must be a number from 0 to 59: $MINUTE" >&2; exit 1; }
 LOG_FILE="${PROJECT_DIR}/backups/backup-cron.log"
 
 GREEN='\033[0;32m'; CYAN='\033[0;36m'; NC='\033[0m'

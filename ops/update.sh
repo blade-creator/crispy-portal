@@ -1,6 +1,10 @@
 #!/bin/sh
 # ops/update.sh — Safe update of Crispy Portal with automatic rollback.
-# Flow: check-env → backup → build → up → wait for readyz → rollback if KO
+# Flow: check-env → backup → build → CVE scan of the new images → up →
+#       wait for readyz → rollback if KO
+# The scan runs after the build, on the images about to be started: scanning
+# before would only describe the version being replaced. The old containers keep
+# running during the build and the scan; cancelling at the scan changes nothing.
 # Standalone only. For a cluster, follow docs/updating.md (one node at a time,
 # replicas first, leader last).
 # Usage: ops/update.sh [--skip-scan] [--yes]
@@ -38,43 +42,28 @@ if [ -n "$(env_value NODE2_IP)$(env_value NODE3_IP)" ] && [ "$(env_value NODE2_I
   exit 1
 fi
 
-# ── 1/6 Validate .env ─────────────────────────────────────────────────────────
-section "1/6 Validate .env"
+# ── 1/7 Validate .env ─────────────────────────────────────────────────────────
+section "1/7 Validate .env"
 sh ops/check-env.sh .env || die ".env invalid — fix before continuing"
 ok ".env valid"
 
-# ── 2/6 CVE scan (optional) ───────────────────────────────────────────────────
-section "2/6 CVE scan"
-if [ "$SKIP_SCAN" -eq 1 ]; then
-  warn "CVE scan skipped (--skip-scan)"
-else
-  if sh ops/scan.sh --fail-on-high; then
-    ok "No HIGH/CRITICAL"
-  else
-    warn "HIGH/CRITICAL vulnerabilities detected, or scan incomplete (see above)"
-    if [ "$AUTO_YES" -eq 0 ]; then
-      printf "Continue anyway? [yes/NO]: "
-      read -r CONFIRM
-      [ "$CONFIRM" = "yes" ] || { echo "Cancelled."; exit 0; }
-    fi
-  fi
-fi
-
-# ── 3/6 Pre-update backup ─────────────────────────────────────────────────────
-section "3/6 Pre-update backup"
+# ── 2/7 Pre-update backup ─────────────────────────────────────────────────────
+section "2/7 Pre-update backup"
 sh ops/backup.sh backups/pre-update || die "Backup failed — aborting (no data lost)"
 ok "Pre-update backup done"
 
-# ── 4/6 Tag current image for rollback ───────────────────────────────────────
-section "4/6 Prepare rollback"
+# ── 3/7 Tag current images for rollback ───────────────────────────────────────
+section "3/7 Prepare rollback"
 PREV_ID=$(sudo docker inspect --format='{{.Id}}' crispy-portal:latest 2>/dev/null || true)
 if [ -n "$PREV_ID" ]; then
   sudo docker tag crispy-portal:latest crispy-portal:rollback 2>/dev/null || true
   ok "Current image tagged: crispy-portal:rollback"
 fi
+# The database image too: used only if the update is cancelled at the scan
+sudo docker tag crispy-portal-patroni:latest crispy-portal-patroni:rollback 2>/dev/null || true
 
-# ── 5/6 Build + deploy ────────────────────────────────────────────────────────
-section "5/6 Build and deploy"
+# ── 4/7 Build ─────────────────────────────────────────────────────────────────
+section "4/7 Build"
 
 BUILD_VERSION=$(grep '"version"' backend/package.json | head -1 | sed 's/.*"version": *"\([^"]*\)".*/\1/')
 BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -88,14 +77,51 @@ chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh
 
 # sudo drops the caller's environment: hand the build values over explicitly
 if sudo env BUILD_VERSION="$BUILD_VERSION" BUILD_DATE="$BUILD_DATE" BUILD_COMMIT="$BUILD_COMMIT" \
-     docker compose up -d --build; then
-  ok "Deploy started"
+     docker compose build; then
+  ok "Images built (the running version is unchanged)"
 else
-  die "Build failed — rollback not needed (old container still running)"
+  die "Build failed — rollback not needed (old containers still running)"
 fi
 
-# ── 6/6 Wait for app to be healthy ───────────────────────────────────────────
-section "6/6 Health check"
+# Puts back the images of the running version: nothing was started
+restore_images() {
+  sudo docker tag crispy-portal:rollback crispy-portal:latest 2>/dev/null || true
+  sudo docker tag crispy-portal-patroni:rollback crispy-portal-patroni:latest 2>/dev/null || true
+  sudo docker rmi crispy-portal:rollback crispy-portal-patroni:rollback >/dev/null 2>&1 || true
+}
+
+# ── 5/7 CVE scan of the new images (optional) ─────────────────────────────────
+section "5/7 CVE scan"
+if [ "$SKIP_SCAN" -eq 1 ]; then
+  warn "CVE scan skipped (--skip-scan)"
+else
+  if sh ops/scan.sh --fail-on-high; then
+    ok "No HIGH/CRITICAL"
+  else
+    warn "HIGH/CRITICAL vulnerabilities detected, or scan incomplete (see above)"
+    if [ "$AUTO_YES" -eq 0 ]; then
+      printf "Continue anyway? [yes/NO]: "
+      read -r CONFIRM
+      if [ "$CONFIRM" != "yes" ]; then
+        restore_images
+        echo "Cancelled: the running version is unchanged."
+        exit 0
+      fi
+    fi
+  fi
+fi
+
+# ── 6/7 Deploy ────────────────────────────────────────────────────────────────
+section "6/7 Deploy"
+if sudo docker compose up -d; then
+  ok "Deploy started"
+else
+  err "Deploy failed"
+fi
+sudo docker rmi crispy-portal-patroni:rollback >/dev/null 2>&1 || true
+
+# ── 7/7 Wait for app to be healthy ───────────────────────────────────────────
+section "7/7 Health check"
 info "Waiting for /readyz (max 5 min)…"
 HEALTHY=0
 for i in $(seq 1 60); do

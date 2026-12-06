@@ -12,6 +12,64 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.12.0 — 2026-12-06
+
+Security: fixes from an outside scan of the code, and stricter defaults.
+**Usual update**, no database migration by the application. Read the three
+points of *To do after the update* below.
+
+### Security
+- **Only the selected SSO provider signs people in.** With OIDC selected, the
+  SAML sign-in addresses are refused (and the other way round), even if the
+  other provider is still configured. The portal's SAML metadata stays
+  available, to prepare SAML on the identity provider before switching.
+- **SSO admin rights are checked again after one hour.** The groups come from
+  the identity provider at sign-in; before, someone removed from the admin group
+  kept the rights for as long as they used the portal. Now, an hour after
+  sign-in, opening an admin screen goes through the identity provider again
+  (usually without a prompt) and the groups are read again. Plain users and
+  local administrator accounts are not affected.
+- **The application container no longer receives the whole `.env`**: only the
+  variables it uses. The database superuser, replication and VRRP passwords stay
+  out of it. HAProxy, which faces the Internet, only receives the node
+  addresses.
+- **The application's database account loses CREATEDB**, which it never used.
+  New clusters never get it; on existing clusters, the leader removes it by
+  itself when it starts (`ha/patroni-on-role.sh`).
+- **SAML needs `APP_BASE_URL`**: the callback address and the portal's metadata
+  were built from the address the browser sent when it was missing. SAML is now
+  refused without it, and the Authentication screen says so.
+- **Firewall of the cluster ports**: applying new rules no longer empties the
+  live ones first (a short moment when every connection was let through). The
+  new rules are built aside, put in place, then the old ones are removed.
+- **Tiles hidden from a user**: they can no longer be added to that user's
+  favorites, nor recorded in the audit log as opened by them.
+
+### Changed
+- `ops/update.sh` (standalone) scans **the new images**, after the build and
+  before they are started: before, it scanned the version being replaced.
+  Answering no at the scan leaves the running version untouched.
+- `ops/doctor.sh`, in a cluster: warns when the firewall is missing, and checks
+  keepalived (installed, running) and that a single node holds the virtual IP
+  (with `arping`, package `iputils-arping`).
+- Authentication screen: a warning when the SAML metadata address uses
+  `http://`.
+- Backup screen: the import says clearly that settings missing from the file
+  keep their current value.
+- `ops/install-cron.sh` only accepts numbers for the hour and the minute;
+  `ops/check-env.sh` no longer loads `PATH` and similar keys from `.env`.
+
+### To do after the update
+1. **Administrators sign in again once**: sessions opened before the update
+   have no sign-in time, so their admin rights are checked at the first admin
+   screen.
+2. **Cluster with the firewall**: run `sudo sh ops/install.sh firewall` again on
+   each node, to install the new version of the rules script (it is a copy, the
+   update does not replace it).
+3. **Variables of your own in `.env`** for the application (other than those of
+   `.env.example`): they no longer reach it. An outgoing proxy (`HTTP_PROXY`,
+   `HTTPS_PROXY`, `NO_PROXY`, `NODE_USE_ENV_PROXY`) and `TZ` still do.
+
 ## 1.11.1 — 2026-12-03
 
 The vulnerability table says where each fix comes from. Display and

@@ -97,7 +97,10 @@
       "system": "System",
       "accounts": "Local accounts"
     },
-    "render_error": "Render error"
+    "render_error": "Render error",
+    "recheck_title": "Confirming your admin rights",
+    "recheck_desc": "Admin rights are checked again one hour after sign-in. You go through your identity provider, then come back to this screen.",
+    "recheck_link": "Continue"
   },
   "apps": {
     "count_one": "{{count}} tile",
@@ -238,7 +241,8 @@
       "idp_metadata": "Service provider metadata (address to import on the IdP, or open it to save the file)",
       "idp_acs": "Assertion Consumer Service URL (ACS, POST binding)",
       "idp_entity": "Entity ID / Audience (the SP Issuer below)",
-      "idp_notes": "Name ID: any format is accepted. The e-mail is read from the \"email\" (or \"mail\") attribute: add an attribute mapper (User Property, email) and a group mapper named like the \"Groups attribute\" below. Sign the assertions (required unless disabled below)."
+      "idp_notes": "Name ID: any format is accepted. The e-mail is read from the \"email\" (or \"mail\") attribute: add an attribute mapper (User Property, email) and a group mapper named like the \"Groups attribute\" below. Sign the assertions (required unless disabled below).",
+      "import_http_warning": "This address uses http://: the identity provider’s metadata and certificate could be changed on the way. Prefer https://, or import the file."
     },
     "breakglass_title": "Emergency access (breakglass)",
     "breakglass_desc": "If SSO is unavailable, local admin login remains available at /debug-admin. Note this in your runbook.",
@@ -250,7 +254,7 @@
     "export_desc": "Tiles, groups, appearance and SSO settings. Secrets are encrypted with your APP_SECRET_KEY. The HTTPS certificate and options are not restored by an import.",
     "export_btn": "Download config",
     "import_title": "Import a configuration",
-    "import_desc": "Replaces all tiles and settings. The same APP_SECRET_KEY is required to decrypt secrets.",
+    "import_desc": "Replaces all tiles and categories. Settings found in the file replace the current ones; settings missing from it keep their current value (an older file does not reset the options added since). The same APP_SECRET_KEY is required to decrypt secrets.",
     "export_ok": "Export downloaded.",
     "export_error": "Export failed",
     "csv_template_error": "Template download error",
@@ -660,7 +664,10 @@
     "acme_not_configured": "Save the settings first.",
     "acme_no_order": "No request is waiting for DNS records.",
     "acme_dns_credentials": "Fill in every field of the connection to the domain host.",
-    "acme_dns_provider": "Unknown domain host."
+    "acme_dns_provider": "Unknown domain host.",
+    "saml_base_url": "SAML needs the public address of the portal: set APP_BASE_URL in the .env file, then recreate the application container.",
+    "admin_recheck": "Sign in again to confirm your admin rights.",
+    "auth_mode_disabled": "This sign-in method is not enabled."
   },
   "shell": {
     "navigation": "Main navigation",

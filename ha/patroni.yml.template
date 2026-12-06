@@ -32,11 +32,11 @@ bootstrap:
     - data-checksums
 
   # Created only during initdb (first startup of the primary)
+  # The application account has no extra privilege (no CREATEDB: clusters
+  # created before 1.12.0 lose it through patroni-on-role.sh)
   users:
     dashboard:
       password: ${POSTGRES_PASSWORD}
-      options:
-        - createdb
     replicator:
       password: ${POSTGRES_REPL_PASSWORD}
       options:
@@ -62,6 +62,10 @@ postgresql:
   pg_hba:
     @CRISPY_PG_HBA@
   pgpass: /tmp/pgpass
+  # On the leader: brings the application account's privileges up to date
+  callbacks:
+    on_start: /etc/patroni/on-role.sh
+    on_role_change: /etc/patroni/on-role.sh
   bin_dir: /usr/lib/postgresql/16/bin
   parameters:
     unix_socket_directories: '/var/run/postgresql'

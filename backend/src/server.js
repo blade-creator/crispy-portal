@@ -15,7 +15,7 @@ const { limit } = require('./lib/rate-limit-pg-store');
 const https = require('./lib/https');
 const acme = require('./lib/acme');
 const { serverError } = require('./lib/errors');
-const { checkLocalSession } = require('./auth/middleware');
+const { checkLocalSession, checkSsoAdmin } = require('./auth/middleware');
 const localAdmins = require('./lib/local-admins');
 const { sessionByProtocol } = require('./lib/session');
 
@@ -87,6 +87,7 @@ app.use(sessionByProtocol({
 }));
 
 app.use(['/auth', '/api'], checkLocalSession);
+app.use(['/auth', '/api'], checkSsoAdmin);
 
 // ── Body parsers ──────────────────────────────────────────────────────────────
 app.use(express.json({ limit: '1mb' }));

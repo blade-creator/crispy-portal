@@ -31,6 +31,8 @@ router.get('/', requireAdmin, async (req, res) => {
     for (const { key, value } of rows) {
       result[key] = SENSITIVE_KEYS.has(key) ? (value ? '••••••••' : '') : value;
     }
+    // The public address used for the SSO callbacks (null: SAML cannot work)
+    result._appBaseUrl = process.env.APP_BASE_URL ? process.env.APP_BASE_URL.replace(/\/+$/, '') : null;
     result._samlSigningWarning =
       result.saml_want_assertions_signed === '0'
         ? 'Warning: SAML assertion signature verification is disabled.'

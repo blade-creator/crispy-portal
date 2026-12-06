@@ -93,6 +93,66 @@ fi
 DB_OK=$(sudo docker compose exec -T patroni psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='dashboard'" 2>/dev/null | tr -d '[:space:]')
 [ "$DB_OK" = "1" ] && ok "Database 'dashboard' present" || { err "Database 'dashboard' missing"; hint "sudo docker compose exec patroni psql -U postgres -c \"CREATE DATABASE dashboard OWNER dashboard;\""; }
 
+# ── Cluster network ───────────────────────────────────────────────────────────
+# Only in a cluster (3 different node addresses in .env). Checks what runs on the
+# host rather than in Docker, so the other sections cannot see it:
+# - the firewall (ops/install.sh firewall): etcd has no password, so ports
+#   2379/2380, Patroni and PostgreSQL must only be reachable by the nodes;
+# - keepalived, when the virtual IP is managed on the nodes (VIP_IP in .env):
+#   installed and running, and the virtual IP held by a single node. Two holders
+#   make the portal answer only part of the time. That last check needs arping
+#   (package iputils-arping): no reply on the holder, one address elsewhere.
+env_get() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r '; }
+N1=$(env_get NODE1_IP); N2=$(env_get NODE2_IP)
+if [ -n "$N2" ] && [ "$N2" != "$N1" ]; then
+  section "Cluster network"
+  if sudo iptables -S DOCKER-USER 2>/dev/null | grep -q 'CRISPY-FW'; then
+    ok "Firewall active: cluster ports reserved to the nodes"
+    systemctl is-enabled crispy-firewall >/dev/null 2>&1 \
+      || { warn "Firewall rules present, but not reapplied at boot"; hint "sudo sh ops/install.sh firewall"; }
+  else
+    warn "No firewall: etcd (no password), Patroni and PostgreSQL are reachable from the whole network"
+    hint "sudo sh ops/install.sh firewall   (see docs/install-cluster.md)"
+  fi
+
+  VIP=$(env_get VIP_IP)
+  if [ -z "$VIP" ]; then
+    ok "No virtual IP on the nodes (VIP_IP empty): entry point managed by your load balancer"
+  elif ! command -v keepalived >/dev/null 2>&1; then
+    err "keepalived is not installed: this node can never take the virtual IP ${VIP}"
+    hint "sudo sh ops/install.sh vip"
+  elif ! systemctl is-active keepalived >/dev/null 2>&1; then
+    err "keepalived is installed but not running"
+    hint "sudo systemctl enable --now keepalived ; journalctl -u keepalived"
+  else
+    ok "keepalived running"
+    HERE=0
+    ip -br addr 2>/dev/null | grep -qwF -- "$VIP" && HERE=1
+    [ "$HERE" -eq 1 ] && ok "This node holds the virtual IP ${VIP}" || ok "The virtual IP ${VIP} is held by another node"
+    IFACE=$(ip -o route get "$VIP" 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
+    [ "$HERE" -eq 1 ] && IFACE=$(ip -o addr 2>/dev/null | awk -v ip="$VIP" 'index($4, ip"/")==1 {print $2; exit}')
+    if ! command -v arping >/dev/null 2>&1; then
+      hint "To check that a single node holds the virtual IP: sudo apt-get install -y iputils-arping"
+    elif [ -z "$IFACE" ]; then
+      warn "Network interface of the virtual IP not found: single holder not checked"
+    else
+      MACS=$(sudo arping -c 3 -w 4 -I "$IFACE" "$VIP" 2>/dev/null | grep -oE '\[[0-9A-Fa-f:]{17}\]' | sort -u | wc -l | tr -d ' ')
+      if [ "$HERE" -eq 1 ] && [ "$MACS" -gt 0 ]; then
+        err "Another machine also answers for the virtual IP ${VIP}: the portal will answer only part of the time"
+        hint "On each node: ip -br a | grep ${VIP} ; journalctl -u keepalived"
+      elif [ "$HERE" -eq 0 ] && [ "$MACS" -gt 1 ]; then
+        err "${MACS} machines answer for the virtual IP ${VIP}: the portal will answer only part of the time"
+        hint "On each node: ip -br a | grep ${VIP} ; journalctl -u keepalived"
+      elif [ "$HERE" -eq 0 ] && [ "$MACS" -eq 0 ]; then
+        err "Nobody answers for the virtual IP ${VIP}"
+        hint "On each node: systemctl status keepalived ; journalctl -u keepalived"
+      else
+        ok "A single node holds the virtual IP"
+      fi
+    fi
+  fi
+fi
+
 # ── Application ───────────────────────────────────────────────────────────────
 section "Application"
 NODE_IP=$(grep -v '^#' .env 2>/dev/null | grep '^NODE_IP=' | cut -d= -f2 | tr -d ' ' || echo "localhost")

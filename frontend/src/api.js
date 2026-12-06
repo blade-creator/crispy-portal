@@ -18,6 +18,9 @@ async function request(method, path, body, isText = false) {
   const res = await fetch(BASE + path, opts)
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }))
+    // The admin right must be confirmed (one hour after the SSO sign-in): the
+    // reloaded admin screen sends the administrator through SSO again
+    if (err.code === 'admin_recheck') window.location.reload()
     // Errors with a code have a translation
     if (err.code && i18n.exists(`errors.${err.code}`)) throw new Error(i18n.t(`errors.${err.code}`))
     throw new Error(err.error || res.statusText)

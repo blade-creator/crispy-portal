@@ -1,5 +1,6 @@
 import { useState, useEffect, Component } from 'react'
 import { useUser } from '../App'
+import { ssoSignInUrl } from '../lib/admin-rights'
 import { useSearchParams, Link } from 'react-router-dom'
 import Shell from '../components/Shell'
 import { ADMIN_SCREENS } from '../lib/admin-screens'
@@ -41,6 +42,7 @@ export default function Admin() {
   const label = t(`admin.tabs.${tab}`)
 
   if (!user) return null
+  if (!user.isAdmin && user.adminRecheck) return <AdminRecheck />
   if (!user.isAdmin) {
     return (
       <div className="min-h-screen bg-cream-50 flex items-center justify-center">
@@ -74,6 +76,23 @@ export default function Admin() {
         {content}
       </div>
     </Shell>
+  )
+}
+
+// The admin right of an SSO session is confirmed again after one hour: back
+// through the identity provider (usually without a prompt), then to this screen
+function AdminRecheck() {
+  const { t } = useTranslation()
+  const url = ssoSignInUrl(null, window.location.pathname + window.location.search)
+  useEffect(() => { window.location.assign(url) }, [url])
+  return (
+    <div className="min-h-screen bg-cream-50 flex items-center justify-center px-6">
+      <div className="text-center max-w-md" role="status">
+        <p className="font-serif font-semibold text-2xl text-navy-800">{t('admin.recheck_title')}</p>
+        <p className="text-sm text-text-muted mt-2">{t('admin.recheck_desc')}</p>
+        <a href={url} className="inline-block mt-3 text-sm text-navy-600 underline">{t('admin.recheck_link')}</a>
+      </div>
+    </div>
   )
 }
 

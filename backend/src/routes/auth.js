@@ -1,52 +1,101 @@
 'use strict';
 
+// Sign-in routes (mounted on /auth).
+//
+// - /auth/sso/login: sends to the sign-in of the selected provider.
+// - /auth/oidc/*  and /auth/saml/*: SSO sign-in with the identity provider.
+//   Only the provider chosen in the settings (auth_mode) answers: the other
+//   one is refused, even if it is still configured, so a forgotten or older
+//   configuration cannot be used to sign in.
+// - /auth/saml/metadata: this portal's SAML description, public on purpose
+//   (the IdP fetches it; it holds nothing secret). It stays available whatever
+//   auth_mode says, so SAML can be prepared on the IdP before switching.
+// - /auth/local/*: local administrator accounts (routes/local-auth.js).
+// - /auth/logout, /auth/me, /auth/me/claims: the current session.
+//
+// After an SSO sign-in the browser goes to "next" when the sign-in link gave
+// one (checked by lib/return-path.js), otherwise to the home page. The
+// administrators' second sign-in to confirm their rights uses it (see
+// checkSsoAdmin in auth/middleware.js).
+
 const express = require('express');
 const { getSetting, getSettings } = require('../db');
 const { OidcProvider } = require('../auth/oidc');
 const { SamlProvider } = require('../auth/saml');
 const { computeIsAdmin } = require('../auth/middleware');
 const { log } = require('../lib/audit');
-const { serverError } = require('../lib/errors');
+const { serverError, UserError } = require('../lib/errors');
 const { renewSession } = require('../lib/session');
+const { safeReturnPath } = require('../lib/return-path');
 
 const router = express.Router();
 const oidcProvider = new OidcProvider();
 const samlProvider = new SamlProvider();
 
-// ── OIDC ──────────────────────────────────────────────────────────────────────
-router.get('/oidc/login', async (req, res) => {
+// Refuses the SSO provider that is not the one selected in the settings
+const onlyIfSelected = (mode) => async (req, res, next) => {
   try {
-    const { url, sessionData } = await oidcProvider.buildLoginRedirect(req);
-    Object.assign(req.session, sessionData || {});
-    res.redirect(url);
+    if (((await getSetting('auth_mode')) || 'oidc') === mode) return next();
+    res.status(404).json({ error: 'This sign-in method is not enabled', code: 'auth_mode_disabled' });
+  } catch (err) {
+    serverError(res, err);
+  }
+};
+
+// Errors meant for the administrator (UserError) are shown as they are
+function signInError(res, err) {
+  if (err instanceof UserError) return res.status(err.status).json({ error: err.message, code: err.code });
+  serverError(res, err);
+}
+
+// The sign-in of the selected provider, for pages that do not know which one
+// it is (the administrators' second sign-in)
+router.get('/sso/login', async (req, res) => {
+  try {
+    const mode = (await getSetting('auth_mode')) === 'saml' ? 'saml' : 'oidc';
+    res.redirect(`/auth/${mode}/login?next=${encodeURIComponent(safeReturnPath(req.query.next))}`);
   } catch (err) {
     serverError(res, err);
   }
 });
 
-router.get('/oidc/callback', async (req, res) => {
+// ── OIDC ──────────────────────────────────────────────────────────────────────
+router.get('/oidc/login', onlyIfSelected('oidc'), async (req, res) => {
   try {
-    await finalizeLogin(req, res, 'oidc', () => oidcProvider.handleCallback(req));
+    const { url, sessionData } = await oidcProvider.buildLoginRedirect(req);
+    // The callback is a top-level GET: the session cookie comes back with it
+    Object.assign(req.session, sessionData || {}, { loginNext: safeReturnPath(req.query.next) });
+    res.redirect(url);
   } catch (err) {
-    serverError(res, err);
+    signInError(res, err);
+  }
+});
+
+router.get('/oidc/callback', onlyIfSelected('oidc'), async (req, res) => {
+  try {
+    const next = safeReturnPath(req.session.loginNext);
+    await finalizeLogin(req, res, 'oidc', () => oidcProvider.handleCallback(req), next);
+  } catch (err) {
+    signInError(res, err);
   }
 });
 
 // ── SAML ──────────────────────────────────────────────────────────────────────
-router.get('/saml/login', async (req, res) => {
+router.get('/saml/login', onlyIfSelected('saml'), async (req, res) => {
   try {
-    const { url } = await samlProvider.buildLoginRedirect(req);
+    const { url } = await samlProvider.buildLoginRedirect(req, { relayState: safeReturnPath(req.query.next) });
     res.redirect(url);
   } catch (err) {
-    serverError(res, err);
+    signInError(res, err);
   }
 });
 
-router.post('/saml/callback', express.urlencoded({ extended: false }), async (req, res) => {
+router.post('/saml/callback', onlyIfSelected('saml'), express.urlencoded({ extended: false }), async (req, res) => {
   try {
-    await finalizeLogin(req, res, 'saml', () => samlProvider.handleCallback(req));
+    const next = safeReturnPath(req.body?.RelayState);
+    await finalizeLogin(req, res, 'saml', () => samlProvider.handleCallback(req), next);
   } catch (err) {
-    serverError(res, err);
+    signInError(res, err);
   }
 });
 
@@ -55,7 +104,7 @@ router.get('/saml/metadata', async (req, res) => {
   try {
     res.type('application/xml').send(await samlProvider.buildMetadata(req));
   } catch (err) {
-    serverError(res, err);
+    signInError(res, err);
   }
 });
 
@@ -63,14 +112,19 @@ router.get('/saml/metadata', async (req, res) => {
 router.use('/local', express.json(), require('./local-auth'));
 
 // ── Common ────────────────────────────────────────────────────────────────────
-async function finalizeLogin(req, res, mode, getProfile) {
+// adminCheckedAt: when the groups were read; checkSsoAdmin trusts the admin
+// right for one hour after that
+async function finalizeLogin(req, res, mode, getProfile, next = '/') {
   const { _idToken, ...profile } = await getProfile();
   const s = await getSettings(['admin_groups']);
   const adminGroups = JSON.parse(s.admin_groups || '[]');
   const isAdmin = computeIsAdmin(profile.groups, adminGroups);
-  await renewSession(req, { user: { ...profile, isAdmin }, ...(_idToken ? { idToken: _idToken } : {}) });
+  await renewSession(req, {
+    user: { ...profile, isAdmin, adminCheckedAt: Date.now() },
+    ...(_idToken ? { idToken: _idToken } : {}),
+  });
   void log(profile, `auth.${mode}.login`);
-  res.redirect('/');
+  res.redirect(next);
 }
 
 router.post('/logout', async (req, res) => {
@@ -91,7 +145,7 @@ router.post('/logout', async (req, res) => {
 
 router.get('/me', (req, res) => {
   if (!req.session.user) return res.status(401).json({ error: 'Not authenticated' });
-  const { sub: _, _rawClaims: __, ...safe } = req.session.user;
+  const { sub: _, _rawClaims: __, adminCheckedAt: ___, ...safe } = req.session.user;
   res.json(safe);
 });
 

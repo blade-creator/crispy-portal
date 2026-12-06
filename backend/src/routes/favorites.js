@@ -5,6 +5,7 @@ const { pool } = require('../db');
 const { requireAuth } = require('../auth/middleware');
 
 const { serverError } = require('../lib/errors');
+const { visibleApp } = require('../lib/visibility');
 
 const router = express.Router();
 
@@ -24,8 +25,8 @@ router.post('/:id', requireAuth, async (req, res) => {
   const sub = req.session.user.sub;
   const appId = Number(req.params.id);
   try {
-    const { rows: ex } = await pool.query('SELECT id FROM apps WHERE id = $1', [appId]);
-    if (!ex.length) return res.status(404).json({ error: 'Not found' });
+    // A tile hidden from this user cannot become one of their favorites
+    if (!(await visibleApp(req.session.user, appId))) return res.status(404).json({ error: 'Not found' });
 
     const { rows: fav } = await pool.query(
       'SELECT 1 FROM user_favorites WHERE user_sub = $1 AND app_id = $2', [sub, appId]

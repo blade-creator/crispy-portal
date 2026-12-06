@@ -4,6 +4,7 @@ import { useUser } from '../App'
 import { ADMIN_SCREENS } from '../lib/admin-screens'
 import Icon from './Icons'
 import Wordmark from './Logo'
+import { showsAdmin } from '../lib/admin-rights'
 
 const initials = (name) => name.split(/[\s.@_-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('')
 
@@ -48,7 +49,7 @@ export default function Sidebar({ current, onNavigate }) {
           <Item to="/" icon="grid" active={current === 'apps'} onClick={onNavigate}>{t('shell.my_apps')}</Item>
           <Item to="/?view=favorites" icon="star" active={current === 'favorites'} onClick={onNavigate}>{t('dashboard.tabs.favorites')}</Item>
         </Group>
-        {user?.isAdmin && (
+        {showsAdmin(user) && (
           <Group label={t('common.admin')}>
             {ADMIN_SCREENS.map(({ id, icon }) => (
               <Item key={id} to={`/admin?tab=${id}`} icon={icon} active={current === `admin:${id}`} onClick={onNavigate}>
@@ -65,7 +66,7 @@ export default function Sidebar({ current, onNavigate }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-on-structure truncate" title={user?.email}>{name}</span>
-          <span className="block text-xs text-sidebar-muted">{user?.isAdmin ? t('shell.role_admin') : t('shell.role_user')}</span>
+          <span className="block text-xs text-sidebar-muted">{showsAdmin(user) ? t('shell.role_admin') : t('shell.role_user')}</span>
         </span>
         <form action="/auth/logout" method="post">
           <button type="submit" aria-label={t('common.logout')} title={t('common.logout')}

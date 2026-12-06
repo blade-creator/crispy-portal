@@ -8,6 +8,7 @@ const { log } = require('../lib/audit');
 const { serverError } = require('../lib/errors');
 const { logoUpload, saveUpload } = require('../lib/upload');
 const { safeLink } = require('../lib/links');
+const { canSee, visibleApp } = require('../lib/visibility');
 const multer = require('multer');
 const { limit } = require('../lib/rate-limit-pg-store');
 
@@ -44,10 +45,7 @@ router.get('/', requireAuth, async (req, res) => {
 
     if (user.isAdmin) return res.json(withVis);
 
-    const visible = withVis.filter((app) => {
-      if (app.groups.length === 0) return true;
-      return (user.groups || []).some((g) => app.groups.includes(g));
-    });
+    const visible = withVis.filter((app) => canSee(user, app.groups));
     res.json(visible);
   } catch (err) {
     serverError(res, err);
@@ -245,8 +243,9 @@ const accessLimit = limit('access:', 10 * 60_000, 60, 'Too many requests, please
 router.post('/:id/access', requireAuth, accessLimit, async (req, res) => {
   const id = Number(req.params.id);
   try {
-    const { rows } = await pool.query('SELECT name, url FROM apps WHERE id = $1', [id]);
-    if (rows.length) void log(req.session.user, 'app.access', { appId: id, name: rows[0].name, url: rows[0].url });
+    // Only tiles this user may see: the id comes from the client
+    const app = await visibleApp(req.session.user, id);
+    if (app) void log(req.session.user, 'app.access', { appId: id, name: app.name, url: app.url });
   } catch (_) {}
   res.status(204).end();
 });

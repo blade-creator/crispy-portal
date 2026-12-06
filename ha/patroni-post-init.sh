@@ -17,7 +17,7 @@ PW="${POSTGRES_PASSWORD}"
 
 # Application role (normally created by bootstrap.users — safety guard)
 if [[ "$(psql "$CONN" -tAc "SELECT 1 FROM pg_roles WHERE rolname='${OWNER}'")" != "1" ]]; then
-  psql "$CONN" -c "CREATE ROLE \"${OWNER}\" LOGIN CREATEDB PASSWORD '${PW}'"
+  psql "$CONN" -c "CREATE ROLE \"${OWNER}\" LOGIN PASSWORD '${PW}'"
   echo "post_init: role ${OWNER} created"
 fi
 

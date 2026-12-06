@@ -139,7 +139,9 @@ router.post('/import', requireAdmin, express.text({ type: '*/*', limit: '50mb' }
         }
       }
 
-      // 5 — Restore settings
+      // 5 — Restore settings: only the keys present in the file. A key missing
+      // from it (older export, option added since) keeps its current value; the
+      // interface says so next to the import button.
       for (const [k, v] of Object.entries(settings)) {
         if (k.startsWith('tls_')) continue;   // HTTPS options belong to this installation
         await client.query(

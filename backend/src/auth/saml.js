@@ -4,6 +4,7 @@ const { SAML } = require('@node-saml/node-saml');
 const { AuthProvider } = require('./provider');
 const { pool, getSettings } = require('../db');
 const { PgSamlCache } = require('../lib/saml-cache');
+const { UserError } = require('../lib/errors');
 
 const cacheProvider = new PgSamlCache(pool);
 
@@ -50,9 +51,12 @@ async function buildSamlInstance(callbackUrl, { metadataOnly = false } = {}) {
 }
 
 class SamlProvider extends AuthProvider {
-  async buildLoginRedirect(req) {
+  // relayState: the page to open after sign-in. The identity provider sends it
+  // back untouched with the response (the session cookie is not sent with that
+  // cross-site POST, so it cannot be kept in the session).
+  async buildLoginRedirect(req, { relayState = '' } = {}) {
     const saml = await buildSamlInstance(this._callbackUrl(req));
-    const url = await saml.getAuthorizeUrlAsync('', {});
+    const url = await saml.getAuthorizeUrlAsync(relayState, {});
     return { url };
   }
 
@@ -83,9 +87,13 @@ class SamlProvider extends AuthProvider {
 
   buildLogoutUrl(_req) { return null; }
 
-  _callbackUrl(req) {
-    const base = process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`;
-    return `${base}/auth/saml/callback`;
+  // The address the identity provider posts its response to. It comes only from
+  // APP_BASE_URL: the Host header is chosen by the client, and an address built
+  // from it would end up in the request and in the metadata sent to the IdP.
+  _callbackUrl(_req) {
+    const base = process.env.APP_BASE_URL;
+    if (!base) throw new UserError('SAML needs APP_BASE_URL in .env (the public address of the portal)', 503, 'saml_base_url');
+    return `${base.replace(/\/+$/, '')}/auth/saml/callback`;
   }
 }
 

@@ -135,7 +135,13 @@ services:
     security_opt:
       - no-new-privileges:true
     entrypoint: ["/bin/sh", "/haproxy-entrypoint.sh"]
-    env_file: .env
+    # Only the addresses its configuration uses: this container faces the
+    # Internet, it must not hold the secrets of .env
+    environment:
+      - NODE_IP=${NODE_IP}
+      - NODE1_IP=${NODE1_IP:-}
+      - NODE2_IP=${NODE2_IP:-}
+      - NODE3_IP=${NODE3_IP:-}
     ports:
       - "80:80"
       - "443:443"
@@ -168,8 +174,35 @@ services:
         BUILD_COMMIT: ${BUILD_COMMIT:-unknown}
     image: crispy-portal:latest
     restart: unless-stopped
-    env_file: .env
+    # Only the variables the application reads (grep "env\." and "env\[" in
+    # backend/src), not the whole .env: the database superuser, replication
+    # and VRRP passwords stay out of this container. A new variable read by the
+    # application must be added here.
     environment:
+      - SESSION_SECRET=${SESSION_SECRET}
+      - APP_SECRET_KEY=${APP_SECRET_KEY}
+      - APP_BASE_URL=${APP_BASE_URL:-}
+      - ADMIN_BOOTSTRAP_EMAIL=${ADMIN_BOOTSTRAP_EMAIL:-}
+      - ADMIN_BOOTSTRAP_PASSWORD=${ADMIN_BOOTSTRAP_PASSWORD:-}
+      - SECURE_COOKIES=${SECURE_COOKIES:-}
+      - SESSION_MAX_AGE_HOURS=${SESSION_MAX_AGE_HOURS:-}
+      - OIDC_DEBUG_CLAIMS=${OIDC_DEBUG_CLAIMS:-}
+      # Cluster card of the System screen
+      - NODE_NAME=${NODE_NAME:-}
+      - NODE_IP=${NODE_IP}
+      - NODE1_IP=${NODE1_IP:-}
+      - NODE2_IP=${NODE2_IP:-}
+      - NODE3_IP=${NODE3_IP:-}
+      - NODE1_NAME=${NODE1_NAME:-}
+      - NODE2_NAME=${NODE2_NAME:-}
+      - NODE3_NAME=${NODE3_NAME:-}
+      - VIP_IP=${VIP_IP:-}
+      # Outgoing proxy, when the server reaches the Internet through one
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - HTTPS_PROXY=${HTTPS_PROXY:-}
+      - NO_PROXY=${NO_PROXY:-}
+      - NODE_USE_ENV_PROXY=${NODE_USE_ENV_PROXY:-}
+      - TZ=${TZ:-}
       # DB connection via local HAProxy → Patroni primary
       - DATABASE_URL=postgresql://${POSTGRES_USER:-dashboard}:${POSTGRES_PASSWORD}@haproxy:5432/${POSTGRES_DB:-dashboard}
       - PGSSLMODE=disable

@@ -19,7 +19,8 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
 COPY ha/patroni.yml.template /etc/patroni/patroni.yml.template
 COPY ha/patroni-entrypoint.sh /patroni-entrypoint.sh
 COPY ha/patroni-post-init.sh /etc/patroni/post-init.sh
-RUN chmod +x /patroni-entrypoint.sh /etc/patroni/post-init.sh
+COPY ha/patroni-on-role.sh /etc/patroni/on-role.sh
+RUN chmod +x /patroni-entrypoint.sh /etc/patroni/post-init.sh /etc/patroni/on-role.sh
 
 USER postgres
 ENTRYPOINT ["/patroni-entrypoint.sh"]

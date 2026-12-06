@@ -514,7 +514,8 @@ export default function SystemPanel() {
 // show the real paths and sizes. The limit is set in docker-compose.yml
 // (x-logging): keep the texts in step if it changes.
 const DOCKER_PATHS = "sudo docker inspect -f '{{.Name}}  {{.LogPath}}' $(sudo docker compose ps -q)"
-const DOCKER_SIZES = 'sudo sh -c \'du -ch /var/lib/docker/containers/*/*-json.log*\''
+// Docker's folder is asked to Docker: it may have been moved (data-root)
+const DOCKER_SIZES = 'sudo sh -c \'du -ch "$(docker info -f "{{.DockerRootDir}}")"/containers/*/*-json.log*\''
 
 function LogsCard({ stats }) {
   const { t } = useTranslation()
@@ -534,6 +535,7 @@ function LogsCard({ stats }) {
       <h4 className="eyebrow mt-4 mb-1">{t('system.logs.docker_title')}</h4>
       <InfoRow label={t('system.logs.docker_limit')} value={t('system.logs.docker_limit_value')} />
       <InfoRow label={t('system.logs.docker_where')} value="/var/lib/docker/containers/<id>/<id>-json.log" mono />
+      <p className="hint">{t('system.logs.docker_root_hint')}</p>
       <div className="space-y-3 mt-3">
         <CopyLine label={t('system.logs.docker_paths')} value={DOCKER_PATHS} copyTitle={t('system.logs.copy')} />
         <CopyLine label={t('system.logs.docker_sizes')} value={DOCKER_SIZES} copyTitle={t('system.logs.copy')} />

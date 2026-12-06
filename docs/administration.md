@@ -291,9 +291,10 @@ happens, the purge does not touch what the collector received.
 - **Logs and storage**: size of the database and of the audit log (with its
   retention), and the logs of the containers: their limit (3 files of 10 MB per
   container, 120 MB at most per node), their location on the node
-  (`/var/lib/docker/containers/<id>/<id>-json.log`) and two commands to copy,
-  run from the Crispy Portal folder of a node, that show the exact path and the
-  real size of each file. `sh ops/doctor.sh` shows them too.
+  (`/var/lib/docker/containers/<id>/<id>-json.log` in Docker's default folder),
+  and two commands to copy that show the exact path and the real size of each
+  file, even when Docker's folder was moved. Run them from the Crispy Portal
+  folder of a node. `sh ops/doctor.sh` shows them too.
 - **Deployed images**.
 
 ---

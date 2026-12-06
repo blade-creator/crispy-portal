@@ -57,7 +57,7 @@ test('projection: growth per day and size for the chosen duration', () => {
   assert.equal(project({ rows: 100, bytes: 20_000, last30: 100, oldest: '2026-11-26T00:00:00Z', days: 90, now }).perDay, 10);
   // Empty log
   assert.deepEqual(project({ rows: 0, bytes: 8192, last30: 0, oldest: null, days: 365, now }),
-    { perDay: 0, projectedRows: 0, projectedBytes: 0, horizonDays: 365 });
+    { perDayExact: 0, bytesPerRow: 0, perDay: 0, projectedRows: 0, projectedBytes: 0, horizonDays: 365 });
 });
 
 test('route: refuses another duration, records a change', async () => {

@@ -34,6 +34,12 @@ export default function AuditRetention() {
   }
 
   const size = (b) => formatSize(b, i18n.language)
+  // Estimate for the duration selected (saved or not), same formula as the
+  // server's project(): rate per day × duration × size of an event
+  const selected = days ?? stats?.days
+  const horizon = selected === 0 ? 365 : selected
+  const projectedRows = stats ? Math.round(stats.perDayExact * horizon) : 0
+  const projectedBytes = stats ? Math.round(stats.perDayExact * horizon * stats.bytesPerRow) : 0
   const number = (n) => Number(n || 0).toLocaleString(i18n.language)
 
   return (
@@ -64,8 +70,8 @@ export default function AuditRetention() {
             <Row label={t('audit.retention.oldest')}
               value={stats.oldest ? new Date(stats.oldest).toLocaleDateString(i18n.language) : t('audit.retention.empty')} />
             <Row label={t('audit.retention.per_day')} value={t('audit.retention.per_day_value', { count: number(stats.perDay) })} />
-            <Row label={stats.days === 0 ? t('audit.retention.projected_unlimited') : t('audit.retention.projected')}
-              value={t('audit.retention.projected_value', { size: size(stats.projectedBytes), rows: number(stats.projectedRows) })} />
+            <Row label={selected === 0 ? t('audit.retention.projected_unlimited') : t('audit.retention.projected')}
+              value={t('audit.retention.projected_value', { size: size(projectedBytes), rows: number(projectedRows) })} />
             <Row label={t('audit.retention.database')} value={size(stats.databaseBytes)} />
           </dl>
         </>

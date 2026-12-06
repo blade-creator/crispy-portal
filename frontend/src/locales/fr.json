@@ -645,6 +645,7 @@
       "docker_limit": "Limite",
       "docker_limit_value": "3 fichiers de 10 Mo par conteneur, 120 Mo au plus par nœud",
       "docker_where": "Emplacement",
+      "docker_root_hint": "Dossier de Docker par défaut. S'il a été déplacé (data-root), les commandes ci-dessous trouvent le bon.",
       "docker_paths": "Chemin exact de chaque fichier (depuis le dossier de Crispy Portal) :",
       "docker_sizes": "Taille réelle, fichiers tournés compris :",
       "docker_doctor": "sh ops/doctor.sh affiche aussi ces chemins et tailles (section « Disk space »).",

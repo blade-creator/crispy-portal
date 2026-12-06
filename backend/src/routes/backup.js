@@ -7,6 +7,7 @@ const { safeLink } = require('../lib/links');
 const { requireAdmin } = require('../auth/middleware');
 const { encrypt, decrypt } = require('../lib/crypto');
 const { log } = require('../lib/audit');
+const { isRetention, retentionDays } = require('../lib/audit-retention');
 const { serverError } = require('../lib/errors');
 
 const router = express.Router();
@@ -93,6 +94,13 @@ router.post('/import', requireAdmin, express.text({ type: '*/*', limit: '50mb' }
 
   const { categories, apps, uploads, settings } = parsed.data;
 
+  // The audit retention goes through the same check as its own route, and a
+  // change is recorded like one (audit.retention): an imported file must not
+  // shorten it silently. An unexpected value is ignored.
+  const importedRetention = 'audit_retention_days' in settings ? Number(settings.audit_retention_days) : null;
+  const retentionBefore = await retentionDays();
+  const newRetention = isRetention(importedRetention) && importedRetention !== retentionBefore ? importedRetention : null;
+
   try {
     await withTransaction(async (client) => {
       // 1 — Clear tables in order (cascades handle app_visibility + user_favorites)
@@ -144,12 +152,20 @@ router.post('/import', requireAdmin, express.text({ type: '*/*', limit: '50mb' }
       // interface says so next to the import button.
       for (const [k, v] of Object.entries(settings)) {
         if (k.startsWith('tls_')) continue;   // HTTPS options belong to this installation
+        if (k === 'audit_retention_days') continue;   // below, checked
         await client.query(
           'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
           [k, v]
         );
       }
+      if (newRetention !== null) {
+        await client.query("UPDATE settings SET value = $1 WHERE key = 'audit_retention_days'", [String(newRetention)]);
+      }
     });
+
+    if (newRetention !== null) {
+      void log(req.session.user, 'audit.retention', { days: newRetention, from: retentionBefore, source: 'backup.import' });
+    }
 
     void log(req.session.user, 'backup.import', {
       appsCount: apps.length,

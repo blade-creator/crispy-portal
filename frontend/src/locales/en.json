@@ -645,6 +645,7 @@
       "docker_limit": "Limit",
       "docker_limit_value": "3 files of 10 MB per container, 120 MB at most per node",
       "docker_where": "Location",
+      "docker_root_hint": "Docker's default folder. If it was moved (data-root), the commands below find the right one.",
       "docker_paths": "Exact path of each file (from the Crispy Portal folder):",
       "docker_sizes": "Real size, rotated files included:",
       "docker_doctor": "sh ops/doctor.sh also shows these paths and sizes (\"Disk space\" section).",

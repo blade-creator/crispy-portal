@@ -72,6 +72,10 @@ function project({ rows, bytes, last30, oldest, days, now = Date.now() }) {
   const bytesPerRow = rows > 0 ? bytes / rows : 0;
   const horizon = days === 0 ? 365 : days;                  // unlimited: size per year
   return {
+    // Kept unrounded: the Audit screen recomputes the estimate for the
+    // duration being chosen, before it is saved
+    perDayExact: perDay,
+    bytesPerRow,
     perDay: Math.round(perDay),
     projectedRows: Math.round(perDay * horizon),
     projectedBytes: Math.round(perDay * horizon * bytesPerRow),

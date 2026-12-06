@@ -250,11 +250,14 @@ new_installation() {
   [ -n "$(env_get NODE2_IP)" ] && [ "$(env_get NODE2_IP)" != "$(env_get NODE1_IP)" ] && CLUSTER=1
   # start: 0 = ready, 2 = still waiting for other nodes (normal on the first
   # node of a cluster: they join later by themselves), anything else = failure
+  # The virtual IP and the firewall are still set up in that case (they do not
+  # depend on the other nodes), but the end says the cluster is not complete
+  # and the script exits with status 2, not "Done"
   run_tty sh ops/install.sh start; _rc=$?
   case "$_rc" in
     0) ;;
     2) [ "$CLUSTER" -eq 1 ] || die "The server did not become ready: sh ops/doctor.sh in $DIR"
-       warn "The other nodes are not all started yet: they join by themselves once started." ;;
+       warn "The cluster is not complete yet: the nodes join by themselves once started." ;;
     *) die "Start failed (see above). Once fixed: cd $DIR && sh ops/install.sh start" ;;
   esac
   if [ "$CLUSTER" -eq 1 ]; then
@@ -262,6 +265,13 @@ new_installation() {
       run_tty sh ops/install.sh vip || die "Virtual IP not configured (see above): cd $DIR && sudo sh ops/install.sh vip"
     fi
     run_tty sh ops/install.sh firewall || die "Firewall not applied (see above): cd $DIR && sudo sh ops/install.sh firewall"
+  fi
+  if [ "$_rc" -eq 2 ]; then
+    section "Installed, cluster not complete"
+    info "Install and start the other nodes, then check:  cd $DIR && sh ops/install.sh status"
+    info "If a started node stays missing, check the ports between the nodes:  sh ops/doctor.sh"
+    info "Folder: $DIR (recorded in $CONF)"
+    exit 2
   fi
   section "Done"
   info "Folder: $DIR (recorded in $CONF)"
@@ -278,6 +288,13 @@ unmark_update() { rm -f "$DIR/$MARKER_NAME"; }
 
 restore_point() {
   _name="before-update-${CURRENT:-unknown}-to-$VERSION.tar.gz"
+  # Resuming an unfinished update: the folder and the images may already be
+  # the new ones, so the restore point made by the first attempt is kept
+  if [ -f "$DIR/$MARKER_NAME" ]; then
+    [ -f "$PARENT/$_name" ] || die "The restore point of the first attempt ($PARENT/$_name) is missing: go back by hand from a backup (ops/restore.sh), or remove $DIR/$MARKER_NAME to start over"
+    ok "Restore point of the first attempt kept: $PARENT/$_name and images tagged :previous"
+    return 0
+  fi
   (umask 077; tar czf "$PARENT/$_name" -C "$PARENT" "$(basename "$DIR")") || die "Restore point failed: nothing was changed"
   docker tag crispy-portal:latest crispy-portal:previous 2>/dev/null || true
   docker tag crispy-portal-patroni:latest crispy-portal-patroni:previous 2>/dev/null || true

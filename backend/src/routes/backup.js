@@ -94,14 +94,15 @@ router.post('/import', requireAdmin, express.text({ type: '*/*', limit: '50mb' }
 
   const { categories, apps, uploads, settings } = parsed.data;
 
-  // The audit retention goes through the same check as its own route, and a
-  // change is recorded like one (audit.retention): an imported file must not
-  // shorten it silently. An unexpected value is ignored.
-  const importedRetention = 'audit_retention_days' in settings ? Number(settings.audit_retention_days) : null;
-  const retentionBefore = await retentionDays();
-  const newRetention = isRetention(importedRetention) && importedRetention !== retentionBefore ? importedRetention : null;
-
   try {
+    // The audit retention goes through the same check as its own route, and a
+    // change is recorded like one (audit.retention): an imported file must not
+    // shorten it silently. An unexpected value is ignored. Read inside the try:
+    // a database error must end in the usual 500 answer.
+    const importedRetention = 'audit_retention_days' in settings ? Number(settings.audit_retention_days) : null;
+    const retentionBefore = await retentionDays();
+    const newRetention = isRetention(importedRetention) && importedRetention !== retentionBefore ? importedRetention : null;
+
     await withTransaction(async (client) => {
       // 1 — Clear tables in order (cascades handle app_visibility + user_favorites)
       await client.query('DELETE FROM uploads');

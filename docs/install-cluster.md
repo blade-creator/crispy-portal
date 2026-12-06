@@ -289,7 +289,8 @@ live in Docker's `DOCKER-USER` chain (the only one Docker does not bypass); a
 `crispy-firewall` systemd service puts them back at every boot, after Docker.
 
 Run the command again on every node after changing `NODEx_IP`, `VIP_IP` or
-`FIREWALL_ALLOW`. To remove everything: `sh ops/install.sh firewall --remove`.
+`FIREWALL_ALLOW`: the new rules replace the old ones in place, without a moment
+where the ports are open. To remove everything: `sh ops/install.sh firewall --remove`.
 
 > Commands such as `curl http://<NODE_IP>:8008/health` in this documentation must
 > then be run from a node, or from an address in `FIREWALL_ALLOW`.

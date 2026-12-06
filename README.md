@@ -215,6 +215,7 @@ major change → major (2.0.0). History and upgrade notes: [CHANGELOG.md](CHANGE
 ├── docs/             Documentation
 ├── ha/               Patroni, HAProxy, keepalived config templates
 ├── ops/              Shell scripts (install, doctor, backup, restore, scan, update…)
+├── install.sh        Install or update with one command
 ├── docker-compose.yml
 ├── Dockerfile
 └── .env.example

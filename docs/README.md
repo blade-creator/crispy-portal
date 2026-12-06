@@ -64,6 +64,11 @@ Selected by `.env` alone:
 
 ### Getting the files onto the servers
 
+The simplest: `curl -fsSL https://crispyportal.com/install.sh | sudo sh` on each
+server downloads, checks and installs the latest version (see
+[Installation with one command](install-standalone.md#installation-with-one-command-recommended)).
+Without internet access from the servers, or to do it by hand:
+
 Each version is published on the
 [Releases](https://github.com/blade-creator/crispy-portal/releases) page as the
 archive `crispy-portal-X.Y.Z.tar.gz`, where `X.Y.Z` is the version number, with

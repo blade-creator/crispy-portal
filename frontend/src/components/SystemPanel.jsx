@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 import Icon from './Icons'
 import { StatusBanner, StatusPill } from './Status'
+import CopyLine from './CopyLine'
+import { Link } from 'react-router-dom'
+import { formatSize } from '../lib/format-size'
 
 function StatusBadge({ ok, label }) {
   return <StatusPill tone={ok ? 'success' : 'danger'}>{label}</StatusPill>
@@ -304,6 +307,7 @@ export default function SystemPanel() {
   const [refreshing, setRefreshing] = useState(false)
   const [cluster, setCluster] = useState(null)
   const [clusterError, setClusterError] = useState(null)
+  const [logStats, setLogStats] = useState(null)
 
   // Loaded separately: unreachable nodes must not delay the rest of the panel
   async function loadCluster() {
@@ -320,6 +324,8 @@ export default function SystemPanel() {
     try {
       setRefreshing(true)
       void loadCluster()
+      // Size of the audit log and of the database (optional: the card hides them on error)
+      api.getAuditStats().then(setLogStats).catch(() => setLogStats(null))
       const h = await api.getSystemHealth()
       setHealth(h)
       setError(null)
@@ -480,6 +486,8 @@ export default function SystemPanel() {
 
       <CveList result={health.lastScanResult} />
 
+      <LogsCard stats={logStats} />
+
       {/* Deployed images */}
       <Card title={t('system.card.images')}>
         <div className="space-y-1">
@@ -496,5 +504,43 @@ export default function SystemPanel() {
       </Card>
 
     </div>
+  )
+}
+
+// Where the logs are and what they weigh (1.14.0). The audit log is in the
+// database (sizes from /api/audit/stats). The container logs are files of the
+// host that the application cannot read (it has no access to Docker, on
+// purpose): the card gives their limit, their location and the commands that
+// show the real paths and sizes. The limit is set in docker-compose.yml
+// (x-logging): keep the texts in step if it changes.
+const DOCKER_PATHS = "sudo docker inspect -f '{{.Name}}  {{.LogPath}}' $(sudo docker compose ps -q)"
+// Docker's folder is asked to Docker: it may have been moved (data-root)
+const DOCKER_SIZES = 'sudo sh -c \'du -ch "$(docker info -f "{{.DockerRootDir}}")"/containers/*/*-json.log*\''
+
+function LogsCard({ stats }) {
+  const { t } = useTranslation()
+  const size = (b) => formatSize(b, i18n.language)
+  return (
+    <Card title={t('system.card.logs')}>
+      {stats && (
+        <>
+          <InfoRow label={t('system.logs.database')} value={size(stats.databaseBytes)} />
+          <InfoRow label={t('system.logs.audit')}
+            value={<>
+              {t('system.logs.audit_value', { size: size(stats.bytes), label: t(`audit.retention.choice_${stats.days}`) })}
+              {' · '}<Link to="/admin?tab=audit" className="underline">{t('system.logs.audit_link')}</Link>
+            </>} />
+        </>
+      )}
+      <h4 className="eyebrow mt-4 mb-1">{t('system.logs.docker_title')}</h4>
+      <InfoRow label={t('system.logs.docker_limit')} value={t('system.logs.docker_limit_value')} />
+      <InfoRow label={t('system.logs.docker_where')} value="/var/lib/docker/containers/<id>/<id>-json.log" mono />
+      <p className="hint">{t('system.logs.docker_root_hint')}</p>
+      <div className="space-y-3 mt-3">
+        <CopyLine label={t('system.logs.docker_paths')} value={DOCKER_PATHS} copyTitle={t('system.logs.copy')} />
+        <CopyLine label={t('system.logs.docker_sizes')} value={DOCKER_SIZES} copyTitle={t('system.logs.copy')} />
+        <p className="hint">{t('system.logs.docker_doctor')}</p>
+      </div>
+    </Card>
   )
 }

@@ -56,6 +56,7 @@ the day-to-day operations (diagnosis, backup, update, vulnerability scan).
   restart; HTTP → HTTPS redirect and HSTS; works on another port than 443 or
   behind a reverse proxy
 - Audit log of sign-ins, tile accesses and admin actions, with Syslog forwarding
+  and an adjustable retention (1 year by default)
 - Encrypted configuration export and import
 - **System** screen: cluster state, versions, last backup, vulnerabilities found
 

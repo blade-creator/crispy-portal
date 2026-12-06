@@ -449,7 +449,9 @@
       "tls_acme_dns_published": "ACME : enregistrements DNS créés via l’hébergeur de domaine",
       "tls_acme_dns_failed": "ACME : échec de la connexion à l’hébergeur de domaine",
       "tls_acme_dns_gave_up": "ACME : connexion à l’hébergeur de domaine abandonnée",
-      "tls_acme_dns_test": "ACME : connexion à l’hébergeur de domaine testée"
+      "tls_acme_dns_test": "ACME : connexion à l’hébergeur de domaine testée",
+      "audit_purge": "Purge du journal",
+      "audit_retention": "Conservation du journal"
     },
     "detail": {
       "bulk_update": "{{count}} vignette(s) — {{fields}}",
@@ -465,7 +467,33 @@
       "on": "activé",
       "off": "désactivé",
       "acme_days_one": "expire dans {{count}} jour",
-      "acme_days_other": "expire dans {{count}} jours"
+      "acme_days_other": "expire dans {{count}} jours",
+      "purge": "{{count}} événements de plus de {{days}} jours supprimés",
+      "retention": "Conservation : {{label}}"
+    },
+    "retention": {
+      "title": "Conservation du journal",
+      "duration": "Durée de conservation",
+      "choice_90": "3 mois",
+      "choice_182": "6 mois",
+      "choice_365": "1 an",
+      "choice_730": "2 ans",
+      "choice_1095": "3 ans",
+      "choice_1825": "5 ans",
+      "choice_0": "Illimitée",
+      "desc": "Les événements plus anciens sont supprimés automatiquement, plusieurs fois par jour. Le journal est dans la base de données : il est recopié sur chaque nœud et dans chaque sauvegarde. Pour une archive plus longue sans alourdir la base, activez Syslog.",
+      "rules": "Les règles de protection des données (le RGPD dans l'Union européenne, par exemple) demandent en général de ne garder les traces d'accès que le temps nécessaire : 6 mois à 1 an est une pratique courante. Vérifiez les règles qui s'appliquent à votre organisation.",
+      "rows": "Événements",
+      "size": "Poids dans la base",
+      "oldest": "Plus ancien",
+      "per_day": "Rythme actuel",
+      "per_day_value": "{{count}} par jour",
+      "projected": "Estimation sur la durée choisie",
+      "projected_unlimited": "Estimation par an (sans limite)",
+      "projected_value": "≈ {{size}} ({{rows}} événements)",
+      "database": "Base de données entière",
+      "saved": "Durée enregistrée",
+      "empty": "—"
     }
   },
   "system": {
@@ -482,7 +510,8 @@
       "backups": "Sauvegardes",
       "security": "Sécurité / CVE",
       "images": "Images déployées",
-      "acme": "Certificat automatique"
+      "acme": "Certificat automatique",
+      "logs": "Journaux et stockage"
     },
     "db": {
       "reachable": "Joignable",
@@ -606,6 +635,21 @@
       "valid_to": "Expire le",
       "renew_at": "Renouvellement prévu",
       "hint": "Voir l’onglet HTTPS de l’administration."
+    },
+    "logs": {
+      "database": "Base de données",
+      "audit": "Journal d'audit",
+      "audit_value": "{{size}} · conservation {{label}}",
+      "audit_link": "Régler la conservation",
+      "docker_title": "Journaux des conteneurs (sur chaque nœud)",
+      "docker_limit": "Limite",
+      "docker_limit_value": "3 fichiers de 10 Mo par conteneur, 120 Mo au plus par nœud",
+      "docker_where": "Emplacement",
+      "docker_root_hint": "Dossier de Docker par défaut. S'il a été déplacé (data-root), les commandes ci-dessous trouvent le bon.",
+      "docker_paths": "Chemin exact de chaque fichier (depuis le dossier de Crispy Portal) :",
+      "docker_sizes": "Taille réelle, fichiers tournés compris :",
+      "docker_doctor": "sh ops/doctor.sh affiche aussi ces chemins et tailles (section « Disk space »).",
+      "copy": "Copier"
     }
   },
   "groups": {
@@ -667,7 +711,8 @@
     "acme_dns_provider": "Hébergeur de domaine inconnu.",
     "saml_base_url": "SAML a besoin de l’adresse publique du portail : renseignez APP_BASE_URL dans le fichier .env, puis recréez le conteneur de l’application.",
     "admin_recheck": "Reconnectez-vous pour confirmer vos droits d’administration.",
-    "auth_mode_disabled": "Cette méthode de connexion n’est pas activée."
+    "auth_mode_disabled": "Cette méthode de connexion n’est pas activée.",
+    "audit_retention_invalid": "Durée de conservation non proposée"
   },
   "shell": {
     "navigation": "Navigation principale",

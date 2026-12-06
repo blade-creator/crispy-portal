@@ -200,6 +200,35 @@ if [ -n "$VOL" ]; then
   ok "pg_data volume: ${PG_SIZE} (${VOL})"
 fi
 
+# Docker's folder can be on another disk than this one
+DOCKER_ROOT=$(sudo docker info -f '{{.DockerRootDir}}' 2>/dev/null || true)
+[ -n "$DOCKER_ROOT" ] || DOCKER_ROOT=/var/lib/docker
+D_USAGE=$(sudo df -P "$DOCKER_ROOT" 2>/dev/null | awk 'NR==2{print $5}' | tr -d '%')
+if [ -n "$D_USAGE" ]; then
+  if [ "$D_USAGE" -ge 90 ]; then err "Docker folder ($DOCKER_ROOT) on a disk ${D_USAGE}% full"
+  elif [ "$D_USAGE" -ge 75 ]; then warn "Docker folder ($DOCKER_ROOT) on a disk at ${D_USAGE}%"
+  else ok "Docker folder ($DOCKER_ROOT) on a disk at ${D_USAGE}%"; fi
+fi
+
+# Container logs: where they are and what they weigh on this node. From 1.14.0
+# docker-compose.yml limits them to 3 files of 10 MB per container; a
+# container created by an older version keeps no limit until it is recreated.
+for SVC in etcd patroni haproxy app; do
+  CID=$(sudo docker compose ps -q "$SVC" 2>/dev/null | head -1)
+  [ -n "$CID" ] || continue
+  LOGP=$(sudo docker inspect -f '{{.LogPath}}' "$CID" 2>/dev/null || true)
+  [ -n "$LOGP" ] || { ok "Logs of $SVC: sent to another logging driver"; continue; }
+  # The folder is readable by root only: the file names are expanded by sudo's shell
+  SIZE=$(sudo sh -c 'du -ch "$1"* 2>/dev/null | tail -1 | cut -f1' sh "$LOGP")
+  MAXS=$(sudo docker inspect -f '{{index .HostConfig.LogConfig.Config "max-size"}}' "$CID" 2>/dev/null || true)
+  case "$MAXS" in
+    ""|"<no value>")
+      warn "Logs of $SVC: ${SIZE:-?}, without size limit — $LOGP"
+      hint "the limit applies once the container is created again: sudo docker compose up -d" ;;
+    *) ok "Logs of $SVC: ${SIZE:-?} (at most 3 × $MAXS) — $LOGP" ;;
+  esac
+done
+
 # ── TLS certificate (the one HAProxy presents) ───────────────────────────────
 section "HTTPS"
 if ! command -v openssl >/dev/null 2>&1; then

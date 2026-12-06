@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { api } from '../api'
+import AuditRetention from './AuditRetention'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 
@@ -42,6 +43,8 @@ function formatDetail(action, detailJson, t) {
     return parts.join(', ')
   }
   if (action === 'backup.export') return ''
+  if (action === 'audit.purge') return t('audit.detail.purge', { count: d.deleted, days: d.days })
+  if (action === 'audit.retention') return t('audit.detail.retention', { label: t(`audit.retention.choice_${d.days}`) })
   if (action === 'tls.cert_upload') return d.subject || ''
   if (action === 'tls.acme_issued' || action === 'tls.acme_settings') return (d.names || []).join(', ')
   if (action === 'tls.acme_action_required') return (d.records || []).map((r) => r.record).join(', ')
@@ -129,6 +132,8 @@ export default function AuditPanel() {
     'admin.local.reset_password': t('audit.actions.admin_local_reset_password'),
     'admin.local.unlock': t('audit.actions.admin_local_unlock'),
     'admin.local.policy': t('audit.actions.admin_local_policy'),
+    'audit.purge': t('audit.actions.audit_purge'),
+    'audit.retention': t('audit.actions.audit_retention'),
   }
 
   useEffect(() => {
@@ -247,6 +252,8 @@ export default function AuditPanel() {
           {saved ? t('audit.saved') : saving ? t('common.saving') : t('common.save')}
         </button>
       </section>
+
+      <AuditRetention />
 
       <div className="flex items-center gap-3">
         <input

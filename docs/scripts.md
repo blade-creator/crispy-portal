@@ -122,7 +122,10 @@ Checks, in order:
 7. Application endpoints `/healthz` and `/readyz`, version, and the
    `APP_BASE_URL` in use compared with `.env` (error when the container was not
    recreated after a change)
-8. Disk space (warning at 75%, critical at 90%), size of the database volume
+8. Disk space (warning at 75%, critical at 90%), for the project folder and for
+   Docker's folder; size of the database volume; for each container, the path
+   and the size of its log files, with a warning when a container still has no
+   size limit (created before 1.14.0: the limit applies once it is recreated)
 9. Certificate presented on port 443 (warning < 30 days, error when expired
    or when HTTPS does not answer)
 10. Last recorded backup: date, node that holds the file, and its path. The same

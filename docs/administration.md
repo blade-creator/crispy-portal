@@ -253,6 +253,27 @@ Recorded actions:
 
 The columns can be sorted and searched.
 
+### Log retention
+
+The audit log is stored in the database: it is copied to every node and into
+every backup. The **Log retention** card sets how long events are kept: 3
+months, 6 months, **1 year (default)**, 2, 3 or 5 years, or unlimited. Older
+events are deleted automatically (one hour after the application starts, then
+every 6 hours), by one node at a time;
+each deletion is itself recorded (**Log purge**, with the number of events),
+and so is a change of the duration.
+
+The card shows what the log really weighs, to choose from facts: number of
+events, size in the database, oldest event, current rate per day, and the
+estimated size for the chosen duration (per year when unlimited), plus the size
+of the whole database.
+
+Data protection rules (the GDPR in the European Union, for example) usually
+ask to keep access logs no longer than needed; 6 months to 1 year is a common
+practice. Check the rules that apply to your organisation. To keep them longer
+without weighing down the database, turn on **Syslog**: each event is sent to the collector as it
+happens, the purge does not touch what the collector received.
+
 ---
 
 ## System
@@ -267,6 +288,13 @@ The columns can be sorted and searched.
 - **Backups**: date of the last `ops/backup.sh` run.
 - **Security / CVE**: result of the last `ops/scan.sh` run, with the list of
   vulnerabilities, searchable, and a filter for those without a fix.
+- **Logs and storage**: size of the database and of the audit log (with its
+  retention), and the logs of the containers: their limit (3 files of 10 MB per
+  container, 120 MB at most per node), their location on the node
+  (`/var/lib/docker/containers/<id>/<id>-json.log` in Docker's default folder),
+  and two commands to copy that show the exact path and the real size of each
+  file, even when Docker's folder was moved. Run them from the Crispy Portal
+  folder of a node. `sh ops/doctor.sh` shows them too.
 - **Deployed images**.
 
 ---

@@ -52,9 +52,14 @@ puts the new files in place, then runs `ops/update.sh` (next section).
 2. shows the version of each node. **On the leader**, it refuses as long as a
    replica still runs the old version; once both run the new one, it offers to
    move the leader role to one of them (a few seconds without writes);
-3. backs up the database, keeps a restore point (folder and images tagged
-   `:previous`), puts the new files in place, builds, restarts;
+3. keeps a restore point (folder and images tagged `:previous`), puts the new
+   files in place, backs up the database (read from the leader), builds,
+   restarts;
 4. waits until the node is back in the cluster, then says which nodes are left.
+
+If a step fails after the new files are in place, the next run of the command
+resumes the update (a `.crispy-update` file in the folder marks it as
+unfinished) instead of saying the version is already installed.
 
 So: run it on one replica, then the other, then the leader. A node already on
 the version says so and changes nothing. If a step fails, the script stops and

@@ -37,8 +37,12 @@
 #      scan, deploy, automatic rollback);
 #    - cluster: this node only, following docs/updating.md. Replicas first; on
 #      the leader, only once both replicas run the new version, after moving
-#      the leader role to one of them. Restore point, new files, build, restart,
-#      then waits until the node is back in the cluster.
+#      the leader role to one of them. Restore point, new files, backup (from
+#      the leader), build, restart, then waits until the node is back.
+#    From the moment the new files are in place until the node is checked, a
+#    marker (.crispy-update in the folder) says that the update is not
+#    finished: if a step fails, the next run starts it again instead of
+#    reporting "already installed".
 #
 # The whole script is in main(), called on the last line: a download cut in the
 # middle (curl | sh) runs nothing.
@@ -239,12 +243,22 @@ new_installation() {
   remember_folder
   if [ -n "$JOIN" ]; then run_tty sh ops/install.sh join "$JOIN" || exit 1
   else run_tty sh ops/install.sh init || exit 1; fi
-  run_tty sh ops/install.sh start
   CLUSTER=0
   [ -n "$(env_get NODE2_IP)" ] && [ "$(env_get NODE2_IP)" != "$(env_get NODE1_IP)" ] && CLUSTER=1
+  # start: 0 = ready, 2 = still waiting for other nodes (normal on the first
+  # node of a cluster: they join later by themselves), anything else = failure
+  run_tty sh ops/install.sh start; _rc=$?
+  case "$_rc" in
+    0) ;;
+    2) [ "$CLUSTER" -eq 1 ] || die "The server did not become ready: sh ops/doctor.sh in $DIR"
+       warn "The other nodes are not all started yet: they join by themselves once started." ;;
+    *) die "Start failed (see above). Once fixed: cd $DIR && sh ops/install.sh start" ;;
+  esac
   if [ "$CLUSTER" -eq 1 ]; then
-    [ -n "$(env_get VIP_IP)" ] && run_tty sh ops/install.sh vip
-    run_tty sh ops/install.sh firewall
+    if [ -n "$(env_get VIP_IP)" ]; then
+      run_tty sh ops/install.sh vip || die "Virtual IP not configured (see above): cd $DIR && sudo sh ops/install.sh vip"
+    fi
+    run_tty sh ops/install.sh firewall || die "Firewall not applied (see above): cd $DIR && sudo sh ops/install.sh firewall"
   fi
   section "Done"
   info "Folder: $DIR (recorded in $CONF)"
@@ -253,6 +267,12 @@ new_installation() {
 }
 
 # ── 4b. Update ────────────────────────────────────────────────────────────────
+# Marker of an update in progress: written once the new files are in place,
+# removed once the node is checked. "FROM TO" versions.
+MARKER_NAME=.crispy-update
+mark_update()   { printf '%s %s\n' "${CURRENT:-unknown}" "$VERSION" > "$DIR/$MARKER_NAME"; }
+unmark_update() { rm -f "$DIR/$MARKER_NAME"; }
+
 restore_point() {
   _name="before-update-${CURRENT:-unknown}-to-$VERSION.tar.gz"
   (umask 077; tar czf "$PARENT/$_name" -C "$PARENT" "$(basename "$DIR")") || die "Restore point failed: nothing was changed"
@@ -269,6 +289,7 @@ rollback_help() {
   info "  docker tag crispy-portal:previous crispy-portal:latest"
   info "  docker tag crispy-portal-patroni:previous crispy-portal-patroni:latest"
   info "  cd $DIR && docker compose up -d"
+  info "Or fix the cause and run this command again: it resumes the update."
   exit 1
 }
 
@@ -277,9 +298,11 @@ update_standalone() {
   download
   restore_point
   extract
+  mark_update
   _args=""; [ "$AUTO_YES" -eq 1 ] && _args="--yes"
   # shellcheck disable=SC2086  # optional argument
   run_tty sh ops/update.sh $_args || rollback_help "The update did not complete (see above)"
+  unmark_update
 }
 
 # One line per cluster member: "name role state lag", read by Patroni's own Python
@@ -356,10 +379,16 @@ update_cluster_node() {
   fi
   confirm "Update this node from $CURRENT to $VERSION (about 5 minutes, the others keep serving)?" || die "Nothing changed"
   download
-  section "Backup"
-  (cd "$DIR" && sh ops/backup.sh) || die "Backup failed: nothing was changed"
   restore_point
   extract
+  mark_update
+  # The backup runs once the new files are in place (the containers and the
+  # database are still untouched), so that it is made by the new version's
+  # ops/backup.sh, which reads the leader through HAProxy: a replica's own copy
+  # can miss the last writes
+  section "Backup"
+  (cd "$DIR" && sh ops/backup.sh) \
+    || die "Backup failed: the node still runs $CURRENT. Fix the cause, then run this command again: it resumes the update"
   run_tty sh ops/check-env.sh .env || rollback_help ".env is not valid for $VERSION"
   [ -n "$(cd "$DIR" && docker compose ps -q)" ] \
     || rollback_help "docker compose ps lists no container: the project name changed (COMPOSE_PROJECT_NAME in .env?)"
@@ -369,6 +398,7 @@ update_cluster_node() {
   (cd "$DIR" && docker compose down) || rollback_help "docker compose down failed"
   (cd "$DIR" && docker compose up -d) || rollback_help "docker compose up failed"
   wait_node_back || rollback_help "The node did not come back in the cluster after 10 minutes (docker compose logs --tail=50)"
+  unmark_update
   ok "This node runs $VERSION and is back in the cluster"
 
   next_nodes
@@ -394,6 +424,16 @@ next_nodes() {
 update() {
   section "Update of $DIR"
   [ -n "$CURRENT" ] || die "Cannot read the installed version ($DIR/backend/package.json)"
+  # An update that stopped half-way: the files are already new, but the
+  # containers may not be. It is run again, whatever the version numbers say.
+  if [ -f "$DIR/$MARKER_NAME" ]; then
+    read -r _from _to < "$DIR/$MARKER_NAME" || true
+    warn "The update from ${_from:-?} to ${_to:-?} did not finish on this server: it is run again."
+    [ -n "$OPT_VERSION" ] || VERSION=${_to:-$VERSION}
+    valid_version "$VERSION" || die "Unreadable $DIR/$MARKER_NAME: remove it, then run again"
+    FORCE=1
+    [ "$_from" = unknown ] || CURRENT=$_from
+  fi
   if [ "$(version_number "$VERSION")" -lt "$(version_number "$CURRENT")" ] && [ "$FORCE" -eq 0 ]; then
     die "$CURRENT is installed: going back to $VERSION needs --force (and may need a database restore)"
   fi

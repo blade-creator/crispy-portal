@@ -180,6 +180,15 @@ jobs:
           DNS_API: http://127.0.0.1:8055
         run: node .github/tests/https.js 127.0.0.1 admin@example.com
 
+      # The dump goes through HAProxy (from the leader), then is restored into a
+      # temporary database to prove it is usable
+      - name: Backup and restore check
+        run: |
+          set -eu
+          sh ops/backup.sh
+          FILE=$(ls -t backups/backup_dashboard_*.sql.gz | head -1)
+          sh ops/restore.sh --test "$FILE"
+
       # The application and HAProxy containers only get the variables they use
       # (docker-compose.yml); Patroni removes CREATEDB from the application
       # account on the leader at startup (ha/patroni-on-role.sh): given back

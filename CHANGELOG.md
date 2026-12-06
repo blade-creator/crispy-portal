@@ -29,12 +29,16 @@ Install and update with one command. **Usual update**, no database change.
   - **Update**, same command. Standalone: restore point, then `ops/update.sh`.
     Cluster: this node only, following `docs/updating.md`. It refuses an
     incomplete cluster, and refuses the leader until both replicas run the new
-    version, then offers to move the leader role. It then backs up, keeps a
-    restore point, builds, restarts and waits until the node is back.
+    version, then offers to move the leader role. It then keeps a restore
+    point, backs up, builds, restarts and waits until the node is back. An
+    update that stopped half-way is resumed by the next run.
   - `--version X.Y.Z` installs a given version (latest by default); an older
     one needs `--force`. `--yes` answers the confirmations.
 
 ### Fixed
+- `ops/backup.sh` read the database of the node it ran on: on a replica, the
+  copy could miss the last writes. It now reads the leader through HAProxy,
+  like the application.
 - `ops/install.sh firewall`, run again on a node that already had the firewall,
   applied the new rules with a restart that removed the old ones first: the
   cluster ports were open for a moment. It now reloads the rules in place.

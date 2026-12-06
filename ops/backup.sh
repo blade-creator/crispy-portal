@@ -44,7 +44,7 @@ fi
 # ── Create backup directory ───────────────────────────────────────────────────
 mkdir -p "$BACKUP_DIR"
 info "Directory : ${BACKUP_DIR}"
-info "Database  : ${DB} (superuser: ${PGUSER})"
+info "Database  : ${DB} (superuser, read from the leader through HAProxy)"
 
 # ── Dump + compress ───────────────────────────────────────────────────────────
 info "Dumping…"
@@ -52,7 +52,11 @@ info "Dumping…"
 STATUS_FILE=$(mktemp)
 {
   rc=0
-  sudo docker compose exec -T patroni pg_dump -U "$PGUSER" -d "$DB" --no-password -F p 2>/dev/null || rc=$?
+  # Through HAProxy, so from the leader whatever node this runs on: a replica
+  # can be slightly behind, its copy could miss the last writes
+  sudo docker compose exec -T -e PGDATABASE="$DB" patroni sh -c '
+    PGPASSWORD="$PATRONI_SUPERUSER_PASSWORD" PGCONNECT_TIMEOUT=10 exec pg_dump \
+      -h haproxy -p 5432 -U "${PATRONI_SUPERUSER_USERNAME:-postgres}" --no-password -F p' 2>/dev/null || rc=$?
   echo "$rc" > "$STATUS_FILE"
 } | gzip > "${BACKUP_DIR}/${FILENAME}" || echo 1 > "$STATUS_FILE"
 DUMP_STATUS=$(cat "$STATUS_FILE"); rm -f "$STATUS_FILE"

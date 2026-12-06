@@ -294,7 +294,8 @@ Pipeline:
 7. **Health check**: waits for `/readyz` → 200 for 5 minutes (60 attempts × 5 s)
    - If OK: smoke tests (`smoke.sh`); if they pass, rollback tag removed;
      if they fail, exit code 1 and the rollback command is printed (the tag is kept)
-   - If not: **automatic rollback** to `crispy-portal:rollback`, then a check
+   - If not, or if `docker compose up` fails: **automatic rollback** of both
+     images (`crispy-portal` and `crispy-portal-patroni`), then a check
 
 > **In HA mode**, follow [Updating a cluster](updating.md#updating-a-cluster)
 > instead.

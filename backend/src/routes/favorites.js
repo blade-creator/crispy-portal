@@ -25,19 +25,18 @@ router.post('/:id', requireAuth, async (req, res) => {
   const sub = req.session.user.sub;
   const appId = Number(req.params.id);
   try {
-    // A tile hidden from this user cannot become one of their favorites
-    if (!(await visibleApp(req.session.user, appId))) return res.status(404).json({ error: 'Not found' });
-
     const { rows: fav } = await pool.query(
       'SELECT 1 FROM user_favorites WHERE user_sub = $1 AND app_id = $2', [sub, appId]
     );
+    // Removing is always allowed, even for a tile hidden since it was added
     if (fav.length) {
       await pool.query('DELETE FROM user_favorites WHERE user_sub = $1 AND app_id = $2', [sub, appId]);
-      res.json({ favorite: false });
-    } else {
-      await pool.query('INSERT INTO user_favorites (user_sub, app_id) VALUES ($1, $2)', [sub, appId]);
-      res.json({ favorite: true });
+      return res.json({ favorite: false });
     }
+    // Adding: only a tile this user may see (the id comes from the client)
+    if (!(await visibleApp(req.session.user, appId))) return res.status(404).json({ error: 'Not found' });
+    await pool.query('INSERT INTO user_favorites (user_sub, app_id) VALUES ($1, $2)', [sub, appId]);
+    res.json({ favorite: true });
   } catch (err) {
     serverError(res, err);
   }

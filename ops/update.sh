@@ -112,53 +112,65 @@ else
 fi
 
 # ── 6/7 Deploy ────────────────────────────────────────────────────────────────
+# A failed "up" goes straight to the automatic rollback: the old containers may
+# still answer, and the health check below would then validate the old version.
 section "6/7 Deploy"
+DEPLOYED=1
 if sudo docker compose up -d; then
   ok "Deploy started"
 else
   err "Deploy failed"
+  DEPLOYED=0
 fi
-sudo docker rmi crispy-portal-patroni:rollback >/dev/null 2>&1 || true
 
 # ── 7/7 Wait for app to be healthy ───────────────────────────────────────────
 section "7/7 Health check"
-info "Waiting for /readyz (max 5 min)…"
 HEALTHY=0
-for i in $(seq 1 60); do
-  CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost/readyz" 2>/dev/null)
-  if [ "$CODE" = "200" ]; then
-    HEALTHY=1; break
-  fi
-  printf "  Attempt %d/60 (status=%s)…\r" "$i" "$CODE"
-  sleep 5
-done
-echo ""
+if [ "$DEPLOYED" -eq 1 ]; then
+  info "Waiting for /readyz (max 5 min)…"
+  for i in $(seq 1 60); do
+    CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost/readyz" 2>/dev/null)
+    if [ "$CODE" = "200" ]; then
+      HEALTHY=1; break
+    fi
+    printf "  Attempt %d/60 (status=%s)…\r" "$i" "$CODE"
+    sleep 5
+  done
+  echo ""
+fi
 
 if [ "$HEALTHY" -eq 1 ]; then
   ok "/readyz → 200 — application operational"
   if ! sh ops/smoke.sh http://localhost; then
     # The app answers but behaves wrongly: no automatic rollback (the new
-    # version may already have migrated the database). Keep the rollback image.
+    # version may already have migrated the database). Keep the rollback images.
     err "Smoke tests FAILED — the update is NOT validated"
     err "  Inspect:  sudo docker compose logs app"
-    err "  Rollback: sudo docker tag crispy-portal:rollback crispy-portal:latest && sudo docker compose up -d app"
+    err "  Rollback: sudo docker tag crispy-portal:rollback crispy-portal:latest && sudo docker tag crispy-portal-patroni:rollback crispy-portal-patroni:latest && sudo docker compose up -d"
     exit 1
   fi
   ok "Update complete"
-  sudo docker rmi crispy-portal:rollback 2>/dev/null || true
+  sudo docker rmi crispy-portal:rollback crispy-portal-patroni:rollback 2>/dev/null || true
 else
   # ── AUTOMATIC ROLLBACK ────────────────────────────────────────────────────
-  err "/readyz KO after 5 min — AUTOMATIC ROLLBACK"
+  # Both images built by this script go back: the application and the database
+  # (same PostgreSQL major version, so the data is read as before)
+  [ "$DEPLOYED" -eq 1 ] && err "/readyz KO after 5 min — AUTOMATIC ROLLBACK" || err "AUTOMATIC ROLLBACK"
   if sudo docker inspect crispy-portal:rollback >/dev/null 2>&1; then
     sudo docker tag crispy-portal:rollback crispy-portal:latest
-    sudo docker compose up -d app
-    sleep 10
-    CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost/readyz" 2>/dev/null)
-    if [ "$CODE" = "200" ]; then
+    sudo docker tag crispy-portal-patroni:rollback crispy-portal-patroni:latest 2>/dev/null || true
+    sudo docker compose up -d
+    RESTORED=0
+    for i in $(seq 1 24); do
+      CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "http://localhost/readyz" 2>/dev/null)
+      [ "$CODE" = "200" ] && { RESTORED=1; break; }
+      sleep 5
+    done
+    if [ "$RESTORED" -eq 1 ]; then
       ok "Rollback successful — previous version restored"
     else
       err "Rollback failed — manual intervention required"
-      err "  sudo docker compose logs app"
+      err "  sudo docker compose logs app patroni"
       err "  ops/restore.sh backups/pre-update/<latest dump>"
     fi
   else

@@ -15,6 +15,7 @@ const http = require('node:http');
 const fakeDb = {
   settings: { auth_mode: 'oidc' },
   apps: new Map(),        // id → { id, name, url, groups: [] }
+  favorites: new Set(),   // "sub:appId"
   getSetting: async (key) => fakeDb.settings[key] ?? null,
   getSettings: async (keys) => Object.fromEntries(keys.map((k) => [k, fakeDb.settings[k] ?? null])),
   pool: {
@@ -23,6 +24,11 @@ const fakeDb = {
         const app = fakeDb.apps.get(params[0]);
         return { rows: app ? [{ id: app.id, name: app.name, url: app.url }] : [] };
       }
+      if (/^SELECT 1 FROM user_favorites/.test(sql)) {
+        return { rows: fakeDb.favorites.has(`${params[0]}:${params[1]}`) ? [{}] : [] };
+      }
+      if (/^DELETE FROM user_favorites/.test(sql)) { fakeDb.favorites.delete(`${params[0]}:${params[1]}`); return { rows: [] }; }
+      if (/^INSERT INTO user_favorites/.test(sql)) { fakeDb.favorites.add(`${params[0]}:${params[1]}`); return { rows: [] }; }
       if (/FROM app_visibility WHERE app_id/.test(sql)) {
         const app = fakeDb.apps.get(params[0]);
         return { rows: (app?.groups || []).map((g) => ({ group_name: g })) };
@@ -161,4 +167,30 @@ test('SAML refuses to work without APP_BASE_URL (no address from the Host header
     assert.doesNotMatch(xml, /evil\.example/);
   });
   delete process.env.APP_BASE_URL;
+});
+
+test('favorites: a hidden tile cannot be added, but an old favorite can be removed', async () => {
+  const express = require('express');
+  const app = express();
+  let user = { sub: 'u1', groups: ['sales'] };
+  app.use((req, _res, next) => { req.session = { user }; next(); });
+  app.use('/api/favorites', require('../src/routes/favorites'));
+  const server = http.createServer(app);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}/api/favorites`;
+  try {
+    fakeDb.apps.set(1, { id: 1, name: 'Grafana', url: 'https://grafana', groups: ['ops'] });
+    let res = await fetch(`${base}/1`, { method: 'POST' });
+    assert.equal(res.status, 404);
+    assert.equal(fakeDb.favorites.has('u1:1'), false);
+
+    user = { sub: 'u1', groups: ['ops'] };
+    res = await fetch(`${base}/1`, { method: 'POST' });
+    assert.deepEqual(await res.json(), { favorite: true });
+
+    user = { sub: 'u1', groups: ['sales'] };   // removed from the group since
+    res = await fetch(`${base}/1`, { method: 'POST' });
+    assert.deepEqual(await res.json(), { favorite: false });
+    assert.equal(fakeDb.favorites.has('u1:1'), false);
+  } finally { server.close(); }
 });

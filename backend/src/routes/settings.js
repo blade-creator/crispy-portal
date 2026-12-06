@@ -9,6 +9,7 @@ const { log } = require('../lib/audit');
 const { serverError } = require('../lib/errors');
 const { resolveAllowed } = require('../lib/net-guard');
 const { parseIdpMetadata, MetadataError, MAX_BYTES } = require('../lib/saml-metadata');
+const { publicBaseUrl } = require('../lib/base-url');
 const { logoUpload, bgUpload, saveUpload } = require('../lib/upload');
 const sharp = require('sharp');
 
@@ -32,7 +33,7 @@ router.get('/', requireAdmin, async (req, res) => {
       result[key] = SENSITIVE_KEYS.has(key) ? (value ? '••••••••' : '') : value;
     }
     // The public address used for the SSO callbacks (null: SAML cannot work)
-    result._appBaseUrl = process.env.APP_BASE_URL ? process.env.APP_BASE_URL.replace(/\/+$/, '') : null;
+    result._appBaseUrl = publicBaseUrl();
     result._samlSigningWarning =
       result.saml_want_assertions_signed === '0'
         ? 'Warning: SAML assertion signature verification is disabled.'

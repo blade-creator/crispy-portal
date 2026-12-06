@@ -5,6 +5,7 @@ const { AuthProvider } = require('./provider');
 const { pool, getSettings } = require('../db');
 const { PgSamlCache } = require('../lib/saml-cache');
 const { UserError } = require('../lib/errors');
+const { publicBaseUrl } = require('../lib/base-url');
 
 const cacheProvider = new PgSamlCache(pool);
 
@@ -91,9 +92,9 @@ class SamlProvider extends AuthProvider {
   // APP_BASE_URL: the Host header is chosen by the client, and an address built
   // from it would end up in the request and in the metadata sent to the IdP.
   _callbackUrl(_req) {
-    const base = process.env.APP_BASE_URL;
+    const base = publicBaseUrl();
     if (!base) throw new UserError('SAML needs APP_BASE_URL in .env (the public address of the portal)', 503, 'saml_base_url');
-    return `${base.replace(/\/+$/, '')}/auth/saml/callback`;
+    return `${base}/auth/saml/callback`;
   }
 }
 

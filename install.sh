@@ -243,6 +243,13 @@ UNSAFE_HELP="see https://github.com/$REPO/blob/main/docs/updating.md#moving-the-
 # docker-compose.yml and .env), and again after each extraction.
 secure_folder() {
   chown -R 0:0 "$DIR" && chmod -R go-w "$DIR" || die "Cannot set the owner and permissions of $DIR"
+  # The files holding the secrets are readable by root only: .env and its
+  # copies, cluster.env, and the database backups (an older installation may
+  # have left them readable by everyone)
+  for _f in "$DIR/.env" "$DIR"/.env.bak.* "$DIR/cluster.env"; do
+    [ -f "$_f" ] && { chmod 600 "$_f" || die "Cannot protect $_f"; }
+  done
+  [ -d "$DIR/backups" ] && { chmod -R go-rwx "$DIR/backups" || die "Cannot protect $DIR/backups"; }
   if _bad=$(unsafe_folder "$(dirname "$DIR")"); then
     warn "$_bad can be changed by another account than root, which could then run commands as root through this installation."
     warn "Move the installation under a folder of root: $UNSAFE_HELP"

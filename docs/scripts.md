@@ -116,7 +116,8 @@ Checks, in order:
 1. System prerequisites (Docker, Docker Compose v2)
 2. Validity of `.env` (calls `check-env.sh`)
 3. Permissions: the folder and its files belong to root and only root can
-   change them, so do the parent folders, and `.env` is readable by root only
+   change them, so do the parent folders; `.env`, its copies and the backups
+   are readable by root only, and `cluster.env` was deleted
    (the scripts run as root: see
    [Commands are run with sudo](README.md#commands-are-run-with-sudo))
 4. State of each container (`etcd`, `patroni`, `haproxy`, `app`)

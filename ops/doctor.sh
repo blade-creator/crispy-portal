@@ -69,13 +69,19 @@ if BAD_PARENT=$(unsafe_folder "$(dirname "$(pwd -P)")"); then
 else
   ok "Parent folders owned and writable by root only"
 fi
-if [ -f .env ]; then
-  ENV_MODE=$(stat -c %a .env 2>/dev/null || true)
-  case "$ENV_MODE" in
-    600|400) ok ".env readable by its owner only" ;;
-    *) warn ".env can be read by other accounts (mode ${ENV_MODE}): it holds every secret"
-       hint "sudo chmod 600 $(pwd)/.env" ;;
-  esac
+# The files holding the secrets: .env and its copies, cluster.env, backups
+READABLE=$(find . -maxdepth 1 -type f \( -name .env -o -name '.env.bak.*' -o -name cluster.env \) -perm /077 -print 2>/dev/null
+           [ -d backups ] && find backups -perm /077 -print 2>/dev/null | head -n 3)
+if [ -n "$READABLE" ]; then
+  err "Files with secrets that other accounts can read:"
+  echo "$READABLE" | while IFS= read -r f; do hint "$f"; done
+  hint "sudo chmod 600 $(pwd)/.env* && sudo chmod -R go-rwx $(pwd)/backups"
+else
+  ok "Secrets (.env, backups) readable by root only"
+fi
+if [ -f cluster.env ]; then
+  warn "cluster.env is still here: it holds every secret, delete it once the 3 nodes have joined"
+  hint "sudo rm $(pwd)/cluster.env"
 fi
 
 # ── Docker containers ─────────────────────────────────────────────────────────

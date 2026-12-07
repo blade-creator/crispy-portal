@@ -30,11 +30,13 @@ The version shown by the application comes from `backend/package.json`
   the nightly backup or the update, and the release archive gave write access
   to the group. Now:
   - `install.sh` gives the folder to root at each installation and update,
-    with write access for root only, and refuses a new installation in a
-    folder whose parents another account can change;
+    with write access for root only, makes the files that hold secrets
+    (`.env` and its copies, `cluster.env`, the backups) readable by root only,
+    and refuses a new installation in a folder whose parents another account
+    can change;
   - `ops/install-cron.sh` refuses to schedule the backup in such a folder;
   - `ops/doctor.sh` checks it all (new **Permissions** section: owner of the
-    files, parent folders, `.env`);
+    files, parent folders, files with secrets, a `cluster.env` left behind);
   - the release archive no longer gives write access to the group.
 - `ops/install.sh init` showed a `scp cluster.env` command that an ordinary
   account cannot run (the file is readable by root only). It now shows a copy

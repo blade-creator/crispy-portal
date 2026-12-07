@@ -89,7 +89,8 @@ async function stats() {
     SELECT count(*)::bigint AS rows, min(ts) AS oldest,
            count(*) FILTER (WHERE ts > now() - interval '30 days')::bigint AS last30,
            pg_total_relation_size('audit_log') AS bytes,
-           pg_database_size(current_database()) AS db_bytes`);
+           pg_database_size(current_database()) AS db_bytes
+    FROM audit_log`);
   const base = {
     rows: Number(r.rows), bytes: Number(r.bytes), last30: Number(r.last30),
     oldest: r.oldest, days,

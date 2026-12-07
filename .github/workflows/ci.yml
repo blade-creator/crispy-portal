@@ -212,6 +212,13 @@ jobs:
           [ "$(psql_db "SELECT count(*) FROM audit_log WHERE action='ci.old'")" = "0" ]
           [ "$(psql_db "SELECT count(*) FROM audit_log WHERE action='ci.recent'")" = "1" ]
           [ "$(psql_db "SELECT count(*) FROM audit_log WHERE action='audit.purge'")" -ge 1 ]
+          # The figures of the Audit and System screens, on the real database
+          sudo docker compose exec -T app node -e "
+            require('./src/lib/audit-retention').stats().then((s) => {
+              console.log(JSON.stringify(s));
+              const ok = s.rows >= 1 && s.bytes > 0 && s.databaseBytes > 0 && s.days === 365 && s.oldest;
+              process.exit(ok ? 0 : 1);
+            }).catch((e) => { console.error(e); process.exit(1); });"
 
       # The application and HAProxy containers only get the variables they use
       # (docker-compose.yml); Patroni removes CREATEDB from the application

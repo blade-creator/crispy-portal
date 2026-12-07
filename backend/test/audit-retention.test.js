@@ -20,6 +20,8 @@ const fakeDb = {
     query: async (sql) => {
       if (/INSERT INTO audit_log/.test(sql)) { fakeDb.logged.push(sql); return { rows: [] }; }
       if (/count\(\*\)/.test(sql)) {
+        // Like PostgreSQL: the columns of the log need the table (1.14.0 forgot it)
+        if (!/FROM audit_log/.test(sql)) throw new Error('column "ts" does not exist');
         return { rows: [{ rows: '3000', oldest: new Date(Date.now() - 60 * 86_400_000), last30: '1500', bytes: '600000', db_bytes: '9000000' }] };
       }
       return { rows: [] };

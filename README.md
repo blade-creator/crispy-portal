@@ -146,7 +146,9 @@ two-step verification, then configure SSO.
 
 For three nodes, run the command on the first node and answer `3`, copy the
 generated `cluster.env` to the other two and run the command there, choosing
-"node 2 or 3": see [Cluster installation](docs/install-cluster.md). Without the
+"node 2 or 3": see [Cluster installation](docs/install-cluster.md). Every
+command is run with `sudo`: see
+[why](docs/README.md#commands-are-run-with-sudo). Without the
 script, the archive can still be installed by hand: see
 [Standalone installation](docs/install-standalone.md).
 

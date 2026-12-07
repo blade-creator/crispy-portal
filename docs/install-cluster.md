@@ -10,6 +10,7 @@ server, see [Standalone installation](install-standalone.md).
 - [Prerequisites on each node](#prerequisites-on-each-node)
 - [Ports between the nodes](#ports-between-the-nodes)
 - [Create the configuration](#create-the-configuration)
+  - [Copying cluster.env](#copying-clusterenv)
 - [Start the cluster](#start-the-cluster)
 - [If a first deployment fails](#if-a-first-deployment-fails)
 - [Check the cluster](#check-the-cluster)
@@ -83,19 +84,18 @@ sudo ss -tlnp | grep -E ':(80|443) ' || echo "ports 80 and 443 are free"
 Ports 3000, 5432, 8008, 2379 and 2380 must only be reachable by the nodes:
 Patroni and etcd act on the database for anyone who can reach them. Docker
 publishes these ports **around** `ufw` and the host's usual rules, so a host
-firewall does not protect them: use `ops/install.sh firewall` (see
+firewall does not protect them: use `sudo sh ops/install.sh firewall` (see
 [Firewall for the cluster ports](#firewall-for-the-cluster-ports)).
 
 ## Create the configuration
 
 **With one command** (recommended): on node 1, run
 `curl -fsSL https://crispyportal.com/install.sh | sudo sh`, answer "1" (first
-node), then `3` to the number of nodes. Copy the `cluster.env` it creates (in
-the installation folder, `/opt/crispy-portal/crispy/` by default; the script
-shows the `scp` commands) to nodes 2 and 3, for example into `/root/`, then
-run the same command there and answer "2" (node 2 or 3), or pass the file
-directly:
-`curl -fsSL https://crispyportal.com/install.sh | sudo sh -s -- --join /root/cluster.env`.
+node), then `3` to the number of nodes. It creates `cluster.env` in the
+installation folder (`/opt/crispy-portal/crispy/` by default), then shows the
+commands to copy it (see [Copying cluster.env](#copying-clusterenv)). On nodes
+2 and 3, run:
+`curl -fsSL https://crispyportal.com/install.sh | sudo sh -s -- --join ~/cluster.env`.
 The script then starts each node and offers the virtual IP and the firewall.
 Details: [Installation with one command](install-standalone.md#installation-with-one-command-recommended).
 
@@ -104,29 +104,40 @@ Details: [Installation with one command](install-standalone.md#installation-with
 **On node 1:**
 
 ```bash
-sh ops/install.sh init     # answer "3" to the number of nodes
-scp cluster.env <user>@<IP2>:<path>/crispy/
-scp cluster.env <user>@<IP3>:<path>/crispy/
+sudo sh ops/install.sh init     # answer "3" to the number of nodes
 ```
 
 The assistant asks once for the names, the addresses, the administrator account
 and the entry point (virtual IP or external load balancer). It generates the
 secrets and builds the etcd lists.
 
-**On nodes 2 and 3:**
+**On nodes 2 and 3**, once `cluster.env` is copied (next section):
 
 ```bash
-sh ops/install.sh join cluster.env   # recognises the node by its address
+sudo sh ops/install.sh join ~/cluster.env   # recognises the node by its address
 ```
 
-> 🔒 `cluster.env` contains every secret: transfer it over a secure channel, then
-> **delete it on the 3 nodes**. Each `.env` is then sufficient.
+### Copying cluster.env
+
+`cluster.env` contains every secret, and only root can read it. On node 1, make
+a copy that only your account can read, send it, then delete every copy:
+
+```bash
+(umask 077; sudo cat cluster.env > ~/cluster.env)   # from the installation folder
+scp ~/cluster.env <user>@<IP2>:
+scp ~/cluster.env <user>@<IP3>:
+rm ~/cluster.env
+```
+
+> 🔒 Once nodes 2 and 3 have joined, **delete every copy**: `rm ~/cluster.env`
+> on nodes 2 and 3, and `sudo rm cluster.env` in the installation folder of
+> node 1. Each `.env` is then sufficient.
 
 **Manual configuration**: only `NODE_NAME`, `NODE_IP`, `VRRP_PRIORITY`
 (101, 100, 99) and `VRRP_INTERFACE` differ from one node to another. All other
 variables are **identical on the 3 nodes** (see `.env.example` and the variables
 of the [standalone installation](install-standalone.md#env-variables)). Check
-with `sh ops/check-env.sh .env`.
+with `sudo sh ops/check-env.sh .env`.
 
 > `SESSION_SECRET` and `APP_SECRET_KEY` must be **identical on the 3 nodes** and
 > never change.
@@ -141,7 +152,7 @@ with `sh ops/check-env.sh .env`.
 
 ```bash
 # On each node, in any order
-sh ops/install.sh start
+sudo sh ops/install.sh start
 ```
 
 The nodes can be started **at any time**: each service waits for the others by
@@ -150,7 +161,7 @@ third one then joins.
 
 `start` checks the node (ports, `.env`, network, leftover data), starts it, then
 shows what is missing for each node. `Ctrl-C` does not stop the stack;
-`sh ops/install.sh status` shows the state again at any time.
+`sudo sh ops/install.sh status` shows the state again at any time.
 
 What happens automatically:
 
@@ -185,11 +196,11 @@ sudo docker volume ls | grep -E '_(etcd|pg)_data'      # must show nothing
 **Step 2 — on every node**, fix and then check `.env`:
 
 ```bash
-nano .env
-sh ops/check-env.sh .env
+sudo nano .env
+sudo sh ops/check-env.sh .env
 
 # In a cluster: this fingerprint must be IDENTICAL on the 3 nodes
-grep -vE '^(NODE_NAME|NODE_IP|VRRP_PRIORITY|VRRP_INTERFACE)=|^[[:space:]]*(#|$)' .env | sort | sha256sum
+sudo grep -vE '^(NODE_NAME|NODE_IP|VRRP_PRIORITY|VRRP_INTERFACE)=|^[[:space:]]*(#|$)' .env | sort | sha256sum
 ```
 
 **Step 3** — once steps 1 and 2 are done everywhere, restart the nodes (in any
@@ -209,7 +220,7 @@ sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list      # 1 Le
 > 🛑 **Only for an installation that holds no data yet.**
 > `down -v` **permanently deletes the database** (tiles, SSO configuration, logos,
 > audit). Never use it to troubleshoot a cluster already in service: in that case,
-> back up (`ops/backup.sh`) and follow [Troubleshooting](troubleshooting.md).
+> back up (`sudo sh ops/backup.sh`) and follow [Troubleshooting](troubleshooting.md).
 
 ## Check the cluster
 
@@ -237,8 +248,8 @@ Two options:
 - **keepalived on the nodes**, configured by the assistant, on each of the 3:
 
 ```bash
-sh ops/install.sh vip              # shows the configuration and asks for confirmation
-sh ops/install.sh vip --print-only # runs nothing: manual method
+sudo sh ops/install.sh vip              # shows the configuration and asks for confirmation
+sudo sh ops/install.sh vip --print-only # runs nothing: manual method
 ```
 
 Only after confirmation, with `sudo`, the assistant installs `keepalived` and
@@ -279,7 +290,7 @@ ip -br a show <interface>
 On **each of the 3 nodes**, once the cluster is running:
 
 ```bash
-sh ops/install.sh firewall           # shows the allowed addresses, asks for confirmation
+sudo sh ops/install.sh firewall           # shows the allowed addresses, asks for confirmation
 sudo /usr/local/sbin/crispy-firewall status   # packet counters of the rules
 ```
 
@@ -293,7 +304,7 @@ live in Docker's `DOCKER-USER` chain (the only one Docker does not bypass); a
 Run the command again on every node after changing `NODEx_IP`, `VIP_IP` or
 `FIREWALL_ALLOW`: the new rules replace the old ones in place, without a moment
 where the ports are open. An update with `install.sh` does it on each node by
-itself. To remove everything: `sh ops/install.sh firewall --remove`.
+itself. To remove everything: `sudo sh ops/install.sh firewall --remove`.
 
 > Commands such as `curl http://<NODE_IP>:8008/health` in this documentation must
 > then be run from a node, or from an address in `FIREWALL_ALLOW`.
@@ -326,6 +337,6 @@ sudo docker compose start patroni              # on node2
 ## Next steps
 
 - Your own certificate: [HTTPS](https.md).
-- Daily backups: `sudo ops/install-cron.sh` on one node (see
+- Daily backups: `sudo sh ops/install-cron.sh` on one node (see
   [Backup and restore](backup-restore.md)).
 - Installing a new version later: [Updating a cluster](updating.md#updating-a-cluster).

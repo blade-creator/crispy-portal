@@ -24,8 +24,22 @@ The version shown by the application comes from `backend/package.json`
   last backup and its last vulnerability scan: the **System** screen showed
   them until the next backup and scan. The export no longer carries them, and
   an import ignores them in older files.
+- The release archive gave write access to the group on its files, and
+  `install.sh` kept it. The scripts run as root: only root may change them.
+  The archive and `install.sh` now leave the folder writable by its owner only,
+  and `ops/doctor.sh` checks it (new **Permissions** section: folder and
+  `.env`).
+- `ops/install.sh init` showed a `scp cluster.env` command that an ordinary
+  account cannot run (the file is readable by root only). It now shows a copy
+  that works, readable by your account only, and how to delete every copy.
 
 ### Documentation
+- **One rule for every command: `sudo`** (`sudo sh ops/<script>.sh`,
+  `sudo docker …`, `curl … | sudo sh`). The documentation used three forms,
+  and the commands without `sudo` failed on an installation made with
+  `install.sh`, which belongs to root. Why, and what keeps it safe:
+  [Commands are run with sudo](docs/README.md#commands-are-run-with-sudo). The
+  messages of the scripts follow the same rule.
 - Reviewed against the code. New: the optional `.env` variables
   (`SESSION_MAX_AGE_HOURS`, node names) and those not to change; the addresses
   the builds download from; a portal name behind a DNS host proxy (Cloudflare);
@@ -36,6 +50,12 @@ The version shown by the application comes from `backend/package.json`
   retention, lock policy of the local accounts), the audit events listed, the
   ports published between the nodes, and a few screen labels.
 - Removed: the etcd 3.5 → 3.6 upgrade, which no published version needs.
+
+### To do after the update
+- From now on, run the scripts with `sudo`: `sudo sh ops/doctor.sh`.
+- **Installation from the archive, by hand**: if `sudo sh ops/doctor.sh` warns in
+  its **Permissions** section, run the command it shows
+  (`sudo chmod -R go-w <folder>`). An update with `install.sh` does it by itself.
 
 ## 1.14.1 — 2026-12-07
 

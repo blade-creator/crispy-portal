@@ -215,6 +215,9 @@ download() {
 extract() {
   mkdir -p "$DIR" || die "Cannot create $DIR"
   tar xzf "$PARENT/$ARCHIVE" -C "$DIR" --strip-components=1 || die "Extraction failed"
+  # The scripts of the folder are run as root (sudo, cron): nobody else may
+  # change them. Archives before 1.14.2 gave write access to the group.
+  chmod -R go-w "$DIR" || die "Cannot set the permissions of $DIR"
   # HAProxy runs unprivileged: its mounted files must be readable by everyone
   chmod a+r "$DIR/ha/haproxy.cfg" "$DIR/ha/haproxy-entrypoint.sh"
   ok "Files of $VERSION in $DIR"
@@ -256,9 +259,9 @@ new_installation() {
   run_tty sh ops/install.sh start; _rc=$?
   case "$_rc" in
     0) ;;
-    2) [ "$CLUSTER" -eq 1 ] || die "The server did not become ready: sh ops/doctor.sh in $DIR"
+    2) [ "$CLUSTER" -eq 1 ] || die "The server did not become ready: sudo sh ops/doctor.sh in $DIR"
        warn "The cluster is not complete yet: the nodes join by themselves once started." ;;
-    *) die "Start failed (see above). Once fixed: cd $DIR && sh ops/install.sh start" ;;
+    *) die "Start failed (see above). Once fixed: cd $DIR && sudo sh ops/install.sh start" ;;
   esac
   if [ "$CLUSTER" -eq 1 ]; then
     if [ -n "$(env_get VIP_IP)" ]; then
@@ -268,14 +271,14 @@ new_installation() {
   fi
   if [ "$_rc" -eq 2 ]; then
     section "Installed, cluster not complete"
-    info "Install and start the other nodes, then check:  cd $DIR && sh ops/install.sh status"
-    info "If a started node stays missing, check the ports between the nodes:  sh ops/doctor.sh"
+    info "Install and start the other nodes, then check:  cd $DIR && sudo sh ops/install.sh status"
+    info "If a started node stays missing, check the ports between the nodes:  sudo sh ops/doctor.sh"
     info "Folder: $DIR (recorded in $CONF)"
     exit 2
   fi
   section "Done"
   info "Folder: $DIR (recorded in $CONF)"
-  info "Diagnosis at any time:  cd $DIR && sh ops/doctor.sh"
+  info "Diagnosis at any time:  cd $DIR && sudo sh ops/doctor.sh"
   info "Update later: run the same command again."
 }
 
@@ -291,7 +294,7 @@ restore_point() {
   # Resuming an unfinished update: the folder and the images may already be
   # the new ones, so the restore point made by the first attempt is kept
   if [ -f "$DIR/$MARKER_NAME" ]; then
-    [ -f "$PARENT/$_name" ] || die "The restore point of the first attempt ($PARENT/$_name) is missing: go back by hand from a backup (ops/restore.sh), or remove $DIR/$MARKER_NAME to start over"
+    [ -f "$PARENT/$_name" ] || die "The restore point of the first attempt ($PARENT/$_name) is missing: go back by hand from a backup (sudo sh ops/restore.sh), or remove $DIR/$MARKER_NAME to start over"
     ok "Restore point of the first attempt kept: $PARENT/$_name and images tagged :previous"
     return 0
   fi

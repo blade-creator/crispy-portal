@@ -1,9 +1,9 @@
 # `ops/` script reference
 
 All scripts are run from the project root directory (where `docker-compose.yml`
-is), with `sh ops/<script>.sh` or `ops/<script>.sh`. They print coloured output
-with ✅ / ✘ and return 0 (OK) or 1 (error). The ones that need Docker ask for
-`sudo` themselves.
+is), with `sudo sh ops/<script>.sh` (see
+[Commands are run with sudo](README.md#commands-are-run-with-sudo)). They print
+coloured output with ✅ / ✘ and return 0 (OK) or 1 (error).
 
 | Script | In one line | Typical use |
 |---|---|---|
@@ -54,13 +54,13 @@ and [Updating with one command](updating.md#updating-with-one-command-recommende
 ## `ops/install.sh` — Installation assistant
 
 ```bash
-ops/install.sh init               # node 1: questions, secrets, .env (+ cluster.env)
-ops/install.sh join cluster.env   # nodes 2 and 3: creates their .env
-ops/install.sh check              # pre-start checks
-ops/install.sh start              # starts and follows the startup
-ops/install.sh status             # state of each node
-ops/install.sh vip [--print-only] # virtual IP (keepalived), after confirmation
-ops/install.sh firewall [--remove|--yes] # reserve the cluster ports to the nodes
+sudo sh ops/install.sh init               # node 1: questions, secrets, .env (+ cluster.env)
+sudo sh ops/install.sh join ~/cluster.env # nodes 2 and 3: creates their .env
+sudo sh ops/install.sh check              # pre-start checks
+sudo sh ops/install.sh start              # starts and follows the startup
+sudo sh ops/install.sh status             # state of each node
+sudo sh ops/install.sh vip [--print-only] # virtual IP (keepalived), after confirmation
+sudo sh ops/install.sh firewall [--remove|--yes] # reserve the cluster ports to the nodes
 ```
 
 - `init` asks for the number of nodes, the names, the addresses, the
@@ -86,8 +86,8 @@ ops/install.sh firewall [--remove|--yes] # reserve the cluster ports to the node
 `.env`.
 
 ```bash
-ops/check-env.sh                  # checks .env in the current directory
-ops/check-env.sh /path/to/.env    # checks a specific file
+sudo sh ops/check-env.sh                  # checks .env in the current directory
+sudo sh ops/check-env.sh /path/to/.env    # checks a specific file
 ```
 
 Checks performed:
@@ -109,7 +109,7 @@ Returns 0 even with warnings, 1 if there are blocking errors.
 **When to use it:** the first thing to do when facing an unknown problem.
 
 ```bash
-ops/doctor.sh
+sudo sh ops/doctor.sh
 ```
 
 Checks, in order:
@@ -133,7 +133,7 @@ Checks, in order:
 
 In a cluster, a **Cluster network** section also checks what runs on the server
 itself, outside Docker:
-- the firewall (`ops/install.sh firewall`): a warning when it is missing, since
+- the firewall (`sudo sh ops/install.sh firewall`): a warning when it is missing, since
   etcd (no password), Patroni and PostgreSQL are then reachable from the whole
   network;
 - when the virtual IP is managed on the nodes (`VIP_IP` in `.env`): keepalived
@@ -153,8 +153,8 @@ least one error is detected.
 correctly. Called automatically by `update.sh` and by the continuous integration.
 
 ```bash
-ops/smoke.sh                        # tests http://localhost
-ops/smoke.sh http://192.168.1.11    # tests a specific host
+sudo sh ops/smoke.sh                        # tests http://localhost
+sudo sh ops/smoke.sh http://192.168.1.11    # tests a specific host
 ```
 
 Tests performed:
@@ -174,11 +174,11 @@ Returns 0 if all tests pass, 1 otherwise.
 forgotten password, locked account, HTTPS redirect that locks everyone out).
 
 ```bash
-ops/admin.sh list                        # accounts, verification, locks
-ops/admin.sh unlock admin@example.com    # after too many failed attempts
-ops/admin.sh reset-otp admin@example.com # new QR code at next sign-in
-ops/admin.sh reset-password admin@example.com   # prints a temporary password
-ops/admin.sh https-redirect off          # HTTP again (redirect and HSTS off)
+sudo sh ops/admin.sh list                        # accounts, verification, locks
+sudo sh ops/admin.sh unlock admin@example.com    # after too many failed attempts
+sudo sh ops/admin.sh reset-otp admin@example.com # new QR code at next sign-in
+sudo sh ops/admin.sh reset-password admin@example.com   # prints a temporary password
+sudo sh ops/admin.sh https-redirect off          # HTTP again (redirect and HSTS off)
 ```
 
 Runs from any node and is recorded in the audit log (user `server-cli`).
@@ -191,8 +191,8 @@ Runs from any node and is recorded in the audit log (user `server-cli`).
 `install-cron.sh`.
 
 ```bash
-ops/backup.sh                        # dump into ./backups/, kept 30 days
-ops/backup.sh /mnt/nas/backups 60    # custom destination and retention
+sudo sh ops/backup.sh                        # dump into ./backups/, kept 30 days
+sudo sh ops/backup.sh /mnt/nas/backups 60    # custom destination and retention
 ```
 
 What the script does:
@@ -219,8 +219,8 @@ Name of the produced file: `backup_dashboard_YYYYMMDD_HHMMSS.sql.gz`
 **When to use it:** once, after installation, to automate daily backups.
 
 ```bash
-sudo ops/install-cron.sh         # backup at 02:00 every night
-sudo ops/install-cron.sh 03 30   # backup at 03:30
+sudo sh ops/install-cron.sh         # backup at 02:00 every night
+sudo sh ops/install-cron.sh 03 30   # backup at 03:30
 ```
 
 Installs an entry in **root**'s crontab (cron execution does not depend on the
@@ -238,8 +238,8 @@ sudo crontab -l | grep -v 'ops/backup.sh' | sudo crontab -   # uninstall
 **When to use it:** after data loss (restore), or to check a backup (`--test`).
 
 ```bash
-ops/restore.sh --test backups/backup_dashboard_20261128_020000.sql.gz   # no risk
-ops/restore.sh backups/backup_dashboard_20261128_020000.sql.gz          # destructive
+sudo sh ops/restore.sh --test backups/backup_dashboard_20261128_020000.sql.gz   # no risk
+sudo sh ops/restore.sh backups/backup_dashboard_20261128_020000.sql.gz          # destructive
 ```
 
 > ⚠ **Without `--test`, destructive** — replaces all current data, on every node.
@@ -267,8 +267,8 @@ takes the processor for minutes, and its result is shared by all nodes. On the
 node that holds it, the script warns and asks for confirmation.
 
 ```bash
-ops/scan.sh                 # scan + report, returns 0 even if CVEs are found
-ops/scan.sh --fail-on-high  # returns 1 on HIGH/CRITICAL (used by update.sh)
+sudo sh ops/scan.sh                 # scan + report, returns 0 even if CVEs are found
+sudo sh ops/scan.sh --fail-on-high  # returns 1 on HIGH/CRITICAL (used by update.sh)
 # In both cases: returns 2 if the scan is incomplete
 ```
 
@@ -307,9 +307,9 @@ What to do about a result: [Security alerts](updating.md#security-alerts-cve).
 [Updating a cluster](updating.md#updating-a-cluster).
 
 ```bash
-ops/update.sh               # full pipeline with interactive confirmation
-ops/update.sh --skip-scan   # skips the CVE scan (faster)
-ops/update.sh --yes         # non-interactive (CI/CD), continues even with CVEs
+sudo sh ops/update.sh               # full pipeline with interactive confirmation
+sudo sh ops/update.sh --skip-scan   # skips the CVE scan (faster)
+sudo sh ops/update.sh --yes         # non-interactive (CI/CD), continues even with CVEs
 ```
 
 Pipeline:

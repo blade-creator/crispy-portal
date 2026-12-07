@@ -21,7 +21,7 @@ warn() { printf "${YELLOW}⚠  %s${NC}\n" "$1"; }
 info() { printf "${CYAN}   %s${NC}\n" "$1"; }
 
 usage() {
-  echo "Usage: ops/restore.sh [--test] <file.sql.gz>"
+  echo "Usage: sudo sh ops/restore.sh [--test] <file.sql.gz>"
   echo ""
   echo "Available backups:"
   ls -1t backups/*.sql.gz backups/*/*.sql.gz 2>/dev/null | sed 's/^/  /' || echo "  (none)"
@@ -40,7 +40,7 @@ DB="dashboard"
 DB_OWNER="dashboard"
 
 echo "SELECT 1;" | db_super postgres >/dev/null 2>&1 \
-  || err "Cannot reach the primary database — is the stack running? (ops/doctor.sh)"
+  || err "Cannot reach the primary database — is the stack running? (sudo sh ops/doctor.sh)"
 
 # load_dump DATABASE: restores the dump into an empty database, in a single
 # transaction: on error nothing is kept. The last error lines are shown.
@@ -91,7 +91,7 @@ echo ""
 warn "All current data in ${DB} will be REPLACED, on every node."
 info "Cluster (recommended): stop the app on the OTHER nodes first — sudo docker compose stop app —"
 info "otherwise their users get errors for the few seconds of the restore."
-info "Tip: check the dump first with  ops/restore.sh --test ${DUMP_FILE}"
+info "Tip: check the dump first with  sudo sh ops/restore.sh --test ${DUMP_FILE}"
 echo ""
 printf "Confirm restore? [yes/NO]: "
 read -r CONFIRM
@@ -115,7 +115,7 @@ info "Restoring $(basename "$DUMP_FILE")…"
 if load_dump "$DB"; then
   ok "Data restored"
 else
-  err "Restore FAILED — the database is empty. Restore the safety backup: ops/restore.sh ${SAFETY}"
+  err "Restore FAILED — the database is empty. Restore the safety backup: sudo sh ops/restore.sh ${SAFETY}"
 fi
 
 info "Restarting the app…"

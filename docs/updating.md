@@ -52,7 +52,7 @@ puts the new files in place, then runs `ops/update.sh` (next section).
    files in place, backs up the database (read from the leader), builds,
    restarts;
 4. waits until the node is back in the cluster;
-5. on a node with the firewall (`ops/install.sh firewall`), applies again the
+5. on a node with the firewall (`sudo sh ops/install.sh firewall`), applies again the
    rules of the new version, with the same allowed addresses: the rules are
    replaced in place, the ports are never open meanwhile;
 6. says which nodes are left.
@@ -65,7 +65,7 @@ So: run it on one replica, then the other, then the leader. A node already on
 the version says so and only applies its firewall again (if it has one). If a step fails, the script stops and
 prints the commands to go back (same as [Rollback](#rollback)).
 
-> After updating every node, check with `sh ops/doctor.sh` and the **System**
+> After updating every node, check with `sudo sh ops/doctor.sh` and the **System**
 > screen. The firewall of each node is already up to date (step 5).
 
 ## Updating a standalone installation
@@ -73,7 +73,7 @@ prints the commands to go back (same as [Rollback](#rollback)).
 By hand, from the folder of the installation, once the new files are in place:
 
 ```bash
-sudo ops/update.sh
+sudo sh ops/update.sh
 ```
 
 This script:
@@ -155,7 +155,7 @@ Keep the archives of previous versions.
 *The leader, in `crispy/`.*
 
 ```bash
-sh ops/backup.sh
+sudo sh ops/backup.sh
 ```
 Also export the configuration from the web interface (**Backup** screen).
 
@@ -166,7 +166,7 @@ Also export the configuration from the web interface (**Backup** screen).
 **a. Restore point** — from the parent folder (the archive contains secrets):
 
 ```bash
-(umask 077; tar czf before-update.tar.gz crispy)
+sudo sh -c 'umask 077; tar czf before-update.tar.gz crispy'
 sudo docker tag crispy-portal:latest crispy-portal:previous
 sudo docker tag crispy-portal-patroni:latest crispy-portal-patroni:previous
 ```
@@ -175,10 +175,10 @@ sudo docker tag crispy-portal-patroni:latest crispy-portal-patroni:previous
 kept):
 
 ```bash
-tar xzf crispy-portal-X.Y.Z.tar.gz        # replace X.Y.Z
+sudo tar xzf crispy-portal-X.Y.Z.tar.gz   # replace X.Y.Z
 cd crispy
-chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh   # HAProxy runs unprivileged
-sh ops/check-env.sh .env
+sudo chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh   # HAProxy runs unprivileged
+sudo sh ops/check-env.sh .env
 sudo docker compose ps
 ```
 
@@ -198,7 +198,7 @@ sudo docker compose up -d
 **d. Check before moving to the next node** — on the updated node:
 
 ```bash
-sh ops/install.sh status
+sudo sh ops/install.sh status
 sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
 ```
 ⏳ **Wait a little before concluding.** After the restart, the node needs some time
@@ -223,7 +223,7 @@ Check with `list`, then perform step 7 on the former leader.
 
 ### Step 8 — Check everything
 
-- `sh ops/smoke.sh http://<VIP_IP>`;
+- `sudo sh ops/smoke.sh http://<VIP_IP>`;
 - **Cluster** card of the **System** screen: "Operational";
 - sign in, display and edit a tile.
 
@@ -231,7 +231,7 @@ Check with `list`, then perform step 7 on the former leader.
 hold the virtual IP** (`ip -br a | grep <VIP_IP>` shows which one does):
 
 ```bash
-sh ops/scan.sh
+sudo sh ops/scan.sh
 ```
 
 One node is enough: the result appears in the **System** screen of every node.
@@ -245,7 +245,7 @@ virtual IP, the portal would slow down and keepalived could move the virtual IP
 
 ```bash
 cd crispy && sudo docker compose down              # WITHOUT -v
-cd .. && tar xzf before-update.tar.gz              # restores the previous folder
+cd .. && sudo tar xzf before-update.tar.gz         # restores the previous folder
 sudo docker tag crispy-portal:previous crispy-portal:latest
 sudo docker tag crispy-portal-patroni:previous crispy-portal-patroni:latest
 cd crispy && sudo docker compose up -d             # without --build
@@ -263,7 +263,7 @@ existed. Do it once, **after** the 3 nodes have been updated.
    `VRRP_AUTH_PASS=…` line to the `.env` of the 3 nodes.
 2. On the **two nodes that do not hold** the virtual IP:
    `sudo systemctl stop keepalived`.
-3. On the node that holds it: `sh ops/install.sh vip` (short interruption of the
+3. On the node that holds it: `sudo sh ops/install.sh vip` (short interruption of the
    IP).
 4. Then run the same command on the other two.
 5. Check that **only one** node holds the IP: `ip -br a show <interface>`.
@@ -276,7 +276,7 @@ the same one, several of them may hold the IP.
 ### Scan for vulnerabilities
 
 ```bash
-ops/scan.sh
+sudo sh ops/scan.sh
 # Output: prioritised list of HIGH/CRITICAL CVEs for exactly what is deployed
 ```
 

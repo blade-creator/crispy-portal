@@ -50,7 +50,7 @@ not been measured yet: take the recommended 4 GB for production.
 The vulnerability scan (`ops/scan.sh`) and the image build of an update load
 the server for several minutes. In a cluster:
 
-- run `ops/scan.sh` on a node that **does not hold the virtual IP**: the scan
+- run `sudo sh ops/scan.sh` on a node that **does not hold the virtual IP**: the scan
   result is shared by all nodes, one node is enough. The script warns when it
   runs on the node that holds it;
 - the update builds the images on each node (`docker compose build`, see

@@ -32,7 +32,7 @@ curl -fsSL https://get.docker.com | sudo sh
 
 `curl` and `iproute2` must be present on the host (used by `ops/install.sh`).
 Docker commands are run with `sudo` (see
-[Docker without the docker group](README.md#docker-without-the-docker-group)).
+[Commands are run with sudo](README.md#commands-are-run-with-sudo)).
 
 ## Installation with one command (recommended)
 
@@ -85,9 +85,9 @@ Download `crispy-portal-X.Y.Z.tar.gz` and its `.sha256` file from the
 
 ```bash
 sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256   # must print "OK"
-tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy
-sh ops/install.sh init     # answer "1" to the number of nodes
-sh ops/install.sh start    # checks, starts, then follows the startup
+sudo tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy
+sudo sh ops/install.sh init     # answer "1" to the number of nodes
+sudo sh ops/install.sh start    # checks, starts, then follows the startup
 ```
 
 `init` generates the secrets and passwords and writes `.env`. Docker commands ask
@@ -98,7 +98,7 @@ The application is then available at **`http://<VM-IP>`** and
 [HTTPS](https.md)).
 
 **Manual installation** (without the assistant): `cp .env.example .env`, fill in
-the variables (next section), run `sh ops/check-env.sh .env`, then
+the variables (next section), run `sudo sh ops/check-env.sh .env`, then
 `sudo docker compose up -d --build`.
 
 ## `.env` variables
@@ -169,7 +169,7 @@ openssl rand -hex 32   # one value for SESSION_SECRET, another for APP_SECRET_KE
 
 > **Changing `.env` later.** The containers read `.env` only when they are
 > created: after a change, run `sudo docker compose up -d --force-recreate app`.
-> A `restart` keeps the old values. `sh ops/doctor.sh` warns when the running
+> A `restart` keeps the old values. `sudo sh ops/doctor.sh` warns when the running
 > `APP_BASE_URL` differs from the file.
 
 > ⚠ **If the deployment fails**, erase the data before trying again: see
@@ -195,5 +195,5 @@ synchronised (NTP).
 ## Next steps
 
 - Your own certificate: [HTTPS](https.md).
-- Daily backups: `sudo ops/install-cron.sh` (see [Backup and restore](backup-restore.md)).
+- Daily backups: `sudo sh ops/install-cron.sh` (see [Backup and restore](backup-restore.md)).
 - Installing a new version later: [Updating](updating.md).

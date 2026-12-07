@@ -21,7 +21,7 @@ Version history and upgrade notes: [CHANGELOG.md](../CHANGELOG.md).
 - [How it works](#how-it-works)
   - [Two modes](#two-modes)
   - [Getting the files onto the servers](#getting-the-files-onto-the-servers)
-  - [Docker without the `docker` group](#docker-without-the-docker-group)
+  - [Commands are run with `sudo`](#commands-are-run-with-sudo)
 
 ---
 
@@ -83,15 +83,35 @@ files to each server (they may be on a separate network), then:
 
 ```bash
 sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256   # must print "OK"
-tar xzf crispy-portal-X.Y.Z.tar.gz
+sudo tar xzf crispy-portal-X.Y.Z.tar.gz
 cd crispy
 ```
 
 All commands in this documentation are run from that `crispy/` folder, unless
 stated otherwise.
 
-### Docker without the `docker` group
+### Commands are run with `sudo`
 
-The user is **not** added to the `docker` group: being a member is equivalent to
-having root access on the machine. Docker commands are therefore prefixed with
-`sudo` throughout this documentation.
+Every command of this documentation that touches the installation is run with
+`sudo`: `sudo sh ops/<script>.sh`, `sudo docker compose …`, `sudo tar …`. The
+same commands then work for everyone, whatever the account and the way the
+portal was installed.
+
+Why:
+- **The installation belongs to root.** `install.sh` installs it as root, and
+  the `.env` file, which holds every secret, can only be read by root (mode
+  `600`). An ordinary account can neither read it nor write the backups.
+- **The scripts already run as root** when the update, the nightly backup
+  (root's crontab) and `install.sh` start them.
+- **No `docker` group.** Being a member of the `docker` group is equivalent to
+  having root access on the machine, without the password and the trace that
+  `sudo` gives. The user is therefore not added to it.
+
+What keeps it safe: since the scripts run as root, nobody else may change them.
+The installation folder is writable by its owner (root) only, and `.env` is
+readable by root only. `install.sh` sets these permissions at each installation
+and update, and `sudo sh ops/doctor.sh` checks them (section **Permissions**).
+Do not give write access to the folder to another account or group.
+
+`sudo` must be installed, also when you work as root (`apt-get install sudo` on
+a minimal Debian): the scripts use it for Docker.

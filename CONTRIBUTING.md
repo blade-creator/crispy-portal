@@ -35,7 +35,7 @@ Open an issue with:
 2. Create a branch: `git checkout -b fix/describe-the-fix`
 3. Make your changes
 4. Run the unit tests: `cd backend && node --test test/*.test.js` (no database
-   needed), then the smoke tests on a running stack: `ops/smoke.sh http://localhost`
+   needed), then the smoke tests on a running stack: `sudo sh ops/smoke.sh http://localhost`
 5. Open a pull request with a clear description
 
 ### Running locally (dev mode)

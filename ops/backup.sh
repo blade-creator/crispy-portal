@@ -12,8 +12,8 @@ cd "$PROJECT_DIR"
 . "$PROJECT_DIR/ops/lib-db.sh"
 
 case "${1:-}" in
-  -*) echo "ops/backup.sh takes no option: ops/backup.sh [directory] [retention days]"
-      echo "To check a backup: ops/restore.sh --test <file.sql.gz>"
+  -*) echo "sudo sh ops/backup.sh takes no option: sudo sh ops/backup.sh [directory] [retention days]"
+      echo "To check a backup: sudo sh ops/restore.sh --test <file.sql.gz>"
       exit 1 ;;
 esac
 
@@ -102,4 +102,4 @@ ls -lh "${BACKUP_DIR}/backup_${DB}_"*.sql.gz 2>/dev/null | awk '{print "  " $NF 
 echo ""
 ok "Backup complete: ${BACKUP_DIR}/${FILENAME}"
 echo ""
-echo "To restore: ops/restore.sh ${BACKUP_DIR}/${FILENAME}"
+echo "To restore: sudo sh ops/restore.sh ${BACKUP_DIR}/${FILENAME}"

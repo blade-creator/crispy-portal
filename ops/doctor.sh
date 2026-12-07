@@ -43,6 +43,27 @@ else
   hint "cp .env.example .env && nano .env"
 fi
 
+# ── Permissions ───────────────────────────────────────────────────────────────
+# The scripts of this folder run as root (sudo, cron, install.sh): a file that
+# another account can change would let that account run commands as root.
+section "Permissions"
+WRITABLE=$(find . -path ./backups -prune -o \( -type f -o -type d \) -perm /022 -print 2>/dev/null | head -n 5)
+if [ -n "$WRITABLE" ]; then
+  warn "Files that other accounts can change (the scripts run as root):"
+  echo "$WRITABLE" | while IFS= read -r f; do hint "$f"; done
+  hint "sudo chmod -R go-w $(pwd)"
+else
+  ok "Folder writable by its owner only"
+fi
+if [ -f .env ]; then
+  ENV_MODE=$(stat -c %a .env 2>/dev/null || true)
+  case "$ENV_MODE" in
+    600|400) ok ".env readable by its owner only" ;;
+    *) warn ".env can be read by other accounts (mode ${ENV_MODE}): it holds every secret"
+       hint "sudo chmod 600 $(pwd)/.env" ;;
+  esac
+fi
+
 # ── Docker containers ─────────────────────────────────────────────────────────
 section "Docker containers"
 for SVC in etcd patroni haproxy app; do
@@ -290,12 +311,12 @@ if ! LAST_BACKUP=$(marker last_backup_at); then
   hint "sudo docker compose logs patroni"
 elif [ -z "$LAST_BACKUP" ]; then
   warn "No backup recorded"
-  hint "ops/backup.sh  (then schedule with ops/install-cron.sh)"
+  hint "sudo sh ops/backup.sh  (then schedule with sudo sh ops/install-cron.sh)"
 else
   BACKUP_NODE=$(marker last_backup_node)
   BACKUP_FILE=$(marker last_backup_file)
   if [ -z "$BACKUP_NODE" ]; then
-    ok "Last backup: ${LAST_BACKUP} (node not recorded: run ops/backup.sh again)"
+    ok "Last backup: ${LAST_BACKUP} (node not recorded: run sudo sh ops/backup.sh again)"
   else
     THIS_NODE=$(sed -n 's/^NODE_NAME=//p' .env 2>/dev/null | head -n 1 | tr -cd 'A-Za-z0-9._-')
     [ -n "$THIS_NODE" ] || THIS_NODE=$(hostname)

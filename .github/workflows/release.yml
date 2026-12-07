@@ -39,7 +39,9 @@ jobs:
           [ "$FOUND" = "$VERSION" ] || { echo "backend/package.json says $FOUND, not $VERSION"; exit 1; }
 
           ARCHIVE="crispy-portal-$VERSION.tar.gz"
-          git archive --format=tar.gz --prefix=crispy/ -o "$ARCHIVE" "$TAG"
+          # Files writable by their owner only: the scripts are run with sudo
+          # (git archive gives group write by default, tar.umask 0002)
+          git -c tar.umask=0022 archive --format=tar.gz --prefix=crispy/ -o "$ARCHIVE" "$TAG"
           sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
           cat "$ARCHIVE.sha256"
 

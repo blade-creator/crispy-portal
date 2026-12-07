@@ -301,7 +301,7 @@ happens, the purge does not touch what the collector received.
   (`/var/lib/docker/containers/<id>/<id>-json.log` in Docker's default folder),
   and two commands to copy that show the exact path and the real size of each
   file, even when Docker's folder was moved. Run them from the Crispy Portal
-  folder of a node. `sh ops/doctor.sh` shows them too.
+  folder of a node. `sudo sh ops/doctor.sh` shows them too.
 - **Deployed images**.
 
 ---
@@ -325,7 +325,7 @@ the identity provider is down. They sign in at `/debug-admin` with a password
   account is locked for a duration (default 15 minutes). **Unlock** removes the
   lock at once. A limit on attempts per address always applies as well.
 
-If nobody can sign in, use the server (any node): `ops/admin.sh` (see the
+If nobody can sign in, use the server (any node): `sudo sh ops/admin.sh` (see the
 [script reference](scripts.md#opsadminsh--recover-the-access-to-the-administration)). Local accounts are not part of the configuration export; they
 are included in database backups (`ops/backup.sh`).
 

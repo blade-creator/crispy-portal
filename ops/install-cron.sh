@@ -20,6 +20,21 @@ info() { printf "${CYAN}   %s${NC}\n" "$1"; }
 
 CRON_LINE="${MINUTE} ${HOUR} * * * cd ${PROJECT_DIR} && sh ops/backup.sh >> ${LOG_FILE} 2>&1"
 
+# The backup runs as root every night: refuse a folder that another account
+# could change (its files, or a parent folder it could rename)
+. "$PROJECT_DIR/ops/lib-perms.sh"
+if [ -n "$(find "$PROJECT_DIR" ! -user 0 -print 2>/dev/null | head -n 1)" ] \
+   || [ -n "$(find "$PROJECT_DIR" \( -type f -o -type d \) -perm /022 -print 2>/dev/null | head -n 1)" ]; then
+  echo "Some files of ${PROJECT_DIR} do not belong to root or can be changed by other accounts." >&2
+  echo "Fix first:  sudo chown -R root:root ${PROJECT_DIR} && sudo chmod -R go-w ${PROJECT_DIR}" >&2
+  exit 1
+fi
+if BAD=$(unsafe_folder "$(dirname "$PROJECT_DIR")"); then
+  echo "${BAD} can be changed by another account than root: it could then run commands as root through the nightly backup." >&2
+  echo "Move the installation under a folder of root first (docs/updating.md, Moving the installation to a safe folder)." >&2
+  exit 1
+fi
+
 echo ""
 echo "=== Installing automatic backup ==="
 echo ""

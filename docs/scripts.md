@@ -115,20 +115,24 @@ sudo sh ops/doctor.sh
 Checks, in order:
 1. System prerequisites (Docker, Docker Compose v2)
 2. Validity of `.env` (calls `check-env.sh`)
-3. State of each container (`etcd`, `patroni`, `haproxy`, `app`)
-4. etcd cluster: healthy endpoint, number of members
-5. Patroni cluster: presence of a Leader, replicas
-6. `dashboard` database present
-7. Application endpoints `/healthz` and `/readyz`, version, and the
+3. Permissions: the folder and its files belong to root and only root can
+   change them, so do the parent folders, and `.env` is readable by root only
+   (the scripts run as root: see
+   [Commands are run with sudo](README.md#commands-are-run-with-sudo))
+4. State of each container (`etcd`, `patroni`, `haproxy`, `app`)
+5. etcd cluster: healthy endpoint, number of members
+6. Patroni cluster: presence of a Leader, replicas
+7. `dashboard` database present
+8. Application endpoints `/healthz` and `/readyz`, version, and the
    `APP_BASE_URL` in use compared with `.env` (error when the container was not
    recreated after a change)
-8. Disk space (warning at 75%, critical at 90%), for the project folder and for
+9. Disk space (warning at 75%, critical at 90%), for the project folder and for
    Docker's folder; size of the database volume; for each container, the path
    and the size of its log files, with a warning when a container still has no
    size limit (created before 1.14.0: the limit applies once it is recreated)
-9. Certificate presented on port 443 (warning < 30 days, error when expired
-   or when HTTPS does not answer)
-10. Last recorded backup: date, node that holds the file, and its path. The same
+10. Certificate presented on port 443 (warning < 30 days, error when expired
+    or when HTTPS does not answer)
+11. Last recorded backup: date, node that holds the file, and its path. The same
     answer is given on every node (the information is stored in the database)
 
 In a cluster, a **Cluster network** section also checks what runs on the server
@@ -224,7 +228,9 @@ sudo sh ops/install-cron.sh 03 30   # backup at 03:30
 ```
 
 Installs an entry in **root**'s crontab (cron execution does not depend on the
-docker group). Logs are in `backups/backup-cron.log`.
+docker group). Since the backup then runs as root, it refuses a folder whose
+files, or a parent folder, another account can change (see
+[Moving the installation to a safe folder](updating.md#moving-the-installation-to-a-safe-folder)). Logs are in `backups/backup-cron.log`.
 
 ```bash
 sudo crontab -l | grep backup          # check the installed entry

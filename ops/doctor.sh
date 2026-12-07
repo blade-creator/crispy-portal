@@ -45,15 +45,29 @@ fi
 
 # ── Permissions ───────────────────────────────────────────────────────────────
 # The scripts of this folder run as root (sudo, cron, install.sh): a file that
-# another account can change would let that account run commands as root.
+# another account can change, or a parent folder that it can rename, would let
+# that account run commands as root.
+. ./ops/lib-perms.sh
 section "Permissions"
-WRITABLE=$(find . -path ./backups -prune -o \( -type f -o -type d \) -perm /022 -print 2>/dev/null | head -n 5)
-if [ -n "$WRITABLE" ]; then
-  warn "Files that other accounts can change (the scripts run as root):"
+NOT_ROOT=$(find . ! -user 0 -print 2>/dev/null | head -n 5)
+WRITABLE=$(find . \( -type f -o -type d \) -perm /022 -print 2>/dev/null | head -n 5)
+if [ -n "$NOT_ROOT" ]; then
+  err "Files that do not belong to root (the scripts run as root):"
+  echo "$NOT_ROOT" | while IFS= read -r f; do hint "$f"; done
+  hint "sudo chown -R root:root $(pwd) && sudo chmod -R go-w $(pwd)"
+elif [ -n "$WRITABLE" ]; then
+  err "Files that other accounts can change (the scripts run as root):"
   echo "$WRITABLE" | while IFS= read -r f; do hint "$f"; done
   hint "sudo chmod -R go-w $(pwd)"
 else
-  ok "Folder writable by its owner only"
+  ok "Folder owned and writable by root only"
+fi
+# The folder itself is checked above (find includes "."); here its parents
+if BAD_PARENT=$(unsafe_folder "$(dirname "$(pwd -P)")"); then
+  err "Parent folder $BAD_PARENT can be changed by another account than root"
+  hint "Move the installation under a folder of root (/opt/crispy-portal/crispy): docs/updating.md, Moving the installation to a safe folder"
+else
+  ok "Parent folders owned and writable by root only"
 fi
 if [ -f .env ]; then
   ENV_MODE=$(stat -c %a .env 2>/dev/null || true)

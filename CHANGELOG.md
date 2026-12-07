@@ -24,11 +24,18 @@ The version shown by the application comes from `backend/package.json`
   last backup and its last vulnerability scan: the **System** screen showed
   them until the next backup and scan. The export no longer carries them, and
   an import ignores them in older files.
-- The release archive gave write access to the group on its files, and
-  `install.sh` kept it. The scripts run as root: only root may change them.
-  The archive and `install.sh` now leave the folder writable by its owner only,
-  and `ops/doctor.sh` checks it (new **Permissions** section: folder and
-  `.env`).
+- **Security: the scripts run as root, but other accounts could change
+  them.** An installation in a folder of an ordinary account (a home folder,
+  for an archive extracted by hand) let that account get root access through
+  the nightly backup or the update, and the release archive gave write access
+  to the group. Now:
+  - `install.sh` gives the folder to root at each installation and update,
+    with write access for root only, and refuses a new installation in a
+    folder whose parents another account can change;
+  - `ops/install-cron.sh` refuses to schedule the backup in such a folder;
+  - `ops/doctor.sh` checks it all (new **Permissions** section: owner of the
+    files, parent folders, `.env`);
+  - the release archive no longer gives write access to the group.
 - `ops/install.sh init` showed a `scp cluster.env` command that an ordinary
   account cannot run (the file is readable by root only). It now shows a copy
   that works, readable by your account only, and how to delete every copy.
@@ -52,10 +59,14 @@ The version shown by the application comes from `backend/package.json`
 - Removed: the etcd 3.5 → 3.6 upgrade, which no published version needs.
 
 ### To do after the update
-- From now on, run the scripts with `sudo`: `sudo sh ops/doctor.sh`.
-- **Installation from the archive, by hand**: if `sudo sh ops/doctor.sh` warns in
-  its **Permissions** section, run the command it shows
-  (`sudo chmod -R go-w <folder>`). An update with `install.sh` does it by itself.
+1. From now on, run the scripts with `sudo`: `sudo sh ops/doctor.sh`.
+2. Look at the **Permissions** section of `sudo sh ops/doctor.sh`. If it
+   reports a parent folder (installation in a home folder), move the
+   installation, one node at a time:
+   [Moving the installation to a safe folder](docs/updating.md#moving-the-installation-to-a-safe-folder).
+   The data stays in place.
+3. Installation updated by hand (not with `install.sh`): run the command that
+   the **Permissions** section shows (`sudo chown -R root:root …`).
 
 ## 1.14.1 — 2026-12-07
 

@@ -16,6 +16,7 @@ How to install a new version of the portal and act on security alerts (CVE). The
   - [Step 8 — Check everything](#step-8--check-everything)
   - [Rollback](#rollback)
   - [Moving to the assistant's keepalived configuration](#moving-to-the-assistants-keepalived-configuration)
+- [Moving the installation to a safe folder](#moving-the-installation-to-a-safe-folder)
 - [Security alerts (CVE)](#security-alerts-cve)
   - [Scan for vulnerabilities](#scan-for-vulnerabilities)
   - [Who fixes a vulnerability?](#who-fixes-a-vulnerability)
@@ -146,9 +147,9 @@ start. **Note which node is the leader.**
 
 Copy `crispy-portal-X.Y.Z.tar.gz` (the version to install, from the
 [Releases](https://github.com/blade-creator/crispy-portal/releases) page) and its
-`.sha256` file into the parent folder, and check it:
-`sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256`. Do not extract it yet.
-Keep the archives of previous versions.
+`.sha256` file into the parent folder (`sudo cp … /opt/crispy-portal/`), and
+check it there: `sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256`. Do not extract
+it yet. Keep the archives of previous versions.
 
 ### Step 3 — Back up
 
@@ -270,6 +271,45 @@ existed. Do it once, **after** the 3 nodes have been updated.
 
 The new configuration communicates in unicast: as long as the nodes do not share
 the same one, several of them may hold the IP.
+
+## Moving the installation to a safe folder
+
+For an installation in a folder that another account than root can change,
+usually a home folder such as `/home/<user>/crispy`. Since 1.14.2,
+`install.sh` and `sudo sh ops/doctor.sh` warn about it, and
+`sudo sh ops/install-cron.sh` refuses it: the scripts run as root, so that
+account could get root access through them (see
+[Commands are run with sudo](README.md#commands-are-run-with-sudo)).
+
+The data stays in place: it is in the Docker volumes, named after the project
+(`crispy`), not after the folder. In a cluster, move **one node at a time**,
+and wait until it is back before moving the next one; its portal is stopped
+for about a minute.
+
+On the node, replace `/home/<user>/crispy` with the current folder:
+
+```bash
+cd /home/<user>/crispy
+sudo docker compose down                         # WITHOUT -v: the data stays
+sudo mkdir -p /opt/crispy-portal
+sudo mv /home/<user>/crispy /opt/crispy-portal/crispy
+cd /opt/crispy-portal/crispy
+sudo chown -R root:root . && sudo chmod -R go-w .
+sudo docker compose up -d
+printf 'CRISPY_DIR=/opt/crispy-portal/crispy\n' | sudo tee /etc/crispy-portal.conf
+```
+
+Then:
+1. If this node makes the nightly backup (`sudo crontab -l | grep ops/backup.sh`
+   shows a line), schedule it again from the new folder:
+   `sudo sh ops/install-cron.sh` (it replaces the old line).
+2. Check: `sudo sh ops/install.sh status`, then `sudo sh ops/doctor.sh`: the
+   **Permissions** section must be ✅.
+3. The archives and restore points left next to the old folder can be moved to
+   `/opt/crispy-portal/` or deleted (they contain the secrets).
+
+The virtual IP (keepalived) and the firewall do not depend on the folder:
+nothing to change.
 
 ## Security alerts (CVE)
 

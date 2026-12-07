@@ -79,16 +79,21 @@ Each version is published on the
 [Releases](https://github.com/blade-creator/crispy-portal/releases) page as the
 archive `crispy-portal-X.Y.Z.tar.gz`, where `X.Y.Z` is the version number, with
 its fingerprint `crispy-portal-X.Y.Z.tar.gz.sha256`. Git is not needed. Copy both
-files to each server (they may be on a separate network), then:
+files to each server (they may be on a separate network), then extract the
+archive in a folder of root, `/opt/crispy-portal` (see
+[why](#commands-are-run-with-sudo)):
 
 ```bash
 sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256   # must print "OK"
+sudo mkdir -p /opt/crispy-portal
+sudo cp crispy-portal-X.Y.Z.tar.gz crispy-portal-X.Y.Z.tar.gz.sha256 /opt/crispy-portal/
+cd /opt/crispy-portal
 sudo tar xzf crispy-portal-X.Y.Z.tar.gz
 cd crispy
 ```
 
-All commands in this documentation are run from that `crispy/` folder, unless
-stated otherwise.
+All commands in this documentation are run from that `crispy/` folder
+(`/opt/crispy-portal/crispy`), unless stated otherwise.
 
 ### Commands are run with `sudo`
 
@@ -108,10 +113,20 @@ Why:
   `sudo` gives. The user is therefore not added to it.
 
 What keeps it safe: since the scripts run as root, nobody else may change them.
-The installation folder is writable by its owner (root) only, and `.env` is
-readable by root only. `install.sh` sets these permissions at each installation
-and update, and `sudo sh ops/doctor.sh` checks them (section **Permissions**).
-Do not give write access to the folder to another account or group.
+- The installation folder and its files **belong to root** and only root can
+  write to them; `.env` can only be read by root.
+- **Every parent folder belongs to root** too: otherwise its owner could rename
+  the installation and put another one in its place. Install under `/opt`
+  (`/opt/crispy-portal/crispy` by default), never in a home folder such as
+  `/home/<user>/`.
+
+`install.sh` refuses a new installation in a folder that is not safe, and sets
+the owner and the permissions at each installation and update.
+`sudo sh ops/install-cron.sh` refuses to schedule the backup in such a folder,
+and `sudo sh ops/doctor.sh` checks it all (section **Permissions**). An
+installation made in a home folder before 1.14.2 can be moved without losing
+data: see
+[Moving the installation to a safe folder](updating.md#moving-the-installation-to-a-safe-folder).
 
 `sudo` must be installed, also when you work as root (`apt-get install sudo` on
 a minimal Debian): the scripts use it for Docker.

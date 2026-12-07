@@ -211,13 +211,52 @@ download() {
   ok "Kept in $PARENT/$ARCHIVE (keep the archives of previous versions)"
 }
 
+# Root runs the scripts of the installation (update, nightly backup, sudo): no
+# other account may change them, nor swap the folder through one of its
+# parents. A folder is safe when it and every parent belong to root and only
+# root can write to them; a root folder with the sticky bit (/tmp) is safe too,
+# since nobody can rename what root put there. Prints the first unsafe folder
+# (the nearest existing one when DIR does not exist yet). Same function in
+# ops/lib-perms.sh (install.sh is published alone): keep both in step.
+unsafe_folder() {
+  _p=$1
+  while [ ! -e "$_p" ]; do _p=$(dirname "$_p"); done
+  _p=$(cd "$_p" && pwd -P) || { echo "$1"; return 0; }
+  while :; do
+    _st=$(stat -c '%u %a' "$_p" 2>/dev/null) || { echo "$_p"; return 0; }
+    _uid=${_st% *}; _mode=${_st#* }
+    if [ "$_uid" != 0 ] || { [ $((0$_mode & 022)) -ne 0 ] && [ $((0$_mode & 01000)) -eq 0 ]; }; then
+      echo "$_p"; return 0
+    fi
+    [ "$_p" = / ] && return 1
+    _p=$(dirname "$_p")
+  done
+}
+
+# Help text when the folder is not safe: it is printed, not run
+UNSAFE_HELP="see https://github.com/$REPO/blob/main/docs/updating.md#moving-the-installation-to-a-safe-folder"
+
+# The scripts of the folder are run as root (sudo, cron, this script): only
+# root may change them. Before 1.14.2 the archive gave write access to the
+# group, and an installation made by hand belonged to the account that
+# extracted it. Run before any command reads the folder (docker compose reads
+# docker-compose.yml and .env), and again after each extraction.
+secure_folder() {
+  chown -R 0:0 "$DIR" && chmod -R go-w "$DIR" || die "Cannot set the owner and permissions of $DIR"
+  if _bad=$(unsafe_folder "$(dirname "$DIR")"); then
+    warn "$_bad can be changed by another account than root, which could then run commands as root through this installation."
+    warn "Move the installation under a folder of root: $UNSAFE_HELP"
+  fi
+}
+
 # New files over the folder: .env, backups/ and other local files are kept
 extract() {
   mkdir -p "$DIR" || die "Cannot create $DIR"
   tar xzf "$PARENT/$ARCHIVE" -C "$DIR" --strip-components=1 || die "Extraction failed"
-  # The scripts of the folder are run as root (sudo, cron): nobody else may
-  # change them. Archives before 1.14.2 gave write access to the group.
-  chmod -R go-w "$DIR" || die "Cannot set the permissions of $DIR"
+  # The scripts of the folder are run as root (sudo, cron): only root may change
+  # them. Before 1.14.2 the archive gave write access to the group, and an
+  # installation made by hand belonged to the account that extracted it.
+  secure_folder
   # HAProxy runs unprivileged: its mounted files must be readable by everyone
   chmod a+r "$DIR/ha/haproxy.cfg" "$DIR/ha/haproxy-entrypoint.sh"
   ok "Files of $VERSION in $DIR"
@@ -226,6 +265,7 @@ extract() {
 # ── 4a. New installation ──────────────────────────────────────────────────────
 new_installation() {
   section "New installation in $DIR"
+  _bad=$(unsafe_folder "$DIR") && die "$_bad can be changed by another account than root: the scripts of the portal run as root, so it would get root access. Install under a folder of root (default: /opt/crispy-portal/crispy, --dir to choose)"
   has_tty || die "A new installation asks questions: run it from a terminal"
   if [ -n "$OPT_JOIN" ]; then
     JOIN=$OPT_JOIN
@@ -515,6 +555,7 @@ main() {
   if [ "$MODE" = install ]; then
     new_installation
   else
+    secure_folder
     update
   fi
 }

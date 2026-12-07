@@ -67,7 +67,7 @@ The script:
 
 | Option | Effect |
 |---|---|
-| `--dir DIR` | Installation folder (default `/opt/crispy-portal/crispy`) |
+| `--dir DIR` | Installation folder (default `/opt/crispy-portal/crispy`). It and its parent folders must belong to root: a home folder is refused |
 | `--version X.Y.Z` | Version to install (default: the latest release) |
 | `--join FILE` | Node 2 or 3 of a cluster: the `cluster.env` created by the first node |
 | `--force` | Install again the same or an older version |
@@ -81,17 +81,21 @@ With `curl … | sudo sh`, options go after `-s --`:
 ## Installation from the archive
 
 Download `crispy-portal-X.Y.Z.tar.gz` and its `.sha256` file from the
-[Releases](https://github.com/blade-creator/crispy-portal/releases) page, then:
+[Releases](https://github.com/blade-creator/crispy-portal/releases) page, then
+extract it in a folder of root (never in a home folder: see
+[why](README.md#commands-are-run-with-sudo)):
 
 ```bash
 sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256   # must print "OK"
-sudo tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy
+sudo mkdir -p /opt/crispy-portal
+sudo cp crispy-portal-X.Y.Z.tar.gz crispy-portal-X.Y.Z.tar.gz.sha256 /opt/crispy-portal/
+cd /opt/crispy-portal && sudo tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy
 sudo sh ops/install.sh init     # answer "1" to the number of nodes
 sudo sh ops/install.sh start    # checks, starts, then follows the startup
 ```
 
-`init` generates the secrets and passwords and writes `.env`. Docker commands ask
-for confirmation before using `sudo`.
+`init` generates the secrets and passwords and writes `.env`, readable by root
+only.
 
 The application is then available at **`http://<VM-IP>`** and
 **`https://<VM-IP>`** (self-signed certificate until you upload yours, see

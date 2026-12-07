@@ -196,7 +196,8 @@ its initial colour gets one of the portal's own tints.
 
 The export also carries the Syslog destination, the audit log retention and the
 lock policy of the local accounts. It contains neither the local accounts nor
-the audit log. The HTTPS certificate is not exported and an import does not
+the audit log, nor the date of the last backup and vulnerability scan, which
+belong to each installation. The HTTPS certificate is not exported and an import does not
 change the HTTPS options.
 
 See [Backup and restore](backup-restore.md) for the complete strategy.

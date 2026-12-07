@@ -21,6 +21,10 @@ The simplest option — do this first to validate the installation. Read
 The server needs at least **2 vCPU, 2 GB of memory and 15 GB for Docker**: see
 [System requirements](requirements.md).
 
+With the [one-command installation](#installation-with-one-command-recommended),
+Docker is installed for you if it is missing (after your confirmation). For an
+installation from the archive, install it first:
+
 ```bash
 # Docker + Docker Compose v2
 curl -fsSL https://get.docker.com | sh
@@ -180,8 +184,8 @@ openssl rand -hex 32   # one value for SESSION_SECRET, another for APP_SECRET_KE
 4. Configure SSO (**Authentication** screen — see
    [Administration](administration.md#authentication-sso)), with at least one
    **admin group**
-5. Remove `ADMIN_BOOTSTRAP_PASSWORD` from `.env`, then run
-   `sudo docker compose up -d` to reload
+5. Remove `ADMIN_BOOTSTRAP_PASSWORD` from `.env` (on every node, in a cluster),
+   then run `sudo docker compose up -d` to apply it
 
 The `.env` account is created only while no local administrator exists: changing
 these variables later has no effect. Further accounts are created in the

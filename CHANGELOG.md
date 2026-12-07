@@ -20,6 +20,10 @@ The version shown by the application comes from `backend/package.json`
 - `ops/doctor.sh` never showed the size of the database volume: the line is
   back in the **Disk space** section. The continuous integration now runs
   `doctor.sh`.
+- Importing the configuration of another installation also copied its date of
+  last backup and its last vulnerability scan: the **System** screen showed
+  them until the next backup and scan. The export no longer carries them, and
+  an import ignores them in older files.
 
 ### Documentation
 - Reviewed against the code. New: the optional `.env` variables

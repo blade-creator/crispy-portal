@@ -58,7 +58,8 @@ the day-to-day operations (diagnosis, backup, update, vulnerability scan).
 - Audit log of sign-ins, tile accesses and admin actions, with Syslog forwarding
   and an adjustable retention (1 year by default)
 - Encrypted configuration export and import
-- **System** screen: cluster state, versions, last backup, vulnerabilities found
+- **System** screen: cluster state, versions, last backup, vulnerabilities found,
+  size of the database and of the logs, and where the container logs are
 
 **Operations**
 - **High availability** on 3 nodes: Patroni + etcd for PostgreSQL, HAProxy, a

@@ -78,7 +78,7 @@ sudo ss -tlnp | grep -E ':(80|443) ' || echo "ports 80 and 443 are free"
 | 5432 | TCP | PostgreSQL — replication + HAProxy checks |
 | 8008 | TCP | Patroni REST API — HAProxy health checks |
 | 2379, 2380 | TCP | etcd — client / peer |
-| 112 | VRRP | keepalived (VIP advertisements) |
+| — | VRRP (IP protocol 112) | keepalived: advertisements of the virtual IP, sent to the other nodes |
 
 Ports 3000, 5432, 8008, 2379 and 2380 must only be reachable by the nodes:
 Patroni and etcd act on the database for anyone who can reach them. Docker
@@ -90,9 +90,11 @@ firewall does not protect them: use `ops/install.sh firewall` (see
 
 **With one command** (recommended): on node 1, run
 `curl -fsSL https://crispyportal.com/install.sh | sudo sh`, answer "1" (first
-node), then `3` to the number of nodes. Copy the `cluster.env` it creates to
-nodes 2 and 3 (see below), then run the same command there and answer "2"
-(node 2 or 3), or pass the file directly:
+node), then `3` to the number of nodes. Copy the `cluster.env` it creates (in
+the installation folder, `/opt/crispy-portal/crispy/` by default; the script
+shows the `scp` commands) to nodes 2 and 3, for example into `/root/`, then
+run the same command there and answer "2" (node 2 or 3), or pass the file
+directly:
 `curl -fsSL https://crispyportal.com/install.sh | sudo sh -s -- --join /root/cluster.env`.
 The script then starts each node and offers the virtual IP and the firewall.
 Details: [Installation with one command](install-standalone.md#installation-with-one-command-recommended).

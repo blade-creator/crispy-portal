@@ -10,6 +10,7 @@ The simplest option — do this first to validate the installation. Read
 - [Installation with one command (recommended)](#installation-with-one-command-recommended)
 - [Installation from the archive](#installation-from-the-archive)
 - [`.env` variables](#env-variables)
+  - [Optional variables](#optional-variables)
 - [First login](#first-login)
 - [Next steps](#next-steps)
 
@@ -126,6 +127,31 @@ the variables (next section), run `sh ops/check-env.sh .env`, then
 > **Note.** Leaving `NODE2_IP` and `NODE3_IP` **empty or commented out** is enough
 > to stay in standalone mode: the HAProxy entrypoint removes the missing backends
 > automatically.
+
+The cluster variables (virtual IP, `VRRP_*`, `FIREWALL_ALLOW`) are described in
+[Cluster installation](install-cluster.md).
+
+### Optional variables
+
+Settings you may change, on every node:
+
+| Variable | Default | Role |
+|----------|---------|------|
+| `SESSION_MAX_AGE_HOURS` | `8` | A session ends after this many hours without activity (each request starts the count again) |
+| `NODE1_NAME` … `NODE3_NAME` | empty | Names of the nodes shown in the **System** screen, above their address (written by the assistant) |
+| `OIDC_DEBUG_CLAIMS` | off | `1` writes the groups received from the OIDC provider in the application logs. For troubleshooting only, then remove it |
+
+Set by the assistant, **do not change them** once the portal is installed: the
+database already uses them, and some scripts expect the default values.
+
+| Variable | Default |
+|----------|---------|
+| `POSTGRES_DB`, `POSTGRES_USER` | `dashboard` |
+| `PATRONI_SCOPE` | `crispy-portal-cluster` |
+| `PATRONI_SUPERUSER_USERNAME`, `PATRONI_REPLICATION_USERNAME` | `postgres`, `replicator` |
+| `PATRONI_SUPERUSER_PASSWORD`, `PATRONI_REPLICATION_PASSWORD` | the values of `POSTGRES_SUPERUSER_PASSWORD` and `POSTGRES_REPL_PASSWORD` |
+| `PATRONI_RESTAPI_PASSWORD` | derived from `POSTGRES_SUPERUSER_PASSWORD` |
+| `ETCD_INITIAL_CLUSTER_STATE` | `new` |
 
 > **Warning — never change these once in production:**
 > `SESSION_SECRET` (logs everyone out) and above all `APP_SECRET_KEY`

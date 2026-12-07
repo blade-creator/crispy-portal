@@ -193,11 +193,17 @@ if [ -n "$DISK_USAGE" ]; then
   fi
 fi
 
-# pg_data volume
-VOL=$(sudo docker volume inspect "$(sudo docker compose ps -q patroni 2>/dev/null | head -1 | xargs sudo docker inspect --format '{{range .Mounts}}{{if eq .Destination \"/var/lib/postgresql/data\"}}{{.Name}}{{end}}{{end}}' 2>/dev/null)" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['Mountpoint'])" 2>/dev/null || true)
-if [ -n "$VOL" ]; then
-  PG_SIZE=$(du -sh "$VOL" 2>/dev/null | cut -f1)
-  ok "pg_data volume: ${PG_SIZE} (${VOL})"
+# Size of the database volume. The volume lives under Docker's folder, readable
+# by root only: both the lookup and du go through sudo.
+PG_CID=$(sudo docker compose ps -q patroni 2>/dev/null | head -n 1)
+if [ -n "$PG_CID" ]; then
+  PG_DIR=$(sudo docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Source}}{{end}}{{end}}' "$PG_CID" 2>/dev/null || true)
+  PG_SIZE=$([ -n "$PG_DIR" ] && sudo du -sh "$PG_DIR" 2>/dev/null | cut -f1 || true)
+  if [ -n "$PG_SIZE" ]; then
+    ok "Database volume: ${PG_SIZE} (${PG_DIR})"
+  else
+    warn "Size of the database volume unknown"
+  fi
 fi
 
 # Docker's folder can be on another disk than this one

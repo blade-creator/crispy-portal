@@ -34,10 +34,13 @@ Open an issue with:
 1. Fork the repository
 2. Create a branch: `git checkout -b fix/describe-the-fix`
 3. Make your changes
-4. Run the smoke tests: `ops/smoke.sh http://localhost` (requires a running stack)
+4. Run the unit tests: `cd backend && node --test test/*.test.js` (no database
+   needed), then the smoke tests on a running stack: `ops/smoke.sh http://localhost`
 5. Open a pull request with a clear description
 
 ### Running locally (dev mode)
+
+Node.js 24, as in the images and the CI.
 
 ```bash
 # Terminal 1 — backend (requires a running Postgres)
@@ -60,11 +63,21 @@ npm run dev
 
 ### Tests
 
-Continuous integration (`.github/workflows/ci.yml`) runs `npm audit`, builds and
-scans the images, then runs `ops/smoke.sh` and
-`.github/tests/local-admins.js` (local administrator accounts) and
-`.github/tests/https.js` (certificates, redirect) against a fresh stack. These two
-modify the installation: never run them on a real one.
+Continuous integration (`.github/workflows/ci.yml`) runs on each pull request:
+
+- a secret scan of the history (gitleaks);
+- `npm audit` and the backend unit tests (`backend/test/`, with imitations of the
+  database and of the domain host APIs);
+- the build and the vulnerability scan of the images (Trivy);
+- on a fresh stack: `ops/smoke.sh`, `.github/tests/local-admins.js` (local
+  administrator accounts), `.github/tests/https.js` (certificates, redirect,
+  automatic certificate against a test authority), a backup and its restore
+  test, `ops/doctor.sh`, the log limits and the audit retention, and checks that
+  the secrets stay out of the containers that do not need them.
+
+The two `.github/tests/` scripts modify the installation: never run them on a
+real one. A SQL query is only proven on a real database: when you add one, check
+it in the CI too, the imitation of the unit tests does not run SQL.
 
 In dev mode there is no HAProxy: certificate handling is inactive unless
 `TLS_DIR` names a writable folder.
@@ -101,8 +114,9 @@ In dev mode there is no HAProxy: certificate handling is inactive unless
 3. Tag and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
 The **Release** workflow then publishes the GitHub Release: the archive
-`crispy-portal-X.Y.Z.tar.gz`, its `.sha256` fingerprint and the CHANGELOG
-section. For a tag that already exists: **Actions → Release → Run workflow**.
+`crispy-portal-X.Y.Z.tar.gz`, its `.sha256` fingerprint, `install.sh` and the
+CHANGELOG section. `https://crispyportal.com/install.sh` leads to the
+`install.sh` of the latest release. For a tag that already exists: **Actions → Release → Run workflow**.
 
 ## Updating the components (maintainer)
 

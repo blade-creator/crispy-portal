@@ -29,7 +29,7 @@ Start with the 30-second diagnosis, then look for your symptom below.
 ## 30-second diagnosis
 
 ```bash
-sudo ops/doctor.sh
+sh ops/doctor.sh
 ```
 
 This script checks everything (containers, database, Patroni cluster, the
@@ -143,11 +143,19 @@ done
 
 ### No disk space left
 
+`sh ops/doctor.sh` (section **Disk space**) and the **System** screen (card
+**Logs and storage**) show what takes the space: database, audit log, container
+logs.
+
 ```bash
 df -h
-sudo docker system prune            # removes unused images and containers
-sudo docker volume ls               # list the volumes
+sudo docker builder prune -f        # build cache: often the largest, safe to empty
+sudo docker system prune            # stopped containers, unused networks and images
+sudo docker volume ls               # list the volumes (never remove *_pg_data)
 ```
+
+When the audit log is what grows, shorten its retention (**Audit** screen,
+**Log retention** card).
 
 ### Full reset (data loss!)
 
@@ -192,11 +200,15 @@ sudo docker compose logs etcd
 sudo docker compose exec etcd etcdctl endpoint health
 sudo docker compose exec etcd etcdctl member list   # list the known members
 
-# Corrupted volumes → reset (Patroni will recreate the data)
+# Corrupted volumes → reset, ONLY on a cluster that has never formed: stop all
+# 3 nodes first, then on each of them (Patroni will recreate its data)
 sudo docker compose down
-sudo docker volume rm crispy_etcd_data   # on the 3 nodes
+sudo docker volume rm crispy_etcd_data
 # (ETCD_INITIAL_CLUSTER_STATE=new is the default value)
 ```
+
+On a cluster in service, never erase etcd on several nodes: a single member
+that lost its data can be replaced, the others keep the quorum.
 
 ### Patroni refuses to start
 
@@ -205,8 +217,11 @@ sudo docker compose logs patroni
 curl http://<NODE_IP>:8008/health    # {"state":"running",...}
 curl http://<NODE_IP>:8008/primary   # 200 = primary, 503 = replica
 
-# Leftovers from a previous deployment
-sudo docker volume rm crispy_pg_data   # on the affected node
+# Leftovers from a previous deployment, on a REPLICA only: it copies the data
+# back from the leader at its next start. Never on the leader, nor in standalone
+# mode: that erases the database (back up first, ops/backup.sh)
+sudo docker compose down
+sudo docker volume rm crispy_pg_data
 ```
 
 ### The app cannot write to the database

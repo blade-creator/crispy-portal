@@ -12,6 +12,24 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.14.2 — 2026-12-07
+
+**Usual update**, no database change.
+
+### Fixed
+- `ops/doctor.sh` never showed the size of the database volume: the line is
+  back in the **Disk space** section. The continuous integration now runs
+  `doctor.sh`.
+
+### Documentation
+- Reviewed against the code. New: the optional `.env` variables
+  (`SESSION_MAX_AGE_HOURS`, node names) and those not to change; the addresses
+  the builds download from; a portal name behind a DNS host proxy (Cloudflare);
+  moving the domain to another host with the automatic certificate.
+- Troubleshooting: emptying the build cache when the disk is full; the volume
+  removals are limited to the cases where they are safe.
+- Removed: the etcd 3.5 → 3.6 upgrade, which no published version needs.
+
 ## 1.14.1 — 2026-12-07
 
 **Usual update**, no database change.

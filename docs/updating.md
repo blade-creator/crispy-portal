@@ -1,7 +1,6 @@
 # Updating
 
-How to install a new version of the portal, act on security alerts (CVE) and
-upgrade etcd. The version history and the upgrade notes of each version are in
+How to install a new version of the portal and act on security alerts (CVE). The version history and the upgrade notes of each version are in
 [CHANGELOG.md](../CHANGELOG.md): read them before updating.
 
 ## Contents
@@ -19,10 +18,7 @@ upgrade etcd. The version history and the upgrade notes of each version are in
   - [Moving to the assistant's keepalived configuration](#moving-to-the-assistants-keepalived-configuration)
 - [Security alerts (CVE)](#security-alerts-cve)
   - [Scan for vulnerabilities](#scan-for-vulnerabilities)
-  - [What to do about a HIGH/CRITICAL vulnerability?](#what-to-do-about-a-highcritical-vulnerability)
-- [Upgrading etcd 3.5 → 3.6](#upgrading-etcd-35--36)
-  - [Standalone (1 node)](#standalone-1-node)
-  - [High availability (3 nodes)](#high-availability-3-nodes)
+  - [Who fixes a vulnerability?](#who-fixes-a-vulnerability)
 
 ---
 
@@ -131,7 +127,7 @@ Expect writes to be interrupted for a few seconds during the switchover.
 > open `http://<NODE_IP>:3000`.
 
 > Commands run "from the parent folder" start from the folder that **contains**
-> `crispy/` (for example `/opt/portal/`).
+> `crispy/` (`/opt/crispy-portal/` for an installation made with `install.sh`).
 
 ### Step 1 — Note the roles
 
@@ -309,52 +305,3 @@ each fix stands:
 To report a vulnerability that needs a quick fix: see [SECURITY.md](../SECURITY.md).
 Details of a CVE: https://nvd.nist.gov/vuln. Updating the components in the code
 of Crispy Portal: [Contributing](../CONTRIBUTING.md#updating-the-components-maintainer).
-
-## Upgrading etcd 3.5 → 3.6
-
-Do this once, on an installation running 3.5 (**3.5.32 at least**, an etcd
-requirement). Once **all** members run 3.6, going back requires restoring the copy
-taken before the upgrade.
-
-### Standalone (1 node)
-
-Expect a short interruption: without etcd, Patroni switches the database to
-read-only.
-
-```bash
-sh ops/backup.sh
-sudo docker compose pull etcd
-
-# Cold copy of the etcd data
-sudo docker compose stop etcd
-sudo docker run --rm --volumes-from "$(sudo docker compose ps -aq etcd)" \
-  -v "$PWD/backups:/b" alpine:3 tar czf /b/etcd-pre-3.6.tar.gz -C /etcd-data .
-
-sudo docker compose up -d etcd
-sudo docker compose exec -T etcd etcdctl endpoint status -w table
-sudo docker compose up -d --build
-sh ops/smoke.sh http://localhost
-```
-
-**Rollback**: restore the previous etcd `image:` line in `docker-compose.yml`,
-then:
-
-```bash
-sudo docker compose stop etcd
-sudo docker run --rm --volumes-from "$(sudo docker compose ps -aq etcd)" \
-  -v "$PWD/backups:/b" alpine:3 \
-  sh -c 'test -s /b/etcd-pre-3.6.tar.gz && rm -rf /etcd-data/* && tar xzf /b/etcd-pre-3.6.tar.gz -C /etcd-data'
-sudo docker compose up -d etcd
-```
-
-### High availability (3 nodes)
-
-1. Check that all 3 members are healthy.
-2. Save a snapshot on the leader:
-   `etcdctl snapshot save /etcd-data/pre-3.6.db`, then copy it out of the
-   container with `docker compose cp`.
-3. **One node at a time**: `sudo docker compose up -d etcd`, then wait until all
-   3 members are healthy before moving to the next one.
-
-As long as one member remains on 3.5, the cluster runs as 3.5 and returning to the
-previous image remains possible.

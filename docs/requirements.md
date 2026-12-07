@@ -88,8 +88,11 @@ HTTPS (443) to:
 | Destination | When |
 |---|---|
 | `registry-1.docker.io`, `quay.io` and the Docker Hub storage | Install and update: base images |
+| `github.com`, `release-assets.githubusercontent.com`, `crispyportal.com` | Install and update with `install.sh`: the release archive |
 | `registry.npmjs.org` | Install and update (build); `ops/scan.sh` (npm audit) |
-| `github.com`, `objects.githubusercontent.com` | `ops/scan.sh`: Trivy download, once |
+| `dl-cdn.alpinelinux.org` | Install and update (build of the application image) |
+| `deb.debian.org`, `security.debian.org`, `apt.postgresql.org`, `pypi.org`, `files.pythonhosted.org` | Install and update (build of the database image) |
+| `github.com`, `release-assets.githubusercontent.com` | `ops/scan.sh`: Trivy download, once |
 | `mirror.gcr.io`, `ghcr.io` | `ops/scan.sh`: Trivy vulnerability database |
 | Your identity provider (OIDC / SAML) | Sign-in |
 | `acme-v02.api.letsencrypt.org` (or your ACME authority) | Automatic certificate, if used |

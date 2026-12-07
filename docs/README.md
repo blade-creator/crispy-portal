@@ -117,6 +117,8 @@ What keeps it safe: since the scripts run as root, nobody else may change them.
   write to them. The files that hold secrets can only be read by root: `.env`
   and its copies, `cluster.env` (delete it once the nodes have joined) and the
   database backups in `backups/`.
+- The folder holds **no symbolic link** (the release has none): root must not
+  follow a link to a system file when it sets owners and permissions.
 - **Every parent folder belongs to root** too: otherwise its owner could rename
   the installation and put another one in its place. Install under `/opt`
   (`/opt/crispy-portal/crispy` by default), never in a home folder such as

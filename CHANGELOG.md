@@ -36,8 +36,12 @@ The version shown by the application comes from `backend/package.json`
     can change;
   - `ops/install-cron.sh` refuses to schedule the backup in such a folder,
     and creates `backups/` and its log readable by root only;
+  - `install.sh` and `ops/install-cron.sh` refuse a folder that holds a
+    symbolic link (the release has none), before changing any permission:
+    root must not follow a link to a system file;
   - `ops/doctor.sh` checks it all (new **Permissions** section: owner of the
-    files, parent folders, files with secrets, a `cluster.env` left behind);
+    files, parent folders, symbolic links, files with secrets, a
+    `cluster.env` left behind);
   - the release archive no longer gives write access to the group.
 - `ops/install.sh init` showed a `scp cluster.env` command that an ordinary
   account cannot run (the file is readable by root only). It now shows a copy

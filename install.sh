@@ -242,6 +242,12 @@ UNSAFE_HELP="see https://github.com/$REPO/blob/main/docs/updating.md#moving-the-
 # extracted it. Run before any command reads the folder (docker compose reads
 # docker-compose.yml and .env), and again after each extraction.
 secure_folder() {
+  # No link inside: the release has none, and root must not follow one left by
+  # another account to a system file when it changes owners and permissions
+  [ -L "$DIR" ] && die "$DIR is a symbolic link: give the real folder with --dir"
+  _links=$(find "$DIR" -type l -print 2>/dev/null | head -n 5)
+  [ -z "$_links" ] || die "Symbolic links in $DIR (the release has none): remove them, then run again:
+$_links"
   chown -R 0:0 "$DIR" && chmod -R go-w "$DIR" || die "Cannot set the owner and permissions of $DIR"
   # The files holding the secrets are readable by root only: .env and its
   # copies, cluster.env, and the database backups (an older installation may

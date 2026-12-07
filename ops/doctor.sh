@@ -49,6 +49,12 @@ fi
 # that account run commands as root.
 . ./ops/lib-perms.sh
 section "Permissions"
+LINKS=$(find . -type l -print 2>/dev/null | head -n 5)
+if [ -n "$LINKS" ]; then
+  err "Symbolic links in the folder (the release has none; root could follow them):"
+  echo "$LINKS" | while IFS= read -r f; do hint "$f"; done
+  hint "Remove them: sudo rm <link>"
+fi
 NOT_ROOT=$(find . ! -user 0 -print 2>/dev/null | head -n 5)
 WRITABLE=$(find . \( -type f -o -type d \) -perm /022 -print 2>/dev/null | head -n 5)
 if [ -n "$NOT_ROOT" ]; then

@@ -25,6 +25,13 @@ CRON_LINE="${MINUTE} ${HOUR} * * * cd ${PROJECT_DIR} && umask 077 && sh ops/back
 # The backup runs as root every night: refuse a folder that another account
 # could change (its files, or a parent folder it could rename)
 . "$PROJECT_DIR/ops/lib-perms.sh"
+if [ -n "$(find "$PROJECT_DIR" -type l -print 2>/dev/null | head -n 1)" ]; then
+  # The release has no link: one left by another account could lead root's
+  # mkdir, touch and chmod below to a system file
+  echo "Symbolic links in ${PROJECT_DIR} (the release has none): remove them first:" >&2
+  find "$PROJECT_DIR" -type l -print >&2
+  exit 1
+fi
 if [ -n "$(find "$PROJECT_DIR" ! -user 0 -print 2>/dev/null | head -n 1)" ] \
    || [ -n "$(find "$PROJECT_DIR" \( -type f -o -type d \) -perm /022 -print 2>/dev/null | head -n 1)" ]; then
   echo "Some files of ${PROJECT_DIR} do not belong to root or can be changed by other accounts." >&2

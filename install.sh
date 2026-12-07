@@ -278,6 +278,7 @@ extract() {
 # ── 4a. New installation ──────────────────────────────────────────────────────
 new_installation() {
   section "New installation in $DIR"
+  [ -L "$DIR" ] && die "$DIR is a symbolic link: give the real folder with --dir"
   _bad=$(unsafe_folder "$DIR") && die "$_bad can be changed by another account than root: the scripts of the portal run as root, so it would get root access. Install under a folder of root (default: /opt/crispy-portal/crispy, --dir to choose)"
   has_tty || die "A new installation asks questions: run it from a terminal"
   if [ -n "$OPT_JOIN" ]; then

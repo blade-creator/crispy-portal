@@ -5,7 +5,7 @@ Three complementary ways to protect the portal:
 | What | How | Contains | Use it for |
 |---|---|---|---|
 | **Database backup** | `ops/backup.sh` (manual or nightly) | Everything: tiles, settings, SSO, local accounts, audit, certificate | Daily protection, before an update |
-| **Configuration export** | **Backup** screen of the web interface | Tiles, categories, groups, appearance, SSO configuration | Copying a configuration to another installation |
+| **Configuration export** | **Backup** screen of the web interface | Tiles, categories, groups, appearance, SSO configuration, Syslog, audit retention | Copying a configuration to another installation |
 | **Volume snapshot** | `docker run … tar` (below) | The whole PostgreSQL data folder | Disaster recovery |
 
 ## Contents
@@ -79,7 +79,8 @@ Details: [`ops/restore.sh`](scripts.md#opsrestoresh--restore-from-a-backup).
 ## Configuration export
 
 **Backup** screen of the interface: produces a `.json.enc` file encrypted with
-`APP_SECRET_KEY` (tiles, categories, groups, appearance, SSO configuration).
+`APP_SECRET_KEY` (tiles, categories, groups, appearance, SSO configuration,
+Syslog, audit retention, lock policy of the local accounts).
 Restoring it requires **the same `APP_SECRET_KEY`**. It contains neither the local
 accounts, nor the audit log, nor the HTTPS certificate. See
 [Administration — Backup](administration.md#backup).

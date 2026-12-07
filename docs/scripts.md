@@ -98,7 +98,7 @@ Checks performed:
   each other
 - `ADMIN_BOOTSTRAP_EMAIL`: valid email format
 - `NODE_IP`, `NODE_NAME`, `ETCD_INITIAL_CLUSTER`, `PATRONI_ETCD3_HOSTS`: present
-- Postgres passwords: present, ≥ 12 characters
+- Postgres passwords: present; a warning below 12 characters
 
 Returns 0 even with warnings, 1 if there are blocking errors.
 

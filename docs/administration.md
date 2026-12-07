@@ -174,9 +174,9 @@ own design.
   the original colour.
 - **Page background**: cream (default), a colour, or a picture (≤ 25 MB). On a
   picture or a dark colour, each section sits on a light panel.
-- **Welcome banner**: show or hide it, replace its title and text. The title
-  also appears on the sign-in page.
-- **Sign-in page**: subtitle and label of the SSO button. It uses the name, logo
+- **Banner and sign-in page**: show or hide the welcome banner, replace its
+  title and text (the title also appears on the sign-in page); subtitle and label
+  of the SSO button of the sign-in page. The sign-in page uses the name, logo
   and brand colours above; the page background does not apply to it.
 
 Texts left empty are shown in the visitor's language.
@@ -194,8 +194,10 @@ its initial colour gets one of the portal's own tints.
 - **Import**: replaces the whole current configuration. The same `APP_SECRET_KEY`
   is required to decrypt the SSO secrets. The users' favorites are cleared.
 
-The export contains neither the local accounts nor the audit log. The HTTPS
-certificate is not exported and an import does not change the HTTPS options.
+The export also carries the Syslog destination, the audit log retention and the
+lock policy of the local accounts. It contains neither the local accounts nor
+the audit log. The HTTPS certificate is not exported and an import does not
+change the HTTPS options.
 
 See [Backup and restore](backup-restore.md) for the complete strategy.
 
@@ -247,6 +249,10 @@ Recorded actions:
   import of tiles;
 - categories, settings, logo and background changes;
 - certificate upload and removal, HTTPS options, configuration export and import;
+- automatic certificate: settings, certificate obtained, failures, records to
+  create or created through the domain host (details in
+  [HTTPS — Renewal](https.md#renewal));
+- the audit log itself: retention changes and purges (see below);
 - SSO and local sign-ins, sign-outs;
 - local accounts: failed sign-ins, locks, recovery code used, verification set
   up, and every management action (including `ops/admin.sh`).

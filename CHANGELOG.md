@@ -28,6 +28,9 @@ The version shown by the application comes from `backend/package.json`
   moving the domain to another host with the automatic certificate.
 - Troubleshooting: emptying the build cache when the disk is full; the volume
   removals are limited to the cases where they are safe.
+- Corrected: what the configuration export carries (also Syslog, audit
+  retention, lock policy of the local accounts), the audit events listed, the
+  ports published between the nodes, and a few screen labels.
 - Removed: the etcd 3.5 → 3.6 upgrade, which no published version needs.
 
 ## 1.14.1 — 2026-12-07

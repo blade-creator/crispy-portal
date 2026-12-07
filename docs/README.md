@@ -39,9 +39,15 @@ Compose starts 4 containers on each machine:
 | Container | Role | Image | Port |
 |-----------|------|-------|------|
 | `haproxy` | Single entry point (web + database routing) | `haproxy:3.2-alpine` | **80** and **443** ← this is where you connect |
-| `app`     | The application (Node + React interface) | built locally | 3000 (internal) |
-| `patroni` | PostgreSQL 16 managed for high availability | built locally (based on `postgres:16`) | 5432 (internal) |
-| `etcd`    | Cluster coordination (primary election) | `quay.io/coreos/etcd` (official) | 2379 (internal) |
+| `app`     | The application (Node + React interface) | built locally | 3000 (between the nodes) |
+| `patroni` | PostgreSQL 16 managed for high availability | built locally (based on `postgres:16`) | 5432, 8008 (between the nodes) |
+| `etcd`    | Cluster coordination (primary election) | `quay.io/coreos/etcd` (official) | 2379, 2380 (between the nodes) |
+
+The ports "between the nodes" are published on the node's address: in a cluster,
+reserve them to the nodes with the firewall (see
+[Ports between the nodes](install-cluster.md#ports-between-the-nodes)). A short
+`etcd-perms` container also runs at each start, prepares the etcd folder, then
+stops.
 
 > **Note — etcd image.** The **official** `quay.io/coreos/etcd` image is used
 > (not Bitnami, whose free tags were withdrawn in 2025). It is *distroless*: it

@@ -124,7 +124,8 @@ Expect writes to be interrupted for a few seconds during the switchover.
 > **During the update**, as long as the nodes do not all run the same version, a
 > page of the web interface may display incompletely: the load balancer mixes files
 > from the old and the new interface. Reload the page. To check one specific node,
-> open `http://<NODE_IP>:3000`.
+> open `http://<NODE_IP>:3000` (with the firewall, from an address of
+> `FIREWALL_ALLOW`).
 
 > Commands run "from the parent folder" start from the folder that **contains**
 > `crispy/` (`/opt/crispy-portal/` for an installation made with `install.sh`).

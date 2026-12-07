@@ -81,7 +81,7 @@ over HTTPS (outgoing).
 
 ### Getting the first certificate
 
-1. Administration, **HTTPS** tab, card **Automatic certificate**: choose the
+1. **HTTPS / Certificate** screen, card **Automatic certificate**: choose the
    authority, check the names (the name of `APP_BASE_URL` is proposed, wildcards
    such as `*.example.com` are possible), then **Save**.
 2. Click **Request the certificate**. The portal shows one TXT record per name, for
@@ -174,7 +174,7 @@ Choose **Other ACME authority** and give its directory address (for step-ca,
 
 - **Authority certificate**: when the ACME server itself uses a certificate from
   an internal authority, paste that authority's root certificate (PEM);
-- **EAB identifier and HMAC key**: given by authorities that link the request to
+- **EAB key identifier** and **EAB HMAC key**: given by authorities that link the request to
   your account with them (ZeroSSL, commercial authorities). The key is stored
   encrypted with `APP_SECRET_KEY`.
 

@@ -60,7 +60,7 @@ scripts slow the portal down enough for keepalived to move the virtual IP.
 
 ```bash
 # Docker + Docker Compose v2 (without adding to the docker group)
-curl -fsSL https://get.docker.com | sh
+curl -fsSL https://get.docker.com | sudo sh
 
 # keepalived — installed on the host (not in Docker)
 sudo apt-get install -y keepalived curl

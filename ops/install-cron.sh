@@ -18,7 +18,9 @@ GREEN='\033[0;32m'; CYAN='\033[0;36m'; NC='\033[0m'
 ok()   { printf "${GREEN}✅ %s${NC}\n" "$1"; }
 info() { printf "${CYAN}   %s${NC}\n" "$1"; }
 
-CRON_LINE="${MINUTE} ${HOUR} * * * cd ${PROJECT_DIR} && sh ops/backup.sh >> ${LOG_FILE} 2>&1"
+# umask 077 before the redirection: the log is created readable by root only,
+# like the backups (ops/doctor.sh checks it)
+CRON_LINE="${MINUTE} ${HOUR} * * * cd ${PROJECT_DIR} && umask 077 && sh ops/backup.sh >> ${LOG_FILE} 2>&1"
 
 # The backup runs as root every night: refuse a folder that another account
 # could change (its files, or a parent folder it could rename)
@@ -44,8 +46,9 @@ info "Log file          : ${LOG_FILE}"
 info "Retention         : 30 days (configurable in ops/backup.sh)"
 echo ""
 
-# Create backups directory
-mkdir -p "${PROJECT_DIR}/backups"
+# Create the backups directory and the log, readable by root only
+(umask 077; mkdir -p "${PROJECT_DIR}/backups" && touch "$LOG_FILE")
+chmod 700 "${PROJECT_DIR}/backups" && chmod 600 "$LOG_FILE"
 
 # Install in root crontab (avoids needing the docker group)
 (crontab -l 2>/dev/null | grep -v "ops/backup.sh"; echo "$CRON_LINE") | crontab -

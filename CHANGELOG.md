@@ -34,7 +34,8 @@ The version shown by the application comes from `backend/package.json`
     (`.env` and its copies, `cluster.env`, the backups) readable by root only,
     and refuses a new installation in a folder whose parents another account
     can change;
-  - `ops/install-cron.sh` refuses to schedule the backup in such a folder;
+  - `ops/install-cron.sh` refuses to schedule the backup in such a folder,
+    and creates `backups/` and its log readable by root only;
   - `ops/doctor.sh` checks it all (new **Permissions** section: owner of the
     files, parent folders, files with secrets, a `cluster.env` left behind);
   - the release archive no longer gives write access to the group.

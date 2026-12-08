@@ -242,6 +242,12 @@ UNSAFE_HELP="see https://github.com/$REPO/blob/main/docs/updating.md#moving-the-
 # extracted it. Run before any command reads the folder (docker compose reads
 # docker-compose.yml and .env), and again after each extraction.
 secure_folder() {
+  # A parent folder of another account could swap the whole installation:
+  # refused before anything is changed, until the installation is moved (the
+  # move keeps the data, it needs no new version)
+  if _bad=$(unsafe_folder "$(dirname "$DIR")"); then
+    die "$_bad can be changed by another account than root, which could then run commands as root through this installation (update, nightly backup). Nothing was changed. Move the installation under a folder of root first, then run this command again: $UNSAFE_HELP"
+  fi
   # No link inside: the release has none, and root must not follow one left by
   # another account to a system file when it changes owners and permissions
   [ -L "$DIR" ] && die "$DIR is a symbolic link: give the real folder with --dir"
@@ -256,10 +262,7 @@ $_links"
     [ -f "$_f" ] && { chmod 600 "$_f" || die "Cannot protect $_f"; }
   done
   [ -d "$DIR/backups" ] && { chmod -R go-rwx "$DIR/backups" || die "Cannot protect $DIR/backups"; }
-  if _bad=$(unsafe_folder "$(dirname "$DIR")"); then
-    warn "$_bad can be changed by another account than root, which could then run commands as root through this installation."
-    warn "Move the installation under a folder of root: $UNSAFE_HELP"
-  fi
+  return 0
 }
 
 # New files over the folder: .env, backups/ and other local files are kept

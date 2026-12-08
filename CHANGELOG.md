@@ -12,9 +12,10 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
-## 1.14.2 — 2026-12-07
+## 1.14.2 — 2026-12-08
 
-**Usual update**, no database change.
+No database change. **Installation in a home folder**: read
+**Before the update** below first.
 
 ### Fixed
 - `ops/doctor.sh` never showed the size of the database volume: the line is
@@ -32,8 +33,8 @@ The version shown by the application comes from `backend/package.json`
   - `install.sh` gives the folder to root at each installation and update,
     with write access for root only, makes the files that hold secrets
     (`.env` and its copies, `cluster.env`, the backups) readable by root only,
-    and refuses a new installation in a folder whose parents another account
-    can change;
+    and refuses to install or update, before changing anything, in a folder
+    whose parents another account can change;
   - `ops/install-cron.sh` refuses to schedule the backup in such a folder,
     and creates `backups/` and its log readable by root only;
   - `install.sh` and `ops/install-cron.sh` refuse a folder that holds a
@@ -65,15 +66,19 @@ The version shown by the application comes from `backend/package.json`
   ports published between the nodes, and a few screen labels.
 - Removed: the etcd 3.5 → 3.6 upgrade, which no published version needs.
 
+### Before the update
+**Installation in a home folder** (for example `/home/<user>/crispy`, an
+archive extracted by hand): `install.sh` refuses to update it. Move it first,
+one node at a time, with the version already installed; the data stays in
+place: [Moving the installation to a safe folder](docs/updating.md#moving-the-installation-to-a-safe-folder).
+An installation made with `install.sh` (in `/opt/crispy-portal`) has nothing
+to do.
+
 ### To do after the update
-1. From now on, run the scripts with `sudo`: `sudo sh ops/doctor.sh`.
-2. Look at the **Permissions** section of `sudo sh ops/doctor.sh`. If it
-   reports a parent folder (installation in a home folder), move the
-   installation, one node at a time:
-   [Moving the installation to a safe folder](docs/updating.md#moving-the-installation-to-a-safe-folder).
-   The data stays in place.
-3. Installation updated by hand (not with `install.sh`): run the command that
-   the **Permissions** section shows (`sudo chown -R root:root …`).
+1. From now on, run the scripts with `sudo`: `sudo sh ops/doctor.sh`. Its
+   **Permissions** section must be ✅.
+2. Installation updated by hand (not with `install.sh`): run the commands that
+   the **Permissions** section shows.
 
 ## 1.14.1 — 2026-12-07
 

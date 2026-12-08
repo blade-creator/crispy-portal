@@ -124,12 +124,13 @@ What keeps it safe: since the scripts run as root, nobody else may change them.
   (`/opt/crispy-portal/crispy` by default), never in a home folder such as
   `/home/<user>/`.
 
-`install.sh` refuses a new installation in a folder that is not safe, and sets
-the owner and the permissions at each installation and update.
+`install.sh` refuses to install or update in a folder that is not safe, before
+changing anything, and sets the owner and the permissions at each installation
+and update.
 `sudo sh ops/install-cron.sh` refuses to schedule the backup in such a folder,
 and `sudo sh ops/doctor.sh` checks it all (section **Permissions**). An
-installation made in a home folder before 1.14.2 can be moved without losing
-data: see
+installation made in a home folder before 1.14.2 must be moved before its next
+update, without losing data: see
 [Moving the installation to a safe folder](updating.md#moving-the-installation-to-a-safe-folder).
 
 `sudo` must be installed, also when you work as root (`apt-get install sudo` on

@@ -276,10 +276,13 @@ the same one, several of them may hold the IP.
 
 For an installation in a folder that another account than root can change,
 usually a home folder such as `/home/<user>/crispy`. Since 1.14.2,
-`install.sh` and `sudo sh ops/doctor.sh` warn about it, and
-`sudo sh ops/install-cron.sh` refuses it: the scripts run as root, so that
-account could get root access through them (see
-[Commands are run with sudo](README.md#commands-are-run-with-sudo)).
+`install.sh` refuses to update it and `sudo sh ops/install-cron.sh` refuses to
+schedule the backup there, until it is moved; `sudo sh ops/doctor.sh` reports
+it. The scripts run as root, so that account could get root access through
+them (see [Commands are run with sudo](README.md#commands-are-run-with-sudo)).
+
+**Move it first, then update**: the move needs no new version, and the
+commands below work with the version already installed.
 
 The data stays in place: it is in the Docker volumes, named after the project
 (`crispy`), not after the folder. In a cluster, move **one node at a time**,
@@ -303,8 +306,9 @@ Then:
 1. If this node makes the nightly backup (`sudo crontab -l | grep ops/backup.sh`
    shows a line), schedule it again from the new folder:
    `sudo sh ops/install-cron.sh` (it replaces the old line).
-2. Check: `sudo sh ops/install.sh status`, then `sudo sh ops/doctor.sh`: the
-   **Permissions** section must be ✅.
+2. Check: `sudo sh ops/install.sh status` and `sudo sh ops/doctor.sh`. Once
+   updated to 1.14.2 or later, the **Permissions** section of `doctor.sh` must
+   be ✅.
 3. The archives and restore points left next to the old folder can be moved to
    `/opt/crispy-portal/` or deleted (they contain the secrets).
 

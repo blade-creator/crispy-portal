@@ -189,6 +189,22 @@ yet:
 Feedback on Entra ID, Authentik, Okta or ADFS, and on the automatic certificate
 with OVHcloud, Cloudflare or Gandi, is welcome: open an issue.
 
+### Checked on every change
+
+Each pull request goes through these checks, and is merged only when they pass:
+
+| Check | What it covers |
+|---|---|
+| Unit tests | Backend logic, with imitations of the database and of the DNS host APIs |
+| Real stack tests | A fresh installation started in the CI: health, local administrator sign-in and OTP, HTTPS and an automatic certificate from a test authority, backup and restore, `doctor.sh`, log limits, secrets kept out of the containers that do not need them |
+| Code analysis | CodeQL and SonarQube Cloud (JavaScript, workflows); Aikido when its free quota allows |
+| Scripts and images | ShellCheck on every shell script, Hadolint on the Dockerfiles |
+| Dependencies and images | `npm audit`, Trivy on the built images (no fixable CRITICAL vulnerability) |
+| Secrets | gitleaks on the whole history |
+
+OpenSSF Scorecard rates the practices of the repository every week. Details:
+[CONTRIBUTING.md](CONTRIBUTING.md#tests).
+
 ---
 
 ## Roadmap

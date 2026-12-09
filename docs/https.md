@@ -30,7 +30,7 @@ to copy on the nodes, no restart.
 3. Set `APP_BASE_URL=https://<name>` in the `.env` of every node, declare the new
    callback URL in the identity provider, then recreate the app container with
    `sudo docker compose up -d --force-recreate app` (a `restart` does not re-read
-   `.env`; `sh ops/doctor.sh` warns when the running value differs).
+   `.env`; `sudo sh ops/doctor.sh` warns when the running value differs).
 4. Enable **Redirect HTTP to HTTPS** (only possible from an HTTPS page). When
    everything works, **HSTS** can be enabled as well.
 
@@ -43,7 +43,7 @@ name of `APP_BASE_URL`, the virtual IP, a node address); any other name is sent
 to the name of `APP_BASE_URL`. Without `APP_BASE_URL`, an unknown name is not
 redirected.
 
-If the redirect locks you out: `ops/admin.sh https-redirect off` on any node.
+If the redirect locks you out: `sudo sh ops/admin.sh https-redirect off` on any node.
 Browsers that received HSTS keep requiring HTTPS: repair the certificate.
 
 ## Automatic certificate (Let's Encrypt or another ACME authority)
@@ -81,7 +81,7 @@ over HTTPS (outgoing).
 
 ### Getting the first certificate
 
-1. Administration, **HTTPS** tab, card **Automatic certificate**: choose the
+1. **HTTPS / Certificate** screen, card **Automatic certificate**: choose the
    authority, check the names (the name of `APP_BASE_URL` is proposed, wildcards
    such as `*.example.com` are possible), then **Save**.
 2. Click **Request the certificate**. The portal shows one TXT record per name, for
@@ -113,7 +113,7 @@ usually wants **new values**, so an administrator must create the new record:
 - an event goes to the audit log, and to **Syslog** when it is enabled
   (`tls.acme_action_required`, then `tls.acme_reminder` 14, 7, 3 and 1 day(s)
   before expiry, `tls.acme_expired`): a monitoring tool can alert on them;
-- `sudo ops/doctor.sh` shows ❌ until it is done.
+- `sudo sh ops/doctor.sh` shows ❌ until it is done.
 
 The portal checks every hour: as soon as it sees the new record, it gets the
 certificate without a click. Until then, the current certificate stays in place.
@@ -159,6 +159,11 @@ What happens:
    `tls.acme_dns_gave_up`, `tls.acme_dns_test`.
 3. Going back to **I create them myself** erases the key.
 
+**Moving the domain to another host** (for example to Cloudflare, for a
+website): the key of the former host no longer works. Choose the new host in the
+settings and paste its key **before the next renewal**; the expiry date of the
+certificate is shown on the card.
+
 The node needs outgoing HTTPS to the host API: `eu.api.ovh.com` (or the other
 region), `api.cloudflare.com`, `api.gandi.net`, `api.hosting.ionos.com`.
 
@@ -169,7 +174,7 @@ Choose **Other ACME authority** and give its directory address (for step-ca,
 
 - **Authority certificate**: when the ACME server itself uses a certificate from
   an internal authority, paste that authority's root certificate (PEM);
-- **EAB identifier and HMAC key**: given by authorities that link the request to
+- **EAB key identifier** and **EAB HMAC key**: given by authorities that link the request to
   your account with them (ZeroSSL, commercial authorities). The key is stored
   encrypted with `APP_SECRET_KEY`.
 
@@ -205,9 +210,10 @@ managed on the proxy; nothing to upload in the portal.
 |---------|------------|
 | Browser blocks the page with an HSTS error, no way to continue | HSTS applies to a name on **every port**: another application on that name (or the parent domain) enabled it. Install a certificate the browser trusts for that name, or use another name. |
 | SSO sends the browser back to the old name or to port 443 | `APP_BASE_URL` must hold the exact public address, port included, and the container must be recreated (see above). |
-| Everyone is locked out after enabling the redirect | `ops/admin.sh https-redirect off` on any node. |
+| Everyone is locked out after enabling the redirect | `sudo sh ops/admin.sh https-redirect off` on any node. |
 | Automatic certificate: "No TXT record found", or "Incorrect TXT record" | The record is missing, has a typo, or has not reached the public DNS yet. Check with `dig TXT _acme-challenge.<name> @1.1.1.1`, then **Request the certificate** again (the values change). |
 | Automatic certificate: "Cannot resolve" or timeout | The node cannot reach the authority over HTTPS: allow outgoing HTTPS to it (for Let's Encrypt, `acme-v02.api.letsencrypt.org`). An outgoing proxy is not supported yet. |
+| Nothing answers, and the name resolves to another address than the portal's (Cloudflare: error 522) | The name goes through a proxy of the DNS host. At Cloudflare, an orange cloud: in **DNS → Records**, set the record of the portal's name to **DNS only**. Remove any `AAAA` record that does not lead to the portal. |
 | `http://` address does not answer, while `https://` works | Port 80 of the portal is not reachable: forward it too (firewall, DNAT), as for port 443. |
 | Automatic certificate installed, but one browser still shows the old certificate or an error | It reuses a connection opened before the change: reload the page, or close and reopen the browser. |
 | Automatic certificate: "refused the record … (HTTP 401/403)" | The key of the domain host is wrong, expired or lacks a right: create a new one (see [Records created by the portal](#records-created-by-the-portal)), **Test the connection**, **Save**, then **New request**. |

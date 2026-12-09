@@ -10,6 +10,7 @@ The simplest option — do this first to validate the installation. Read
 - [Installation with one command (recommended)](#installation-with-one-command-recommended)
 - [Installation from the archive](#installation-from-the-archive)
 - [`.env` variables](#env-variables)
+  - [Optional variables](#optional-variables)
 - [First login](#first-login)
 - [Next steps](#next-steps)
 
@@ -20,14 +21,18 @@ The simplest option — do this first to validate the installation. Read
 The server needs at least **2 vCPU, 2 GB of memory and 15 GB for Docker**: see
 [System requirements](requirements.md).
 
+With the [one-command installation](#installation-with-one-command-recommended),
+Docker is installed for you if it is missing (after your confirmation). For an
+installation from the archive, install it first:
+
 ```bash
 # Docker + Docker Compose v2
-curl -fsSL https://get.docker.com | sh
+curl -fsSL https://get.docker.com | sudo sh
 ```
 
 `curl` and `iproute2` must be present on the host (used by `ops/install.sh`).
 Docker commands are run with `sudo` (see
-[Docker without the docker group](README.md#docker-without-the-docker-group)).
+[Commands are run with sudo](README.md#commands-are-run-with-sudo)).
 
 ## Installation with one command (recommended)
 
@@ -62,7 +67,7 @@ The script:
 
 | Option | Effect |
 |---|---|
-| `--dir DIR` | Installation folder (default `/opt/crispy-portal/crispy`) |
+| `--dir DIR` | Installation folder (default `/opt/crispy-portal/crispy`). It and its parent folders must belong to root: a home folder is refused |
 | `--version X.Y.Z` | Version to install (default: the latest release) |
 | `--join FILE` | Node 2 or 3 of a cluster: the `cluster.env` created by the first node |
 | `--force` | Install again the same or an older version |
@@ -76,24 +81,28 @@ With `curl … | sudo sh`, options go after `-s --`:
 ## Installation from the archive
 
 Download `crispy-portal-X.Y.Z.tar.gz` and its `.sha256` file from the
-[Releases](https://github.com/blade-creator/crispy-portal/releases) page, then:
+[Releases](https://github.com/blade-creator/crispy-portal/releases) page, then
+extract it in a folder of root (never in a home folder: see
+[why](README.md#commands-are-run-with-sudo)):
 
 ```bash
 sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256   # must print "OK"
-tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy
-sh ops/install.sh init     # answer "1" to the number of nodes
-sh ops/install.sh start    # checks, starts, then follows the startup
+sudo mkdir -p /opt/crispy-portal
+sudo cp crispy-portal-X.Y.Z.tar.gz crispy-portal-X.Y.Z.tar.gz.sha256 /opt/crispy-portal/
+cd /opt/crispy-portal && sudo tar xzf crispy-portal-X.Y.Z.tar.gz && cd crispy
+sudo sh ops/install.sh init     # answer "1" to the number of nodes
+sudo sh ops/install.sh start    # checks, starts, then follows the startup
 ```
 
-`init` generates the secrets and passwords and writes `.env`. Docker commands ask
-for confirmation before using `sudo`.
+`init` generates the secrets and passwords and writes `.env`, readable by root
+only.
 
 The application is then available at **`http://<VM-IP>`** and
 **`https://<VM-IP>`** (self-signed certificate until you upload yours, see
 [HTTPS](https.md)).
 
 **Manual installation** (without the assistant): `cp .env.example .env`, fill in
-the variables (next section), run `sh ops/check-env.sh .env`, then
+the variables (next section), run `sudo sh ops/check-env.sh .env`, then
 `sudo docker compose up -d --build`.
 
 ## `.env` variables
@@ -127,6 +136,31 @@ the variables (next section), run `sh ops/check-env.sh .env`, then
 > to stay in standalone mode: the HAProxy entrypoint removes the missing backends
 > automatically.
 
+The cluster variables (virtual IP, `VRRP_*`, `FIREWALL_ALLOW`) are described in
+[Cluster installation](install-cluster.md).
+
+### Optional variables
+
+Settings you may change, on every node:
+
+| Variable | Default | Role |
+|----------|---------|------|
+| `SESSION_MAX_AGE_HOURS` | `8` | A session ends after this many hours without activity (each request starts the count again) |
+| `NODE1_NAME` … `NODE3_NAME` | empty | Names of the nodes shown in the **System** screen, above their address (written by the assistant) |
+| `OIDC_DEBUG_CLAIMS` | off | `1` writes the groups received from the OIDC provider in the application logs. For troubleshooting only, then remove it |
+
+Set by the assistant, **do not change them** once the portal is installed: the
+database already uses them, and some scripts expect the default values.
+
+| Variable | Default |
+|----------|---------|
+| `POSTGRES_DB`, `POSTGRES_USER` | `dashboard` |
+| `PATRONI_SCOPE` | `crispy-portal-cluster` |
+| `PATRONI_SUPERUSER_USERNAME`, `PATRONI_REPLICATION_USERNAME` | `postgres`, `replicator` |
+| `PATRONI_SUPERUSER_PASSWORD`, `PATRONI_REPLICATION_PASSWORD` | the values of `POSTGRES_SUPERUSER_PASSWORD` and `POSTGRES_REPL_PASSWORD` |
+| `PATRONI_RESTAPI_PASSWORD` | derived from `POSTGRES_SUPERUSER_PASSWORD` |
+| `ETCD_INITIAL_CLUSTER_STATE` | `new` |
+
 > **Warning — never change these once in production:**
 > `SESSION_SECRET` (logs everyone out) and above all `APP_SECRET_KEY`
 > (makes configuration exports and already encrypted SSO secrets unreadable).
@@ -139,7 +173,7 @@ openssl rand -hex 32   # one value for SESSION_SECRET, another for APP_SECRET_KE
 
 > **Changing `.env` later.** The containers read `.env` only when they are
 > created: after a change, run `sudo docker compose up -d --force-recreate app`.
-> A `restart` keeps the old values. `sh ops/doctor.sh` warns when the running
+> A `restart` keeps the old values. `sudo sh ops/doctor.sh` warns when the running
 > `APP_BASE_URL` differs from the file.
 
 > ⚠ **If the deployment fails**, erase the data before trying again: see
@@ -154,8 +188,8 @@ openssl rand -hex 32   # one value for SESSION_SECRET, another for APP_SECRET_KE
 4. Configure SSO (**Authentication** screen — see
    [Administration](administration.md#authentication-sso)), with at least one
    **admin group**
-5. Remove `ADMIN_BOOTSTRAP_PASSWORD` from `.env`, then run
-   `sudo docker compose up -d` to reload
+5. Remove `ADMIN_BOOTSTRAP_PASSWORD` from `.env` (on every node, in a cluster),
+   then run `sudo docker compose up -d` to apply it
 
 The `.env` account is created only while no local administrator exists: changing
 these variables later has no effect. Further accounts are created in the
@@ -165,5 +199,5 @@ synchronised (NTP).
 ## Next steps
 
 - Your own certificate: [HTTPS](https.md).
-- Daily backups: `sudo ops/install-cron.sh` (see [Backup and restore](backup-restore.md)).
+- Daily backups: `sudo sh ops/install-cron.sh` (see [Backup and restore](backup-restore.md)).
 - Installing a new version later: [Updating](updating.md).

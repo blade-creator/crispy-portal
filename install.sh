@@ -211,10 +211,68 @@ download() {
   ok "Kept in $PARENT/$ARCHIVE (keep the archives of previous versions)"
 }
 
+# Root runs the scripts of the installation (update, nightly backup, sudo): no
+# other account may change them, nor swap the folder through one of its
+# parents. A folder is safe when it and every parent belong to root and only
+# root can write to them; a root folder with the sticky bit (/tmp) is safe too,
+# since nobody can rename what root put there. Prints the first unsafe folder
+# (the nearest existing one when DIR does not exist yet). Same function in
+# ops/lib-perms.sh (install.sh is published alone): keep both in step.
+unsafe_folder() {
+  _p=$1
+  while [ ! -e "$_p" ]; do _p=$(dirname "$_p"); done
+  _p=$(cd "$_p" && pwd -P) || { echo "$1"; return 0; }
+  while :; do
+    _st=$(stat -c '%u %a' "$_p" 2>/dev/null) || { echo "$_p"; return 0; }
+    _uid=${_st% *}; _mode=${_st#* }
+    if [ "$_uid" != 0 ] || { [ $((0$_mode & 022)) -ne 0 ] && [ $((0$_mode & 01000)) -eq 0 ]; }; then
+      echo "$_p"; return 0
+    fi
+    [ "$_p" = / ] && return 1
+    _p=$(dirname "$_p")
+  done
+}
+
+# Help text when the folder is not safe: it is printed, not run
+UNSAFE_HELP="see https://github.com/$REPO/blob/main/docs/updating.md#moving-the-installation-to-a-safe-folder"
+
+# The scripts of the folder are run as root (sudo, cron, this script): only
+# root may change them. Before 1.14.2 the archive gave write access to the
+# group, and an installation made by hand belonged to the account that
+# extracted it. Run before any command reads the folder (docker compose reads
+# docker-compose.yml and .env), and again after each extraction.
+secure_folder() {
+  # A parent folder of another account could swap the whole installation:
+  # refused before anything is changed, until the installation is moved (the
+  # move keeps the data, it needs no new version)
+  if _bad=$(unsafe_folder "$(dirname "$DIR")"); then
+    die "$_bad can be changed by another account than root, which could then run commands as root through this installation (update, nightly backup). Nothing was changed. Move the installation under a folder of root first, then run this command again: $UNSAFE_HELP"
+  fi
+  # No link inside: the release has none, and root must not follow one left by
+  # another account to a system file when it changes owners and permissions
+  [ -L "$DIR" ] && die "$DIR is a symbolic link: give the real folder with --dir"
+  _links=$(find "$DIR" -type l -print 2>/dev/null | head -n 5)
+  [ -z "$_links" ] || die "Symbolic links in $DIR (the release has none): remove them, then run again:
+$_links"
+  chown -R 0:0 "$DIR" && chmod -R go-w "$DIR" || die "Cannot set the owner and permissions of $DIR"
+  # The files holding the secrets are readable by root only: .env and its
+  # copies, cluster.env, and the database backups (an older installation may
+  # have left them readable by everyone)
+  for _f in "$DIR/.env" "$DIR"/.env.bak.* "$DIR/cluster.env"; do
+    [ -f "$_f" ] && { chmod 600 "$_f" || die "Cannot protect $_f"; }
+  done
+  [ -d "$DIR/backups" ] && { chmod -R go-rwx "$DIR/backups" || die "Cannot protect $DIR/backups"; }
+  return 0
+}
+
 # New files over the folder: .env, backups/ and other local files are kept
 extract() {
   mkdir -p "$DIR" || die "Cannot create $DIR"
   tar xzf "$PARENT/$ARCHIVE" -C "$DIR" --strip-components=1 || die "Extraction failed"
+  # The scripts of the folder are run as root (sudo, cron): only root may change
+  # them. Before 1.14.2 the archive gave write access to the group, and an
+  # installation made by hand belonged to the account that extracted it.
+  secure_folder
   # HAProxy runs unprivileged: its mounted files must be readable by everyone
   chmod a+r "$DIR/ha/haproxy.cfg" "$DIR/ha/haproxy-entrypoint.sh"
   ok "Files of $VERSION in $DIR"
@@ -223,6 +281,8 @@ extract() {
 # ── 4a. New installation ──────────────────────────────────────────────────────
 new_installation() {
   section "New installation in $DIR"
+  [ -L "$DIR" ] && die "$DIR is a symbolic link: give the real folder with --dir"
+  _bad=$(unsafe_folder "$DIR") && die "$_bad can be changed by another account than root: the scripts of the portal run as root, so it would get root access. Install under a folder of root (default: /opt/crispy-portal/crispy, --dir to choose)"
   has_tty || die "A new installation asks questions: run it from a terminal"
   if [ -n "$OPT_JOIN" ]; then
     JOIN=$OPT_JOIN
@@ -256,9 +316,9 @@ new_installation() {
   run_tty sh ops/install.sh start; _rc=$?
   case "$_rc" in
     0) ;;
-    2) [ "$CLUSTER" -eq 1 ] || die "The server did not become ready: sh ops/doctor.sh in $DIR"
+    2) [ "$CLUSTER" -eq 1 ] || die "The server did not become ready: sudo sh ops/doctor.sh in $DIR"
        warn "The cluster is not complete yet: the nodes join by themselves once started." ;;
-    *) die "Start failed (see above). Once fixed: cd $DIR && sh ops/install.sh start" ;;
+    *) die "Start failed (see above). Once fixed: cd $DIR && sudo sh ops/install.sh start" ;;
   esac
   if [ "$CLUSTER" -eq 1 ]; then
     if [ -n "$(env_get VIP_IP)" ]; then
@@ -268,14 +328,14 @@ new_installation() {
   fi
   if [ "$_rc" -eq 2 ]; then
     section "Installed, cluster not complete"
-    info "Install and start the other nodes, then check:  cd $DIR && sh ops/install.sh status"
-    info "If a started node stays missing, check the ports between the nodes:  sh ops/doctor.sh"
+    info "Install and start the other nodes, then check:  cd $DIR && sudo sh ops/install.sh status"
+    info "If a started node stays missing, check the ports between the nodes:  sudo sh ops/doctor.sh"
     info "Folder: $DIR (recorded in $CONF)"
     exit 2
   fi
   section "Done"
   info "Folder: $DIR (recorded in $CONF)"
-  info "Diagnosis at any time:  cd $DIR && sh ops/doctor.sh"
+  info "Diagnosis at any time:  cd $DIR && sudo sh ops/doctor.sh"
   info "Update later: run the same command again."
 }
 
@@ -291,7 +351,7 @@ restore_point() {
   # Resuming an unfinished update: the folder and the images may already be
   # the new ones, so the restore point made by the first attempt is kept
   if [ -f "$DIR/$MARKER_NAME" ]; then
-    [ -f "$PARENT/$_name" ] || die "The restore point of the first attempt ($PARENT/$_name) is missing: go back by hand from a backup (ops/restore.sh), or remove $DIR/$MARKER_NAME to start over"
+    [ -f "$PARENT/$_name" ] || die "The restore point of the first attempt ($PARENT/$_name) is missing: go back by hand from a backup (sudo sh ops/restore.sh), or remove $DIR/$MARKER_NAME to start over"
     ok "Restore point of the first attempt kept: $PARENT/$_name and images tagged :previous"
     return 0
   fi
@@ -512,6 +572,7 @@ main() {
   if [ "$MODE" = install ]; then
     new_installation
   else
+    secure_folder
     update
   fi
 }

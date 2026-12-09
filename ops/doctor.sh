@@ -43,6 +43,53 @@ else
   hint "cp .env.example .env && nano .env"
 fi
 
+# ── Permissions ───────────────────────────────────────────────────────────────
+# The scripts of this folder run as root (sudo, cron, install.sh): a file that
+# another account can change, or a parent folder that it can rename, would let
+# that account run commands as root.
+. ./ops/lib-perms.sh
+section "Permissions"
+LINKS=$(find . -type l -print 2>/dev/null | head -n 5)
+if [ -n "$LINKS" ]; then
+  err "Symbolic links in the folder (the release has none; root could follow them):"
+  echo "$LINKS" | while IFS= read -r f; do hint "$f"; done
+  hint "Remove them: sudo rm <link>"
+fi
+NOT_ROOT=$(find . ! -user 0 -print 2>/dev/null | head -n 5)
+WRITABLE=$(find . \( -type f -o -type d \) -perm /022 -print 2>/dev/null | head -n 5)
+if [ -n "$NOT_ROOT" ]; then
+  err "Files that do not belong to root (the scripts run as root):"
+  echo "$NOT_ROOT" | while IFS= read -r f; do hint "$f"; done
+  hint "sudo chown -R root:root $(pwd) && sudo chmod -R go-w $(pwd)"
+elif [ -n "$WRITABLE" ]; then
+  err "Files that other accounts can change (the scripts run as root):"
+  echo "$WRITABLE" | while IFS= read -r f; do hint "$f"; done
+  hint "sudo chmod -R go-w $(pwd)"
+else
+  ok "Folder owned and writable by root only"
+fi
+# The folder itself is checked above (find includes "."); here its parents
+if BAD_PARENT=$(unsafe_folder "$(dirname "$(pwd -P)")"); then
+  err "Parent folder $BAD_PARENT can be changed by another account than root"
+  hint "Move the installation under a folder of root (/opt/crispy-portal/crispy): docs/updating.md, Moving the installation to a safe folder"
+else
+  ok "Parent folders owned and writable by root only"
+fi
+# The files holding the secrets: .env and its copies, cluster.env, backups
+READABLE=$(find . -maxdepth 1 -type f \( -name .env -o -name '.env.bak.*' -o -name cluster.env \) -perm /077 -print 2>/dev/null
+           [ -d backups ] && find backups -perm /077 -print 2>/dev/null | head -n 3)
+if [ -n "$READABLE" ]; then
+  err "Files with secrets that other accounts can read:"
+  echo "$READABLE" | while IFS= read -r f; do hint "$f"; done
+  hint "sudo chmod 600 $(pwd)/.env* && sudo chmod -R go-rwx $(pwd)/backups"
+else
+  ok "Secrets (.env, backups) readable by root only"
+fi
+if [ -f cluster.env ]; then
+  warn "cluster.env is still here: it holds every secret, delete it once the 3 nodes have joined"
+  hint "sudo rm $(pwd)/cluster.env"
+fi
+
 # ── Docker containers ─────────────────────────────────────────────────────────
 section "Docker containers"
 for SVC in etcd patroni haproxy app; do
@@ -193,11 +240,17 @@ if [ -n "$DISK_USAGE" ]; then
   fi
 fi
 
-# pg_data volume
-VOL=$(sudo docker volume inspect "$(sudo docker compose ps -q patroni 2>/dev/null | head -1 | xargs sudo docker inspect --format '{{range .Mounts}}{{if eq .Destination \"/var/lib/postgresql/data\"}}{{.Name}}{{end}}{{end}}' 2>/dev/null)" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['Mountpoint'])" 2>/dev/null || true)
-if [ -n "$VOL" ]; then
-  PG_SIZE=$(du -sh "$VOL" 2>/dev/null | cut -f1)
-  ok "pg_data volume: ${PG_SIZE} (${VOL})"
+# Size of the database volume. The volume lives under Docker's folder, readable
+# by root only: both the lookup and du go through sudo.
+PG_CID=$(sudo docker compose ps -q patroni 2>/dev/null | head -n 1)
+if [ -n "$PG_CID" ]; then
+  PG_DIR=$(sudo docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Source}}{{end}}{{end}}' "$PG_CID" 2>/dev/null || true)
+  PG_SIZE=$([ -n "$PG_DIR" ] && sudo du -sh "$PG_DIR" 2>/dev/null | cut -f1 || true)
+  if [ -n "$PG_SIZE" ]; then
+    ok "Database volume: ${PG_SIZE} (${PG_DIR})"
+  else
+    warn "Size of the database volume unknown"
+  fi
 fi
 
 # Docker's folder can be on another disk than this one
@@ -284,12 +337,12 @@ if ! LAST_BACKUP=$(marker last_backup_at); then
   hint "sudo docker compose logs patroni"
 elif [ -z "$LAST_BACKUP" ]; then
   warn "No backup recorded"
-  hint "ops/backup.sh  (then schedule with ops/install-cron.sh)"
+  hint "sudo sh ops/backup.sh  (then schedule with sudo sh ops/install-cron.sh)"
 else
   BACKUP_NODE=$(marker last_backup_node)
   BACKUP_FILE=$(marker last_backup_file)
   if [ -z "$BACKUP_NODE" ]; then
-    ok "Last backup: ${LAST_BACKUP} (node not recorded: run ops/backup.sh again)"
+    ok "Last backup: ${LAST_BACKUP} (node not recorded: run sudo sh ops/backup.sh again)"
   else
     THIS_NODE=$(sed -n 's/^NODE_NAME=//p' .env 2>/dev/null | head -n 1 | tr -cd 'A-Za-z0-9._-')
     [ -n "$THIS_NODE" ] || THIS_NODE=$(hostname)

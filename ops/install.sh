@@ -99,7 +99,7 @@ env_get() {
   printf '%s' "$_v"
 }
 
-need_env() { [ -f "$ENV_FILE" ] || die ".env not found — run: ops/install.sh init (or join)"; }
+need_env() { [ -f "$ENV_FILE" ] || die ".env not found — run: sudo sh ops/install.sh init (or join)"; }
 
 # IP addresses of the declared nodes, one per line
 node_ips() {
@@ -305,21 +305,26 @@ cmd_init() {
 
   section "Next steps"
   if [ "$NODES" -eq 3 ]; then
-    info "1. Copy cluster.env to nodes 2 and 3 (it contains the secrets), for example:"
-    info "     scp cluster.env user@$IP2:$PROJECT_DIR/"
-    info "2. On each of them:  ops/install.sh join cluster.env"
-    info "3. On every node:    ops/install.sh start"
-    [ -n "$VIP" ] && info "4. On every node:    ops/install.sh vip"
-    info "Then delete cluster.env everywhere."
+    # cluster.env is readable by root only: a copy readable by the account
+    # that runs scp, never by the others (umask 077), deleted afterwards
+    info "1. Copy cluster.env to nodes 2 and 3 (it contains every secret):"
+    info "     (umask 077; sudo cat $CLUSTER_FILE > ~/cluster.env)"
+    info "     scp ~/cluster.env user@$IP2:    and    scp ~/cluster.env user@$IP3:"
+    info "2. On each of them, install with that file:"
+    info "     curl -fsSL https://crispyportal.com/install.sh | sudo sh -s -- --join ~/cluster.env"
+    info "   or, from the archive:  sudo sh ops/install.sh join ~/cluster.env"
+    info "3. On every node:    sudo sh ops/install.sh start"
+    [ -n "$VIP" ] && info "4. On every node:    sudo sh ops/install.sh vip"
+    info "Then delete every copy: rm ~/cluster.env on the 3 nodes, and sudo rm $CLUSTER_FILE"
   else
-    info "Run: ops/install.sh start"
+    info "Run: sudo sh ops/install.sh start"
   fi
 }
 
 # ── join ──────────────────────────────────────────────────────────────────────
 cmd_join() {
   FILE="${1:-}"
-  [ -n "$FILE" ] || die "Usage: ops/install.sh join cluster.env"
+  [ -n "$FILE" ] || die "Usage: sudo sh ops/install.sh join cluster.env"
   case "$FILE" in /*) ;; *) [ -f "$FILE" ] || FILE="$PROJECT_DIR/$FILE" ;; esac
   [ -f "$FILE" ] || die "File not found: $1"
   for key in SESSION_SECRET APP_SECRET_KEY POSTGRES_PASSWORD ETCD_INITIAL_CLUSTER PATRONI_ETCD3_HOSTS NODE1_IP NODE2_IP NODE3_IP; do
@@ -347,7 +352,7 @@ cmd_join() {
   PRIORITY=""; [ -n "$(env_get VIP_IP "$FILE")" ] && PRIORITY=$((102 - NUM))
   write_env "$MY_NAME" "$MY_IP" "$PRIORITY" "$(interface_of "$MY_IP")" "$FILE"
   ok ".env created"
-  info "Next: ops/install.sh start"
+  info "Next: sudo sh ops/install.sh start"
   info "Then delete the copy: rm $(basename "$FILE")"
 }
 
@@ -477,7 +482,7 @@ cmd_start() {
   if [ "$(node_ips | wc -l)" -gt 1 ]; then
     info "Start the other nodes whenever you like: this one waits for them."
   fi
-  info "Ctrl-C is safe: the stack keeps running (check later: ops/install.sh status)."
+  info "Ctrl-C is safe: the stack keeps running (check later: sudo sh ops/install.sh status)."
   LAST=""; ELAPSED=0
   while :; do
     if probe; then echo ""; ok "$SUMMARY"; ok "Crispy Portal is ready"; break; fi
@@ -494,7 +499,7 @@ cmd_start() {
     fi
     sleep "$WAIT_INTERVAL"; ELAPSED=$((ELAPSED + WAIT_INTERVAL + 1))
   done
-  if [ -n "$(env_get VIP_IP)" ]; then info "Virtual IP: run ops/install.sh vip on every node"; fi
+  if [ -n "$(env_get VIP_IP)" ]; then info "Virtual IP: run sudo sh ops/install.sh vip on every node"; fi
 }
 
 # ── vip ───────────────────────────────────────────────────────────────────────
@@ -515,7 +520,7 @@ render_keepalived() {
 
 cmd_vip() {
   PRINT_ONLY=0
-  case "${1:-}" in --print-only) PRINT_ONLY=1 ;; "") ;; *) die "Usage: ops/install.sh vip [--print-only]" ;; esac
+  case "${1:-}" in --print-only) PRINT_ONLY=1 ;; "") ;; *) die "Usage: sudo sh ops/install.sh vip [--print-only]" ;; esac
   need_env
   VIP=$(env_get VIP_IP)
   [ -n "$VIP" ] || die "No VIP_IP in .env (external load balancer or standalone): nothing to configure"
@@ -559,7 +564,7 @@ cmd_vip() {
   info "3. write $KEEPALIVED_CONF (an existing file is kept as a copy)"
   info "4. check the syntax, then enable and restart keepalived"
   info "Apply the same version on all nodes: mixing configurations can leave the IP on several nodes."
-  confirm "Apply these actions now?" || { warn "Nothing changed. Manual method: ops/install.sh vip --print-only"; return 0; }
+  confirm "Apply these actions now?" || { warn "Nothing changed. Manual method: sudo sh ops/install.sh vip --print-only"; return 0; }
 
   if ! command -v keepalived >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
     command -v apt-get >/dev/null 2>&1 || die "Install keepalived and curl with your package manager, then run again"
@@ -609,7 +614,7 @@ cmd_firewall() {
     --remove) REMOVE=1 ;;
     --yes) FW_YES=1 ;;   # same actions, no question (install.sh, after an update)
     "") ;;
-    *) die "Usage: ops/install.sh firewall [--remove|--yes]" ;;
+    *) die "Usage: sudo sh ops/install.sh firewall [--remove|--yes]" ;;
   esac
   SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
 

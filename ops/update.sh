@@ -37,7 +37,7 @@ echo "╚═══════════════════════�
 # through the local HAProxy, which another node can answer for
 env_value() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r '; }
 if [ -n "$(env_value NODE2_IP)$(env_value NODE3_IP)" ] && [ "$(env_value NODE2_IP)" != "$(env_value NODE1_IP)" ]; then
-  err "This node belongs to a cluster: ops/update.sh is for a standalone installation only"
+  err "This node belongs to a cluster: sudo sh ops/update.sh is for a standalone installation only"
   info "Follow docs/updating.md, section \"Updating a cluster\" (one node at a time)"
   exit 1
 fi
@@ -171,7 +171,7 @@ else
     else
       err "Rollback failed — manual intervention required"
       err "  sudo docker compose logs app patroni"
-      err "  ops/restore.sh backups/pre-update/<latest dump>"
+      err "  sudo sh ops/restore.sh backups/pre-update/<latest dump>"
     fi
   else
     warn "No rollback image available"

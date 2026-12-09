@@ -50,7 +50,7 @@ not been measured yet: take the recommended 4 GB for production.
 The vulnerability scan (`ops/scan.sh`) and the image build of an update load
 the server for several minutes. In a cluster:
 
-- run `ops/scan.sh` on a node that **does not hold the virtual IP**: the scan
+- run `sudo sh ops/scan.sh` on a node that **does not hold the virtual IP**: the scan
   result is shared by all nodes, one node is enough. The script warns when it
   runs on the node that holds it;
 - the update builds the images on each node (`docker compose build`, see
@@ -88,8 +88,11 @@ HTTPS (443) to:
 | Destination | When |
 |---|---|
 | `registry-1.docker.io`, `quay.io` and the Docker Hub storage | Install and update: base images |
+| `github.com`, `release-assets.githubusercontent.com`, `crispyportal.com` | Install and update with `install.sh`: the release archive |
 | `registry.npmjs.org` | Install and update (build); `ops/scan.sh` (npm audit) |
-| `github.com`, `objects.githubusercontent.com` | `ops/scan.sh`: Trivy download, once |
+| `dl-cdn.alpinelinux.org` | Install and update (build of the application image) |
+| `deb.debian.org`, `security.debian.org`, `apt.postgresql.org`, `pypi.org`, `files.pythonhosted.org` | Install and update (build of the database image) |
+| `github.com`, `release-assets.githubusercontent.com` | `ops/scan.sh`: Trivy download, once |
 | `mirror.gcr.io`, `ghcr.io` | `ops/scan.sh`: Trivy vulnerability database |
 | Your identity provider (OIDC / SAML) | Sign-in |
 | `acme-v02.api.letsencrypt.org` (or your ACME authority) | Automatic certificate, if used |

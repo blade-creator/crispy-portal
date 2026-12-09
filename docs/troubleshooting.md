@@ -29,7 +29,7 @@ Start with the 30-second diagnosis, then look for your symptom below.
 ## 30-second diagnosis
 
 ```bash
-sudo ops/doctor.sh
+sudo sh ops/doctor.sh
 ```
 
 This script checks everything (containers, database, Patroni cluster, the
@@ -46,7 +46,7 @@ See also the **System** screen in the administration interface.
 sudo docker compose ps
 
 # Smoke tests (healthz, readyz, login page, API authentication)
-ops/smoke.sh
+sudo sh ops/smoke.sh
 
 # Or directly with curl
 curl http://<IP>/healthz
@@ -74,9 +74,9 @@ sudo docker compose up -d --force-recreate app
 | Symptom | What to check |
 |---------|---------------|
 | "Access denied" after SSO login | The user belongs to no admin group. Check the groups returned by the IdP and the list of admin groups. |
-| Local sign-in: "incorrect credentials, or account temporarily locked" | Wrong password, or the account is locked: another administrator uses **Unlock**, or run `ops/admin.sh unlock <email>`. |
+| Local sign-in: "incorrect credentials, or account temporarily locked" | Wrong password, or the account is locked: another administrator uses **Unlock**, or run `sudo sh ops/admin.sh unlock <email>`. |
 | Verification code always refused | The clock of the phone or of a node is wrong. Check `timedatectl` on each node (NTP). |
-| Lost phone and no recovery code | Another administrator uses **Reset verification**, or run `ops/admin.sh reset-otp <email>`. |
+| Lost phone and no recovery code | Another administrator uses **Reset verification**, or run `sudo sh ops/admin.sh reset-otp <email>`. |
 | "Too many login attempts" | Limit of failed attempts reached: see [below](#login-too-many-login-attempts). |
 | Groups are not received | Wrong claim or attribute name. With OIDC, set `OIDC_DEBUG_CLAIMS=1` to see the received claims in the logs; also check the mapper on the IdP side. |
 | Immediate logout / login loop | `SECURE_COOKIES=true` in `.env` while the page is on HTTP: remove the line. Behind a reverse proxy, it must send `X-Forwarded-Proto`. |
@@ -94,7 +94,7 @@ Local sign-in accepts 10 failed attempts per address, and 50 in total, every
 15 minutes. Separately, all sign-in addresses (`/auth/…`) accept 20 requests per
 minute per address. Wait for the window to end.
 
-This limit is not the account lock (`ops/admin.sh unlock <email>`, see
+This limit is not the account lock (`sudo sh ops/admin.sh unlock <email>`, see
 [Script reference](scripts.md#opsadminsh--recover-the-access-to-the-administration)).
 
 To reset all the counters at once, on the node holding the database leader:
@@ -143,11 +143,19 @@ done
 
 ### No disk space left
 
+`sudo sh ops/doctor.sh` (section **Disk space**) and the **System** screen (card
+**Logs and storage**) show what takes the space: database, audit log, container
+logs.
+
 ```bash
 df -h
-sudo docker system prune            # removes unused images and containers
-sudo docker volume ls               # list the volumes
+sudo docker builder prune -f        # build cache: often the largest, safe to empty
+sudo docker system prune            # stopped containers, unused networks and images
+sudo docker volume ls               # list the volumes (never remove *_pg_data)
 ```
+
+When the audit log is what grows, shorten its retention (**Audit** screen,
+**Log retention** card).
 
 ### Full reset (data loss!)
 
@@ -156,7 +164,7 @@ sudo docker compose down -v         # removes containers AND volumes
 sudo docker compose up -d --build
 ```
 
-> Then restore from a backup: `ops/restore.sh <file.sql.gz>` (see
+> Then restore from a backup: `sudo sh ops/restore.sh <file.sql.gz>` (see
 > [Backup and restore](backup-restore.md)).
 
 ### An `ops/` script prints nothing
@@ -192,11 +200,15 @@ sudo docker compose logs etcd
 sudo docker compose exec etcd etcdctl endpoint health
 sudo docker compose exec etcd etcdctl member list   # list the known members
 
-# Corrupted volumes → reset (Patroni will recreate the data)
+# Corrupted volumes → reset, ONLY on a cluster that has never formed: stop all
+# 3 nodes first, then on each of them (Patroni will recreate its data)
 sudo docker compose down
-sudo docker volume rm crispy_etcd_data   # on the 3 nodes
+sudo docker volume rm crispy_etcd_data
 # (ETCD_INITIAL_CLUSTER_STATE=new is the default value)
 ```
+
+On a cluster in service, never erase etcd on several nodes: a single member
+that lost its data can be replaced, the others keep the quorum.
 
 ### Patroni refuses to start
 
@@ -205,8 +217,11 @@ sudo docker compose logs patroni
 curl http://<NODE_IP>:8008/health    # {"state":"running",...}
 curl http://<NODE_IP>:8008/primary   # 200 = primary, 503 = replica
 
-# Leftovers from a previous deployment
-sudo docker volume rm crispy_pg_data   # on the affected node
+# Leftovers from a previous deployment, on a REPLICA only: it copies the data
+# back from the leader at its next start. Never on the leader, nor in standalone
+# mode: that erases the database (back up first, ops/backup.sh)
+sudo docker compose down
+sudo docker volume rm crispy_pg_data
 ```
 
 ### The app cannot write to the database
@@ -234,7 +249,7 @@ is up. Do not remove these directives.
 HAProxy runs as an unprivileged user. The files mounted into the container must be
 readable:
 ```bash
-chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh
+sudo chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh
 sudo docker compose up -d haproxy
 ```
 

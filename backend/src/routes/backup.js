@@ -12,6 +12,16 @@ const { serverError } = require('../lib/errors');
 
 const router = express.Router();
 
+// Settings that describe this installation, not its configuration: the last
+// backup and the last vulnerability scan (written by ops/backup.sh and
+// ops/scan.sh). Never exported, and ignored in an import (exports made before
+// 1.14.2 carry them), so that the System screen never shows another
+// installation's backup or scan. To add one, list its key here.
+const LOCAL_ONLY_SETTINGS = new Set([
+  'last_backup_at', 'last_backup_node', 'last_backup_file',
+  'last_scan_at', 'last_scan_result',
+]);
+
 // GET /api/backup/export
 router.get('/export', requireAdmin, async (req, res) => {
   try {
@@ -34,7 +44,9 @@ router.get('/export', requireAdmin, async (req, res) => {
     );
 
     const { rows: settingsRows } = await pool.query('SELECT key, value FROM settings');
-    const settings = Object.fromEntries(settingsRows.map(({ key, value }) => [key, value]));
+    const settings = Object.fromEntries(settingsRows
+      .filter(({ key }) => !LOCAL_ONLY_SETTINGS.has(key))
+      .map(({ key, value }) => [key, value]));
 
     const payload = JSON.stringify({
       version: 2,
@@ -154,6 +166,7 @@ router.post('/import', requireAdmin, express.text({ type: '*/*', limit: '50mb' }
       for (const [k, v] of Object.entries(settings)) {
         if (k.startsWith('tls_')) continue;   // HTTPS options belong to this installation
         if (k === 'audit_retention_days') continue;   // below, checked
+        if (LOCAL_ONLY_SETTINGS.has(k)) continue;     // this installation's own state
         await client.query(
           'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
           [k, v]

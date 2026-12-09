@@ -12,6 +12,74 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.14.2 — 2026-12-08
+
+No database change. **Installation in a home folder**: read
+**Before the update** below first.
+
+### Fixed
+- `ops/doctor.sh` never showed the size of the database volume: the line is
+  back in the **Disk space** section. The continuous integration now runs
+  `doctor.sh`.
+- Importing the configuration of another installation also copied its date of
+  last backup and its last vulnerability scan: the **System** screen showed
+  them until the next backup and scan. The export no longer carries them, and
+  an import ignores them in older files.
+- **Security: the scripts run as root, but other accounts could change
+  them.** An installation in a folder of an ordinary account (a home folder,
+  for an archive extracted by hand) let that account get root access through
+  the nightly backup or the update, and the release archive gave write access
+  to the group. Now:
+  - `install.sh` gives the folder to root at each installation and update,
+    with write access for root only, makes the files that hold secrets
+    (`.env` and its copies, `cluster.env`, the backups) readable by root only,
+    and refuses to install or update, before changing anything, in a folder
+    whose parents another account can change;
+  - `ops/install-cron.sh` refuses to schedule the backup in such a folder,
+    and creates `backups/` and its log readable by root only;
+  - `install.sh` and `ops/install-cron.sh` refuse a folder that holds a
+    symbolic link (the release has none), before changing any permission:
+    root must not follow a link to a system file;
+  - `ops/doctor.sh` checks it all (new **Permissions** section: owner of the
+    files, parent folders, symbolic links, files with secrets, a
+    `cluster.env` left behind);
+  - the release archive no longer gives write access to the group.
+- `ops/install.sh init` showed a `scp cluster.env` command that an ordinary
+  account cannot run (the file is readable by root only). It now shows a copy
+  that works, readable by your account only, and how to delete every copy.
+
+### Documentation
+- **One rule for every command: `sudo`** (`sudo sh ops/<script>.sh`,
+  `sudo docker …`, `curl … | sudo sh`). The documentation used three forms,
+  and the commands without `sudo` failed on an installation made with
+  `install.sh`, which belongs to root. Why, and what keeps it safe:
+  [Commands are run with sudo](docs/README.md#commands-are-run-with-sudo). The
+  messages of the scripts follow the same rule.
+- Reviewed against the code. New: the optional `.env` variables
+  (`SESSION_MAX_AGE_HOURS`, node names) and those not to change; the addresses
+  the builds download from; a portal name behind a DNS host proxy (Cloudflare);
+  moving the domain to another host with the automatic certificate.
+- Troubleshooting: emptying the build cache when the disk is full; the volume
+  removals are limited to the cases where they are safe.
+- Corrected: what the configuration export carries (also Syslog, audit
+  retention, lock policy of the local accounts), the audit events listed, the
+  ports published between the nodes, and a few screen labels.
+- Removed: the etcd 3.5 → 3.6 upgrade, which no published version needs.
+
+### Before the update
+**Installation in a home folder** (for example `/home/<user>/crispy`, an
+archive extracted by hand): `install.sh` refuses to update it. Move it first,
+one node at a time, with the version already installed; the data stays in
+place: [Moving the installation to a safe folder](docs/updating.md#moving-the-installation-to-a-safe-folder).
+An installation made with `install.sh` (in `/opt/crispy-portal`) has nothing
+to do.
+
+### To do after the update
+1. From now on, run the scripts with `sudo`: `sudo sh ops/doctor.sh`. Its
+   **Permissions** section must be ✅.
+2. Installation updated by hand (not with `install.sh`): run the commands that
+   the **Permissions** section shows.
+
 ## 1.14.1 — 2026-12-07
 
 **Usual update**, no database change.

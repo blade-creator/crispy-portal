@@ -185,9 +185,21 @@ jobs:
       - name: Backup and restore check
         run: |
           set -eu
-          sh ops/backup.sh
-          FILE=$(ls -t backups/backup_dashboard_*.sql.gz | head -1)
-          sh ops/restore.sh --test "$FILE"
+          # As the documentation says: with sudo (the backups belong to root)
+          sudo sh ops/backup.sh
+          FILE=$(sudo sh -c 'ls -t backups/backup_dashboard_*.sql.gz' | head -1)
+          sudo sh ops/restore.sh --test "$FILE"
+
+      # doctor.sh: the disk lines read Docker's folder through sudo (1.14.2: the
+      # database volume size was never shown). Its exit code is not checked: a
+      # CI stack has no certificate nor backup history.
+      - name: Diagnosis (doctor.sh)
+        run: |
+          set -u
+          OUT=$(sudo sh ops/doctor.sh 2>&1 || true)
+          echo "$OUT"
+          echo "$OUT" | grep -q "Database volume: [0-9]"
+          echo "$OUT" | grep -q "Logs of app: .*at most 3 × 10m"
 
       # 1.14.0: every container log is limited (docker-compose.yml, x-logging),
       # and the audit purge deletes the rows older than the retention, and only

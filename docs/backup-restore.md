@@ -5,7 +5,7 @@ Three complementary ways to protect the portal:
 | What | How | Contains | Use it for |
 |---|---|---|---|
 | **Database backup** | `ops/backup.sh` (manual or nightly) | Everything: tiles, settings, SSO, local accounts, audit, certificate | Daily protection, before an update |
-| **Configuration export** | **Backup** screen of the web interface | Tiles, categories, groups, appearance, SSO configuration | Copying a configuration to another installation |
+| **Configuration export** | **Backup** screen of the web interface | Tiles, categories, groups, appearance, SSO configuration, Syslog, audit retention | Copying a configuration to another installation |
 | **Volume snapshot** | `docker run … tar` (below) | The whole PostgreSQL data folder | Disaster recovery |
 
 ## Contents
@@ -25,7 +25,7 @@ Three complementary ways to protect the portal:
 ### Run a manual backup
 
 ```bash
-ops/backup.sh
+sudo sh ops/backup.sh
 # Backups are stored in ./backups/ — kept 30 days by default
 ```
 
@@ -34,7 +34,7 @@ Options and details: [`ops/backup.sh`](scripts.md#opsbackupsh--database-backup).
 ### Schedule the automatic backup (daily at 2 a.m.)
 
 ```bash
-sudo ops/install-cron.sh
+sudo sh ops/install-cron.sh
 # Logs: ./backups/backup-cron.log
 ```
 
@@ -47,7 +47,7 @@ node that holds the file.
 ### Check that a backup can be restored (no risk)
 
 ```bash
-ops/restore.sh --test backups/backup_dashboard_YYYYMMDD_HHMMSS.sql.gz
+sudo sh ops/restore.sh --test backups/backup_dashboard_YYYYMMDD_HHMMSS.sql.gz
 ```
 
 The dump is restored into a temporary database (`dashboard_restore_test`), its
@@ -64,7 +64,7 @@ Run it from any node; the data goes to the primary and every node sees it.
    connections are closed and they reconnect on their own)
 2. On this node:
    ```bash
-   ops/restore.sh backups/backup_dashboard_YYYYMMDD_HHMMSS.sql.gz
+   sudo sh ops/restore.sh backups/backup_dashboard_YYYYMMDD_HHMMSS.sql.gz
    ```
    Type `yes` to confirm. The script takes a safety backup first (in
    `backups/pre-restore/`) and stops if it fails. The restore runs in a single
@@ -79,7 +79,8 @@ Details: [`ops/restore.sh`](scripts.md#opsrestoresh--restore-from-a-backup).
 ## Configuration export
 
 **Backup** screen of the interface: produces a `.json.enc` file encrypted with
-`APP_SECRET_KEY` (tiles, categories, groups, appearance, SSO configuration).
+`APP_SECRET_KEY` (tiles, categories, groups, appearance, SSO configuration,
+Syslog, audit retention, lock policy of the local accounts).
 Restoring it requires **the same `APP_SECRET_KEY`**. It contains neither the local
 accounts, nor the audit log, nor the HTTPS certificate. See
 [Administration — Backup](administration.md#backup).
@@ -106,7 +107,7 @@ archive that may be unusable.
 From the project folder:
 
 ```bash
-mkdir -p backups
+sudo mkdir -p backups
 sudo docker compose stop -t 120 patroni      # clean PostgreSQL shutdown
 sudo docker run --rm -v crispy_pg_data:/data:ro -v "$(pwd)/backups":/backup alpine \
   tar czf /backup/pg-backup-$(date +%F).tar.gz -C /data .

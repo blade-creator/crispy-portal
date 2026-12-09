@@ -1,7 +1,6 @@
 # Updating
 
-How to install a new version of the portal, act on security alerts (CVE) and
-upgrade etcd. The version history and the upgrade notes of each version are in
+How to install a new version of the portal and act on security alerts (CVE). The version history and the upgrade notes of each version are in
 [CHANGELOG.md](../CHANGELOG.md): read them before updating.
 
 ## Contents
@@ -17,12 +16,10 @@ upgrade etcd. The version history and the upgrade notes of each version are in
   - [Step 8 — Check everything](#step-8--check-everything)
   - [Rollback](#rollback)
   - [Moving to the assistant's keepalived configuration](#moving-to-the-assistants-keepalived-configuration)
+- [Moving the installation to a safe folder](#moving-the-installation-to-a-safe-folder)
 - [Security alerts (CVE)](#security-alerts-cve)
   - [Scan for vulnerabilities](#scan-for-vulnerabilities)
-  - [What to do about a HIGH/CRITICAL vulnerability?](#what-to-do-about-a-highcritical-vulnerability)
-- [Upgrading etcd 3.5 → 3.6](#upgrading-etcd-35--36)
-  - [Standalone (1 node)](#standalone-1-node)
-  - [High availability (3 nodes)](#high-availability-3-nodes)
+  - [Who fixes a vulnerability?](#who-fixes-a-vulnerability)
 
 ---
 
@@ -56,7 +53,7 @@ puts the new files in place, then runs `ops/update.sh` (next section).
    files in place, backs up the database (read from the leader), builds,
    restarts;
 4. waits until the node is back in the cluster;
-5. on a node with the firewall (`ops/install.sh firewall`), applies again the
+5. on a node with the firewall (`sudo sh ops/install.sh firewall`), applies again the
    rules of the new version, with the same allowed addresses: the rules are
    replaced in place, the ports are never open meanwhile;
 6. says which nodes are left.
@@ -69,7 +66,7 @@ So: run it on one replica, then the other, then the leader. A node already on
 the version says so and only applies its firewall again (if it has one). If a step fails, the script stops and
 prints the commands to go back (same as [Rollback](#rollback)).
 
-> After updating every node, check with `sh ops/doctor.sh` and the **System**
+> After updating every node, check with `sudo sh ops/doctor.sh` and the **System**
 > screen. The firewall of each node is already up to date (step 5).
 
 ## Updating a standalone installation
@@ -77,7 +74,7 @@ prints the commands to go back (same as [Rollback](#rollback)).
 By hand, from the folder of the installation, once the new files are in place:
 
 ```bash
-sudo ops/update.sh
+sudo sh ops/update.sh
 ```
 
 This script:
@@ -128,10 +125,11 @@ Expect writes to be interrupted for a few seconds during the switchover.
 > **During the update**, as long as the nodes do not all run the same version, a
 > page of the web interface may display incompletely: the load balancer mixes files
 > from the old and the new interface. Reload the page. To check one specific node,
-> open `http://<NODE_IP>:3000`.
+> open `http://<NODE_IP>:3000` (with the firewall, from an address of
+> `FIREWALL_ALLOW`).
 
 > Commands run "from the parent folder" start from the folder that **contains**
-> `crispy/` (for example `/opt/portal/`).
+> `crispy/` (`/opt/crispy-portal/` for an installation made with `install.sh`).
 
 ### Step 1 — Note the roles
 
@@ -149,16 +147,16 @@ start. **Note which node is the leader.**
 
 Copy `crispy-portal-X.Y.Z.tar.gz` (the version to install, from the
 [Releases](https://github.com/blade-creator/crispy-portal/releases) page) and its
-`.sha256` file into the parent folder, and check it:
-`sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256`. Do not extract it yet.
-Keep the archives of previous versions.
+`.sha256` file into the parent folder (`sudo cp … /opt/crispy-portal/`), and
+check it there: `sha256sum -c crispy-portal-X.Y.Z.tar.gz.sha256`. Do not extract
+it yet. Keep the archives of previous versions.
 
 ### Step 3 — Back up
 
 *The leader, in `crispy/`.*
 
 ```bash
-sh ops/backup.sh
+sudo sh ops/backup.sh
 ```
 Also export the configuration from the web interface (**Backup** screen).
 
@@ -169,7 +167,7 @@ Also export the configuration from the web interface (**Backup** screen).
 **a. Restore point** — from the parent folder (the archive contains secrets):
 
 ```bash
-(umask 077; tar czf before-update.tar.gz crispy)
+sudo sh -c 'umask 077; tar czf before-update.tar.gz crispy'
 sudo docker tag crispy-portal:latest crispy-portal:previous
 sudo docker tag crispy-portal-patroni:latest crispy-portal-patroni:previous
 ```
@@ -178,10 +176,10 @@ sudo docker tag crispy-portal-patroni:latest crispy-portal-patroni:previous
 kept):
 
 ```bash
-tar xzf crispy-portal-X.Y.Z.tar.gz        # replace X.Y.Z
+sudo tar xzf crispy-portal-X.Y.Z.tar.gz   # replace X.Y.Z
 cd crispy
-chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh   # HAProxy runs unprivileged
-sh ops/check-env.sh .env
+sudo chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh   # HAProxy runs unprivileged
+sudo sh ops/check-env.sh .env
 sudo docker compose ps
 ```
 
@@ -201,7 +199,7 @@ sudo docker compose up -d
 **d. Check before moving to the next node** — on the updated node:
 
 ```bash
-sh ops/install.sh status
+sudo sh ops/install.sh status
 sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
 ```
 ⏳ **Wait a little before concluding.** After the restart, the node needs some time
@@ -226,7 +224,7 @@ Check with `list`, then perform step 7 on the former leader.
 
 ### Step 8 — Check everything
 
-- `sh ops/smoke.sh http://<VIP_IP>`;
+- `sudo sh ops/smoke.sh http://<VIP_IP>`;
 - **Cluster** card of the **System** screen: "Operational";
 - sign in, display and edit a tile.
 
@@ -234,7 +232,7 @@ Check with `list`, then perform step 7 on the former leader.
 hold the virtual IP** (`ip -br a | grep <VIP_IP>` shows which one does):
 
 ```bash
-sh ops/scan.sh
+sudo sh ops/scan.sh
 ```
 
 One node is enough: the result appears in the **System** screen of every node.
@@ -248,7 +246,7 @@ virtual IP, the portal would slow down and keepalived could move the virtual IP
 
 ```bash
 cd crispy && sudo docker compose down              # WITHOUT -v
-cd .. && tar xzf before-update.tar.gz              # restores the previous folder
+cd .. && sudo tar xzf before-update.tar.gz         # restores the previous folder
 sudo docker tag crispy-portal:previous crispy-portal:latest
 sudo docker tag crispy-portal-patroni:previous crispy-portal-patroni:latest
 cd crispy && sudo docker compose up -d             # without --build
@@ -266,7 +264,7 @@ existed. Do it once, **after** the 3 nodes have been updated.
    `VRRP_AUTH_PASS=…` line to the `.env` of the 3 nodes.
 2. On the **two nodes that do not hold** the virtual IP:
    `sudo systemctl stop keepalived`.
-3. On the node that holds it: `sh ops/install.sh vip` (short interruption of the
+3. On the node that holds it: `sudo sh ops/install.sh vip` (short interruption of the
    IP).
 4. Then run the same command on the other two.
 5. Check that **only one** node holds the IP: `ip -br a show <interface>`.
@@ -274,12 +272,55 @@ existed. Do it once, **after** the 3 nodes have been updated.
 The new configuration communicates in unicast: as long as the nodes do not share
 the same one, several of them may hold the IP.
 
+## Moving the installation to a safe folder
+
+For an installation in a folder that another account than root can change,
+usually a home folder such as `/home/<user>/crispy`. Since 1.14.2,
+`install.sh` refuses to update it and `sudo sh ops/install-cron.sh` refuses to
+schedule the backup there, until it is moved; `sudo sh ops/doctor.sh` reports
+it. The scripts run as root, so that account could get root access through
+them (see [Commands are run with sudo](README.md#commands-are-run-with-sudo)).
+
+**Move it first, then update**: the move needs no new version, and the
+commands below work with the version already installed.
+
+The data stays in place: it is in the Docker volumes, named after the project
+(`crispy`), not after the folder. In a cluster, move **one node at a time**,
+and wait until it is back before moving the next one; its portal is stopped
+for about a minute.
+
+On the node, replace `/home/<user>/crispy` with the current folder:
+
+```bash
+cd /home/<user>/crispy
+sudo docker compose down                         # WITHOUT -v: the data stays
+sudo mkdir -p /opt/crispy-portal
+sudo mv /home/<user>/crispy /opt/crispy-portal/crispy
+cd /opt/crispy-portal/crispy
+sudo chown -R root:root . && sudo chmod -R go-w .
+sudo docker compose up -d
+printf 'CRISPY_DIR=/opt/crispy-portal/crispy\n' | sudo tee /etc/crispy-portal.conf
+```
+
+Then:
+1. If this node makes the nightly backup (`sudo crontab -l | grep ops/backup.sh`
+   shows a line), schedule it again from the new folder:
+   `sudo sh ops/install-cron.sh` (it replaces the old line).
+2. Check: `sudo sh ops/install.sh status` and `sudo sh ops/doctor.sh`. Once
+   updated to 1.14.2 or later, the **Permissions** section of `doctor.sh` must
+   be ✅.
+3. The archives and restore points left next to the old folder can be moved to
+   `/opt/crispy-portal/` or deleted (they contain the secrets).
+
+The virtual IP (keepalived) and the firewall do not depend on the folder:
+nothing to change.
+
 ## Security alerts (CVE)
 
 ### Scan for vulnerabilities
 
 ```bash
-ops/scan.sh
+sudo sh ops/scan.sh
 # Output: prioritised list of HIGH/CRITICAL CVEs for exactly what is deployed
 ```
 
@@ -309,52 +350,3 @@ each fix stands:
 To report a vulnerability that needs a quick fix: see [SECURITY.md](../SECURITY.md).
 Details of a CVE: https://nvd.nist.gov/vuln. Updating the components in the code
 of Crispy Portal: [Contributing](../CONTRIBUTING.md#updating-the-components-maintainer).
-
-## Upgrading etcd 3.5 → 3.6
-
-Do this once, on an installation running 3.5 (**3.5.32 at least**, an etcd
-requirement). Once **all** members run 3.6, going back requires restoring the copy
-taken before the upgrade.
-
-### Standalone (1 node)
-
-Expect a short interruption: without etcd, Patroni switches the database to
-read-only.
-
-```bash
-sh ops/backup.sh
-sudo docker compose pull etcd
-
-# Cold copy of the etcd data
-sudo docker compose stop etcd
-sudo docker run --rm --volumes-from "$(sudo docker compose ps -aq etcd)" \
-  -v "$PWD/backups:/b" alpine:3 tar czf /b/etcd-pre-3.6.tar.gz -C /etcd-data .
-
-sudo docker compose up -d etcd
-sudo docker compose exec -T etcd etcdctl endpoint status -w table
-sudo docker compose up -d --build
-sh ops/smoke.sh http://localhost
-```
-
-**Rollback**: restore the previous etcd `image:` line in `docker-compose.yml`,
-then:
-
-```bash
-sudo docker compose stop etcd
-sudo docker run --rm --volumes-from "$(sudo docker compose ps -aq etcd)" \
-  -v "$PWD/backups:/b" alpine:3 \
-  sh -c 'test -s /b/etcd-pre-3.6.tar.gz && rm -rf /etcd-data/* && tar xzf /b/etcd-pre-3.6.tar.gz -C /etcd-data'
-sudo docker compose up -d etcd
-```
-
-### High availability (3 nodes)
-
-1. Check that all 3 members are healthy.
-2. Save a snapshot on the leader:
-   `etcdctl snapshot save /etcd-data/pre-3.6.db`, then copy it out of the
-   container with `docker compose cp`.
-3. **One node at a time**: `sudo docker compose up -d etcd`, then wait until all
-   3 members are healthy before moving to the next one.
-
-As long as one member remains on 3.5, the cluster runs as 3.5 and returning to the
-previous image remains possible.

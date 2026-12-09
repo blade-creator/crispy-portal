@@ -456,8 +456,16 @@ probe() {
     [ -n "$missing" ] && WAITING="$WAITING
      $(node_name_of "$ip") ($ip): waiting for $(echo $missing)"
   done
+  # Name the database leader (any node), so it is not read as "this node is the
+  # leader". Each member is one {...} object of Patroni's /cluster answer, with
+  # "name" and "role" before its nested "tags", so splitting on braces keeps
+  # them on one line.
+  LEADER_NAME=$(printf '%s' "$CLUSTER_JSON" | tr '{}' '\n\n' |
+    grep -E '"role" *: *"(standby_)?leader"' |
+    sed -n 's/.*"name" *: *"\([^"]*\)".*/\1/p' | head -n 1)
   printf '%s' "$CLUSTER_JSON" | grep -Eq '"role" *: *"(standby_)?leader"' && LEADER=yes
-  SUMMARY="etcd $ETCD/$TOTAL · database $MEMBERS/$TOTAL (leader: $LEADER) · application $APP/$TOTAL"
+  if [ "$LEADER" = yes ]; then LEADER_TEXT=${LEADER_NAME:-found}; else LEADER_TEXT=none; fi
+  SUMMARY="etcd $ETCD/$TOTAL · database $MEMBERS/$TOTAL (leader: $LEADER_TEXT) · application $APP/$TOTAL"
   [ "$TOTAL" -gt 0 ] && [ "$ETCD" -eq "$TOTAL" ] && [ "$MEMBERS" -eq "$TOTAL" ] &&
     [ "$APP" -eq "$TOTAL" ] && [ "$LEADER" = yes ]
 }

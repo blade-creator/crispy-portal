@@ -31,6 +31,9 @@ No database change.
   Security tab). **Report only** for now: their remarks show on the pull
   request without failing it; they become blocking once the first report is
   fixed or justified.
+- The workflows only get the permissions they use, and their actions are
+  pinned to a commit (`actions/checkout` 5.1.0, `actions/setup-node` 5.0.0,
+  which run on Node 24 instead of the deprecated Node 20).
 
 ### Documentation
 - `troubleshooting.md`, **Several machines answer for the VIP**: what each

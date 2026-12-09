@@ -12,6 +12,37 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.14.4 — 2026-12-09
+
+No database change.
+
+### Added
+- `install.sh` checks the free space of Docker before changing anything: the
+  size of the current images plus 500 MB (3 GB on a new installation). When
+  it is short, it stops and gives the commands that free space, instead of
+  failing half-way through the build.
+- `doctor.sh`: when several machines answer for the virtual IP, it names each
+  one (this node, another node, or a device that is not a node), to tell two
+  keepalived holders from a network answering in a node's place.
+
+### CI (GitHub only, nothing changes on the servers)
+- ShellCheck (shell scripts) and Hadolint (Dockerfiles), in a new **Lint**
+  job, and OpenSSF Scorecard (practices of the repository, results in the
+  Security tab). **Report only** for now: their remarks show on the pull
+  request without failing it; they become blocking once the first report is
+  fixed or justified.
+- The workflows only get the permissions they use, and their actions are
+  pinned to a commit (`actions/checkout` 5.1.0, `actions/setup-node` 5.0.0,
+  which run on Node 24 instead of the deprecated Node 20).
+
+### Documentation
+- `troubleshooting.md`, **Several machines answer for the VIP**: what each
+  answer means and what to do.
+- `troubleshooting.md`, **No disk space left**: the error messages of a full
+  disk, which file system to look at, the commands that free space safely and
+  the ones never to run.
+- `updating.md` and `requirements.md`: the free space an update needs.
+
 ## 1.14.3 — 2026-12-09
 
 No database change.

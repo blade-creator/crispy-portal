@@ -39,6 +39,8 @@ sudo sh install.sh --help                                                      #
   current folder), or installs into `/opt/crispy-portal/crispy`.
 - Downloads over HTTPS only, refuses an archive that does not match its sha256
   fingerprint, keeps it next to the folder.
+- Before changing anything, checks that Docker has the free space to build the
+  images (size of the current images + 500 MB, 3 GB on a new installation).
 - New installation: runs `ops/install.sh init` or `join`, `start`, then `vip`
   and `firewall` for a cluster.
 - Update: restore point `before-update-<old>-to-<new>.tar.gz` and images tagged
@@ -144,8 +146,9 @@ itself, outside Docker:
   network;
 - when the virtual IP is managed on the nodes (`VIP_IP` in `.env`): keepalived
   installed and running, which node holds the virtual IP, and that **a single
-  node** holds it (two holders make the portal answer only part of the time).
-  This last check needs `arping` (package `iputils-arping`); without it the
+  node** holds it (two holders make the portal answer only part of the time;
+  it then names each machine that answered: this node, another node, or a
+  device that is not a node). This last check needs `arping` (package `iputils-arping`); without it the
   script says how to install it.
 
 Prints a summary box (`N error(s) · N warning(s)`) at the end. Returns 1 if at

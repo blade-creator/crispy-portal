@@ -1,0 +1,44 @@
+# OpenSSF Scorecard: rates the practices of the repository (branch protection,
+# pinned actions, token permissions, dependency updates…). REPORT ONLY: the
+# results go to the Security tab (Code scanning) and never fail a pull request.
+# Runs on main, every Monday, when the branch protection changes, and on pull
+# requests (there without publishing the score on scorecard.dev).
+# The actions are pinned to a commit: update the hash and the version comment
+# together.
+name: Scorecard
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  branch_protection_rule:
+  schedule:
+    - cron: "17 5 * * 1"
+
+# Nothing by default; the job asks only for what it uses
+permissions: {}
+
+jobs:
+  analysis:
+    name: OpenSSF Scorecard — report only
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read           # read the repository
+      actions: read            # read the workflows and their runs
+      security-events: write   # upload the results to Code scanning
+      id-token: write          # publish the score (main only)
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: ${{ github.event_name == 'push' || github.event_name == 'schedule' }}
+
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        with:
+          sarif_file: results.sarif

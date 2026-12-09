@@ -77,8 +77,11 @@ What takes space, measured on the test cluster:
 The **System** screen shows the size of the database, of the audit log and
 where the container logs are (see [Administration](administration.md#system)).
 
-The build cache can be emptied safely between two updates:
-`sudo docker builder prune -f` (the next update takes a little longer).
+The build cache and the images no longer used can be removed safely between
+two updates: `sudo docker builder prune -af` and `sudo docker image prune -f`
+(the next update takes a little longer). An update needs free space for about
+the size of the images plus 500 MB: `install.sh` checks it before changing
+anything (see [No disk space left](troubleshooting.md#no-disk-space-left)).
 
 ## Outgoing network access
 

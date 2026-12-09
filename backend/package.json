@@ -1,6 +1,6 @@
 {
   "name": "crispy-portal-backend",
-  "version": "1.14.3",
+  "version": "1.14.4",
   "private": true,
   "main": "src/server.js",
   "scripts": {

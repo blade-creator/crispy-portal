@@ -22,6 +22,7 @@ Start with the 30-second diagnosis, then look for your symptom below.
   - [HAProxy does not start ("could not resolve address")](#haproxy-does-not-start-could-not-resolve-address)
   - [HAProxy restarts in a loop ("Permission denied")](#haproxy-restarts-in-a-loop-permission-denied)
   - [The VIP does not move](#the-vip-does-not-move)
+  - [Several machines answer for the VIP](#several-machines-answer-for-the-vip)
   - [A first deployment failed](#a-first-deployment-failed)
 
 ---
@@ -143,16 +144,29 @@ done
 
 ### No disk space left
 
+Signs: an update stops with `Not enough free space for Docker`, or the build
+fails with `You don't have enough free space in /var/cache/apt/archives/` or
+`no space left on device`. Docker keeps everything in `/var/lib/docker`: look
+at the free space of the file system that holds it (often `/var`), not of
+`/var/log`.
+
 `sudo sh ops/doctor.sh` (section **Disk space**) and the **System** screen (card
 **Logs and storage**) show what takes the space: database, audit log, container
 logs.
 
 ```bash
-df -h
-sudo docker builder prune -f        # build cache: often the largest, safe to empty
-sudo docker system prune            # stopped containers, unused networks and images
-sudo docker volume ls               # list the volumes (never remove *_pg_data)
+df -h /var/lib/docker
+sudo docker system df               # images, build cache, volumes
+sudo docker builder prune -af       # build cache: often the largest, safe to empty
+sudo docker image prune -f          # images no longer used by a container
 ```
+
+These commands never touch the data, which is in the volumes. **Never** run
+`docker volume prune` nor `docker system prune --volumes`: they delete the
+database. Then run the update again: the old containers kept running.
+
+On a small `/var` (test servers), run them before each update; otherwise give
+Docker more space (see [Requirements](requirements.md#disk)).
 
 When the audit log is what grows, shorten its retention (**Audit** screen,
 **Log retention** card).
@@ -262,6 +276,18 @@ ip addr show | grep <VIP_IP>
 ```
 If the VIP is assigned but unreachable, check the NSX-T Address Bindings (see
 [Virtual IP](install-cluster.md#virtual-ip-keepalived)).
+
+### Several machines answer for the VIP
+
+`sudo sh ops/doctor.sh` reports `Another machine also answers for the virtual
+IP` and names each answer:
+- **another node**: two nodes hold the VIP. Compare `journalctl -u keepalived`
+  on the nodes; `sudo systemctl restart keepalived` on the node that should
+  not hold it;
+- **not a node**: the network answers in a node's place, usually a virtual
+  network (NSX-T…) that kept the old address of the VIP after it moved. The
+  keepalived logs then show a single MASTER. Fix it on the network side
+  (address discovery, ARP suppression, Address Bindings).
 
 ### A first deployment failed
 

@@ -30,7 +30,8 @@
 # 2. Picks the version (--version or the latest release), downloads
 #    crispy-portal-X.Y.Z.tar.gz and its .sha256 into the folder's parent (kept,
 #    as docs/updating.md asks), and refuses an archive whose fingerprint differs.
-# 3. No .env in the folder → new installation: extracts the archive, then runs
+# 3. Checks that Docker has the free space to build (check_docker_space), then:
+#    no .env in the folder → new installation: extracts the archive, then runs
 #    ops/install.sh init (or join), start, and vip / firewall for a cluster.
 #    A .env → update:
 #    - one server: restore point, new files, then ops/update.sh (backup, build,
@@ -284,6 +285,7 @@ new_installation() {
   [ -L "$DIR" ] && die "$DIR is a symbolic link: give the real folder with --dir"
   _bad=$(unsafe_folder "$DIR") && die "$_bad can be changed by another account than root: the scripts of the portal run as root, so it would get root access. Install under a folder of root (default: /opt/crispy-portal/crispy, --dir to choose)"
   has_tty || die "A new installation asks questions: run it from a terminal"
+  check_docker_space
   if [ -n "$OPT_JOIN" ]; then
     JOIN=$OPT_JOIN
   else
@@ -539,7 +541,40 @@ update() {
     if [ "$CLUSTER" -eq 1 ]; then refresh_firewall; next_nodes; fi
     return 0
   fi
+  check_docker_space
   if [ "$CLUSTER" -eq 1 ]; then update_cluster_node; else update_standalone; fi
+}
+
+# ── Free space for the build ──────────────────────────────────────────────────
+# Each update builds the images next to the old ones, which stay until the
+# restart (they are what a rollback uses): Docker needs about the size of the
+# current images, plus the temporary downloads (apt, npm). Need = size of the
+# images of the portal + 500 MB, or 3 GB when there is none yet (new
+# installation). The size counts the shared base layers too, so it errs on the
+# safe side. Checked before anything changes, so a full disk stops here
+# instead of half-way through the build.
+check_docker_space() {
+  _root=$(docker info -f '{{.DockerRootDir}}' 2>/dev/null)
+  [ -d "$_root" ] || _root=/var/lib/docker
+  _free_kb=$(df -Pk "$_root" 2>/dev/null | awk 'NR == 2 { print $4 }')
+  [ -n "$_free_kb" ] || { warn "Cannot read the free space of $_root: not checked"; return 0; }
+  _images=0
+  for _img in crispy-portal:latest crispy-portal-patroni:latest; do
+    _b=$(docker image inspect -f '{{.Size}}' "$_img" 2>/dev/null) || continue
+    _images=$((_images + _b / 1024))
+  done
+  if [ "$_images" -gt 0 ]; then _need_kb=$((_images + 512000)); else _need_kb=3145728; fi
+  _free_mb=$((_free_kb / 1024)); _need_mb=$((_need_kb / 1024))
+  if [ "$_free_kb" -lt "$_need_kb" ]; then
+    err "Not enough free space for Docker in $_root: ${_free_mb} MB free, about ${_need_mb} MB needed to build the images. Nothing was built or restarted."
+    info "Free space with (the data in the volumes is not touched):"
+    info "  sudo docker builder prune -af     # build cache"
+    info "  sudo docker image prune -f        # images no longer used"
+    info "Never docker volume prune nor docker system prune --volumes: they delete the database."
+    info "Then run this command again (see docs/troubleshooting.md#no-disk-space-left)."
+    exit 1
+  fi
+  ok "Free space for Docker: ${_free_mb} MB (about ${_need_mb} MB needed)"
 }
 
 # ── Main ──────────────────────────────────────────────────────────────────────

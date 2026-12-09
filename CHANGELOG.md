@@ -25,6 +25,13 @@ No database change.
   one (this node, another node, or a device that is not a node), to tell two
   keepalived holders from a network answering in a node's place.
 
+### CI (GitHub only, nothing changes on the servers)
+- ShellCheck (shell scripts) and Hadolint (Dockerfiles), in a new **Lint**
+  job, and OpenSSF Scorecard (practices of the repository, results in the
+  Security tab). **Report only** for now: their remarks show on the pull
+  request without failing it; they become blocking once the first report is
+  fixed or justified.
+
 ### Documentation
 - `troubleshooting.md`, **Several machines answer for the VIP**: what each
   answer means and what to do.

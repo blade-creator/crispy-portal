@@ -31,6 +31,54 @@ jobs:
       - name: Scan the history
         run: /tmp/gitleaks git --redact --no-banner --log-opts="--all" .
 
+  # Static analysis of the shell scripts (they run as root) and of the
+  # Dockerfiles. REPORT ONLY for now (1.14.4): the remarks show as annotations
+  # on the pull request and in the job summary, without failing the CI. Once
+  # the first report is fixed or justified, remove "|| true" / the exit 0 to
+  # make them blocking. A justified exception goes next to the line:
+  # "# shellcheck disable=SCxxxx  # reason" or "# hadolint ignore=DLxxxx".
+  lint:
+    name: Lint (ShellCheck, Hadolint) — report only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ShellCheck comes with the GitHub runner image (Ubuntu package)
+      - name: ShellCheck
+        run: |
+          shellcheck --version | sed -n 2p
+          FILES=$(ls *.sh ops/*.sh ha/*.sh)
+          shellcheck -f gcc $FILES > /tmp/shellcheck.txt || true
+          # file:line:col: level: message [SCxxxx] → annotation on the PR
+          sed -E 's/^([^:]+):([0-9]+):([0-9]+): (error|warning|note|style): (.*)$/::warning file=\1,line=\2,col=\3,title=ShellCheck \4::\5/' /tmp/shellcheck.txt
+          {
+            echo "### ShellCheck: $(grep -c . /tmp/shellcheck.txt || true) remark(s)"
+            echo '```'
+            grep -oE '(error|warning|note|style): .*\[SC[0-9]+\]' /tmp/shellcheck.txt \
+              | sed -E 's/^([a-z]+): .*\[(SC[0-9]+)\]$/\1 \2/' | sort | uniq -c | sort -rn || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # A fixed release whose fingerprint is checked
+      - name: Hadolint
+        env:
+          HADOLINT_VERSION: 2.16.1
+          HADOLINT_SHA256: a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244
+        run: |
+          curl -sSfL --proto '=https' --tlsv1.2 -o /tmp/hadolint \
+            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          echo "${HADOLINT_SHA256}  /tmp/hadolint" | sha256sum -c -
+          chmod +x /tmp/hadolint
+          /tmp/hadolint -f gnu Dockerfile ha/Dockerfile.patroni > /tmp/hadolint.txt || true
+          # file:line level: code message → annotation on the PR
+          sed -E 's/^([^:]+):([0-9]+) ?(.*)$/::warning file=\1,line=\2,title=Hadolint::\3/' /tmp/hadolint.txt
+          {
+            echo "### Hadolint: $(grep -c . /tmp/hadolint.txt || true) remark(s)"
+            echo '```'
+            cat /tmp/hadolint.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   audit:
     name: npm dependency audit
     runs-on: ubuntu-latest

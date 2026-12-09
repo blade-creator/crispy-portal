@@ -66,6 +66,9 @@ npm run dev
 Continuous integration (`.github/workflows/ci.yml`) runs on each pull request:
 
 - a secret scan of the history (gitleaks);
+- ShellCheck on the shell scripts and Hadolint on the Dockerfiles, report only
+  for now: their remarks show as annotations on the pull request. A justified
+  exception goes next to the line (`# shellcheck disable=SCxxxx  # reason`);
 - `npm audit` and the backend unit tests (`backend/test/`, with imitations of the
   database and of the domain host APIs);
 - the build and the vulnerability scan of the images (Trivy);
@@ -74,6 +77,9 @@ Continuous integration (`.github/workflows/ci.yml`) runs on each pull request:
   automatic certificate against a test authority), a backup and its restore
   test, `ops/doctor.sh`, the log limits and the audit retention, and checks that
   the secrets stay out of the containers that do not need them.
+
+OpenSSF Scorecard (`.github/workflows/scorecard.yml`) rates the practices of
+the repository and puts its results in the Security tab (report only).
 
 The two `.github/tests/` scripts modify the installation: never run them on a
 real one. A SQL query is only proven on a real database: when you add one, check

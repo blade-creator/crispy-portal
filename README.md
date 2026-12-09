@@ -191,6 +191,8 @@ with OVHcloud, Cloudflare or Gandi, is welcome: open an issue.
 
 ### Checked on every change
 
+[![Security checks](https://img.shields.io/github/actions/workflow/status/blade-creator/crispy-portal/ci.yml?branch=main&label=security%20checks&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMiAxIDMgNXY2YzAgNS42IDMuOCAxMC43IDkgMTIgNS4yLTEuMyA5LTYuNCA5LTEyVjVsLTktNHptLTEuMiAxNS42LTQuMS00LjEgMS40LTEuNCAyLjcgMi43IDUuOS01LjkgMS40IDEuNC03LjMgNy4zeiIvPjwvc3ZnPg==)](https://github.com/blade-creator/crispy-portal/actions/workflows/ci.yml?query=branch%3Amain)
+
 Each pull request goes through these checks, and is merged only when they pass:
 
 | Check | What it covers |

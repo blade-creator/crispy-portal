@@ -49,7 +49,8 @@ No database change. Fixes from the first CodeQL and Scorecard reports.
   unpinned so that each build takes their latest security fixes, and the
   named accounts are those of the official images.
 - README: a short **Checked on every change** section lists the tests and
-  analyses that every pull request goes through.
+  analyses that every pull request goes through, with a **security checks**
+  badge that follows the result of the CI on `main`.
 - OpenSSF Scorecard no longer runs on pull requests (several of its checks
   only exist for `main`).
 

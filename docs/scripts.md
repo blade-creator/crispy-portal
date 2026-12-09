@@ -39,6 +39,8 @@ sudo sh install.sh --help                                                      #
   current folder), or installs into `/opt/crispy-portal/crispy`.
 - Downloads over HTTPS only, refuses an archive that does not match its sha256
   fingerprint, keeps it next to the folder.
+- Before changing anything, checks that Docker has the free space to build the
+  images (size of the current images + 500 MB, 3 GB on a new installation).
 - New installation: runs `ops/install.sh init` or `join`, `start`, then `vip`
   and `firewall` for a cluster.
 - Update: restore point `before-update-<old>-to-<new>.tar.gz` and images tagged

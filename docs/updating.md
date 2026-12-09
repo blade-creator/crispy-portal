@@ -38,6 +38,13 @@ the command from its folder, or give `--dir`), downloads the latest release
 (`--version X.Y.Z` for another one), checks its sha256 fingerprint, and keeps the
 archive next to the folder. An older version is refused without `--force`.
 
+**Free space**: before changing anything, it checks that Docker has room to
+build the new images next to the old ones (they stay until the restart, for a
+rollback): the size of the current images plus 500 MB, 3 GB on a new
+installation. If not, it stops and gives the commands that free space (see
+[No disk space left](troubleshooting.md#no-disk-space-left)). On a small
+`/var`, run them before each update.
+
 **Standalone**: it keeps a restore point of the folder
 (`before-update-<old>-to-<new>.tar.gz` next to it, it contains the secrets),
 puts the new files in place, then runs `ops/update.sh` (next section).

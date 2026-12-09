@@ -143,16 +143,29 @@ done
 
 ### No disk space left
 
+Signs: an update stops with `Not enough free space for Docker`, or the build
+fails with `You don't have enough free space in /var/cache/apt/archives/` or
+`no space left on device`. Docker keeps everything in `/var/lib/docker`: look
+at the free space of the file system that holds it (often `/var`), not of
+`/var/log`.
+
 `sudo sh ops/doctor.sh` (section **Disk space**) and the **System** screen (card
 **Logs and storage**) show what takes the space: database, audit log, container
 logs.
 
 ```bash
-df -h
-sudo docker builder prune -f        # build cache: often the largest, safe to empty
-sudo docker system prune            # stopped containers, unused networks and images
-sudo docker volume ls               # list the volumes (never remove *_pg_data)
+df -h /var/lib/docker
+sudo docker system df               # images, build cache, volumes
+sudo docker builder prune -af       # build cache: often the largest, safe to empty
+sudo docker image prune -f          # images no longer used by a container
 ```
+
+These commands never touch the data, which is in the volumes. **Never** run
+`docker volume prune` nor `docker system prune --volumes`: they delete the
+database. Then run the update again: the old containers kept running.
+
+On a small `/var` (test servers), run them before each update; otherwise give
+Docker more space (see [Requirements](requirements.md#disk)).
 
 When the audit log is what grows, shorten its retention (**Audit** screen,
 **Log retention** card).

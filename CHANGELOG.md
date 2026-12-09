@@ -12,6 +12,22 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.14.4 — 2026-12-09
+
+No database change.
+
+### Added
+- `install.sh` checks the free space of Docker before changing anything: the
+  size of the current images plus 500 MB (3 GB on a new installation). When
+  it is short, it stops and gives the commands that free space, instead of
+  failing half-way through the build.
+
+### Documentation
+- `troubleshooting.md`, **No disk space left**: the error messages of a full
+  disk, which file system to look at, the commands that free space safely and
+  the ones never to run.
+- `updating.md` and `requirements.md`: the free space an update needs.
+
 ## 1.14.3 — 2026-12-09
 
 No database change.

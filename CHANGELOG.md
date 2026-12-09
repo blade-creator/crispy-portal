@@ -30,6 +30,14 @@ No database change. Fixes from the first CodeQL and Scorecard reports.
   of the portal or the file just chosen) is shown while it is typed.
 - Release workflow: write permission given to the job only.
 
+### Interface
+- **Security** screen, "No fix available yet" box: says that the fixes are up
+  to the vendors (Debian, Python, HAProxy…) and will come with a future Crispy
+  Portal update, with nothing to install on your side; keeps the advice to
+  assess the exposure.
+- The commands shown in the interface follow the documentation:
+  `sudo sh ops/…`, and the one-line command to update.
+
 ### Tests
 - `backend/test/net-guard.test.js`: forbidden destinations, other schemes,
   redirects and the size limit of the metadata request.

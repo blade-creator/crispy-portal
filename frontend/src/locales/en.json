@@ -293,7 +293,7 @@
     "redirect": "Redirect HTTP to HTTPS",
     "port": "Public HTTPS port",
     "port_hint": "Port on which browsers reach the portal over HTTPS: 443, unless a router or firewall forwards another port to it. The redirect uses it.",
-    "redirect_hint": "In an emergency, on a node: ops/admin.sh https-redirect off",
+    "redirect_hint": "In an emergency, on a node: sudo sh ops/admin.sh https-redirect off",
     "hsts": "Require HTTPS in browsers (HSTS)",
     "hsts_hint": "Browsers that visited the portal refuse HTTP for one year. Needs the redirect and a certificate that is not self-signed.",
     "acme": {
@@ -525,8 +525,8 @@
       "ok": "Backup recorded",
       "none": "No backup recorded",
       "last": "Last backup",
-      "run_hint": "Run: ops/backup.sh",
-      "schedule_hint": "Schedule: sudo ops/install-cron.sh"
+      "run_hint": "Run: sudo sh ops/backup.sh",
+      "schedule_hint": "Schedule: sudo sh ops/install-cron.sh"
     },
     "cve": {
       "none_critical": "No HIGH/CRITICAL",
@@ -534,13 +534,13 @@
       "none": "No CVE scan recorded",
       "last": "Last scan",
       "sources": "Sources",
-      "run_hint": "Run: ops/scan.sh",
+      "run_hint": "Run: sudo sh ops/scan.sh",
       "scan_desc": "The scan compares deployed images against known CVEs (Trivy + npm audit).",
       "nofix_title": "No fix available yet: {{critical}} CRITICAL · {{high}} HIGH",
-      "nofix_desc": "No fixed version is published for these vulnerabilities. Assess your exposure and run the scan again regularly to catch vendor updates.",
+      "nofix_desc": "The vendors (Debian, Python, HAProxy…) have not published a fix for these vulnerabilities yet. Nothing to install on your side: the fixes will come with a future Crispy Portal update. Meanwhile, assess your exposure: can the affected component be reached, and by whom?",
       "nofix_count": "No fix: {{critical}} of {{totalCritical}} CRITICAL · {{high}} of {{totalHigh}} HIGH",
       "list_title": "Vulnerability details",
-      "list_missing": "No detail in this result: run ops/scan.sh again.",
+      "list_missing": "No detail in this result: run sudo sh ops/scan.sh again.",
       "search": "Search: CVE, component, package…",
       "nofix_only": "Without fix only",
       "shown": "{{shown}} of {{total}} entries",
@@ -563,7 +563,7 @@
       "fix_available": "Fix published"
     },
     "images": {
-      "update_hint": "To update: ops/update.sh"
+      "update_hint": "To update: curl -fsSL https://crispyportal.com/install.sh | sudo sh"
     },
     "row": {
       "version": "Version",
@@ -648,7 +648,7 @@
       "docker_root_hint": "Docker's default folder. If it was moved (data-root), the commands below find the right one.",
       "docker_paths": "Exact path of each file (from the Crispy Portal folder):",
       "docker_sizes": "Real size, rotated files included:",
-      "docker_doctor": "sh ops/doctor.sh also shows these paths and sizes (\"Disk space\" section).",
+      "docker_doctor": "sudo sh ops/doctor.sh also shows these paths and sizes (\"Disk space\" section).",
       "copy": "Copy"
     }
   },

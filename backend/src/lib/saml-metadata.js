@@ -27,10 +27,18 @@ function parseIdpMetadata(xml) {
   if (Buffer.byteLength(xml) > MAX_BYTES) throw new MetadataError('The metadata is too large');
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new MetadataError('The metadata must not contain a DOCTYPE');
 
+  // xmldom 0.9: onError(level, message) is called for each problem; a fatal
+  // one also throws a ParseError, so both paths end in the same refusal.
+  // Warnings are ignored, errors and fatal errors refuse the document.
   const problems = [];
-  const doc = new DOMParser({ errorHandler: { warning() {}, error: (m) => problems.push(m), fatalError: (m) => problems.push(m) } })
-    .parseFromString(xml, 'text/xml');
-  if (problems.length || !doc.documentElement) throw new MetadataError('This is not a valid XML document');
+  let doc;
+  try {
+    doc = new DOMParser({ onError: (level, message) => { if (level !== 'warning') problems.push(message); } })
+      .parseFromString(xml, 'text/xml');
+  } catch {
+    throw new MetadataError('This is not a valid XML document');
+  }
+  if (problems.length || !doc?.documentElement) throw new MetadataError('This is not a valid XML document');
 
   const idp = descendants(doc, 'IDPSSODescriptor')[0];
   if (!idp) throw new MetadataError('No identity provider (IDPSSODescriptor) in this metadata');

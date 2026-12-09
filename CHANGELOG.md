@@ -12,6 +12,26 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.14.3 — 2026-12-09
+
+No database change.
+
+### Fixed
+- `sudo sh ops/install.sh status` now names the database leader
+  (`leader: crispy-node02`, or `leader: none`) instead of `leader: yes`, which
+  could be read as "this node is the leader".
+
+### Documentation
+- `updating.md`: shorter "Moving the installation to a safe folder" (only
+  installations made before 1.14.2 in a home folder need it).
+
+### Dependencies
+- `@xmldom/xmldom` 0.8 → 0.9 (reads the SAML metadata). The new version no
+  longer accepts the way the portal handled XML errors, which would have
+  broken every metadata import: the parser is adapted, and new tests cover a
+  valid descriptor and each refusal.
+- Patroni image: `idna` 3.21 and `wcwidth` 0.9.6 (small fixes).
+
 ## 1.14.2 — 2026-12-08
 
 No database change. **Installation in a home folder**: read

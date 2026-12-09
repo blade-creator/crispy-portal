@@ -44,7 +44,12 @@ No database change. Fixes from the first CodeQL and Scorecard reports.
   format, `if … then … else` instead of `A && B || C` where B could change the
   outcome, `cd … || exit`, a shell named in the two shared libraries. No
   change in what the scripts do.
-- ShellCheck and Hadolint are now **blocking** in the CI.
+- ShellCheck and Hadolint are now **blocking** in the CI. Hadolint's remarks
+  are justified in the Dockerfiles: the Alpine and Debian packages stay
+  unpinned so that each build takes their latest security fixes, and the
+  named accounts are those of the official images.
+- OpenSSF Scorecard no longer runs on pull requests (several of its checks
+  only exist for `main`).
 
 ### Tests
 - `backend/test/net-guard.test.js`: forbidden destinations, other schemes,

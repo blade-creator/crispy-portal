@@ -78,8 +78,8 @@ jobs:
           chmod +x /tmp/hadolint
           STATUS=0
           /tmp/hadolint -f gnu Dockerfile ha/Dockerfile.patroni > /tmp/hadolint.txt || STATUS=1
-          # file:line level: code message → annotation on the PR
-          sed -E 's/^([^:]+):([0-9]+) ?(.*)$/::error file=\1,line=\2,title=Hadolint::\3/' /tmp/hadolint.txt
+          # hadolint:file:line level: code message → annotation on the PR
+          sed -E 's/^(hadolint:)?([^:]+):([0-9]+) ?(.*)$/::error file=\2,line=\3,title=Hadolint::\4/' /tmp/hadolint.txt
           {
             echo "### Hadolint: $(grep -c . /tmp/hadolint.txt || true) remark(s)"
             echo '```'

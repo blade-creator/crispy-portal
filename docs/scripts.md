@@ -146,8 +146,9 @@ itself, outside Docker:
   network;
 - when the virtual IP is managed on the nodes (`VIP_IP` in `.env`): keepalived
   installed and running, which node holds the virtual IP, and that **a single
-  node** holds it (two holders make the portal answer only part of the time).
-  This last check needs `arping` (package `iputils-arping`); without it the
+  node** holds it (two holders make the portal answer only part of the time;
+  it then names each machine that answered: this node, another node, or a
+  device that is not a node). This last check needs `arping` (package `iputils-arping`); without it the
   script says how to install it.
 
 Prints a summary box (`N error(s) · N warning(s)`) at the end. Returns 1 if at

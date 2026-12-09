@@ -150,6 +150,29 @@ DB_OK=$(sudo docker compose exec -T patroni psql -U postgres -tAc "SELECT 1 FROM
 #   make the portal answer only part of the time. That last check needs arping
 #   (package iputils-arping): no reply on the holder, one address elsewhere.
 env_get() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\r '; }
+
+# Names the machines that answered the ARP request for the virtual IP: this
+# node (MAC of its interface), another node (MAC from the neighbour table,
+# after a ping fills it), or a device that is not a node. A MAC that is not a
+# node usually comes from the network answering in a node's place (proxy ARP,
+# ARP suppression of a virtual network such as NSX keeping an old binding).
+# Uses MAC_LIST and IFACE from the caller.
+vip_answers() {
+  _own=$(cat "/sys/class/net/$IFACE/address" 2>/dev/null | tr 'A-F' 'a-f')
+  for _mac in $MAC_LIST; do
+    _who=""
+    [ "$_mac" = "$_own" ] && _who="this node"
+    for _i in 1 2 3; do
+      [ -n "$_who" ] && break
+      _ip=$(env_get "NODE${_i}_IP"); [ -n "$_ip" ] || continue
+      ping -c 1 -W 1 "$_ip" >/dev/null 2>&1 || true
+      _m=$(ip neigh show "$_ip" 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "lladdr") print $(i + 1)}' | tr 'A-F' 'a-f' | head -1)
+      [ "$_m" = "$_mac" ] && _who="$(env_get "NODE${_i}_NAME") ($_ip)"
+    done
+    [ -n "$_who" ] || _who="not a node: the network may answer in a node's place (proxy ARP, a virtual network keeping an old address)"
+    hint "Answer from $_mac: $_who"
+  done
+}
 N1=$(env_get NODE1_IP); N2=$(env_get NODE2_IP)
 if [ -n "$N2" ] && [ "$N2" != "$N1" ]; then
   section "Cluster network"
@@ -183,12 +206,15 @@ if [ -n "$N2" ] && [ "$N2" != "$N1" ]; then
     elif [ -z "$IFACE" ]; then
       warn "Network interface of the virtual IP not found: single holder not checked"
     else
-      MACS=$(sudo arping -c 3 -w 4 -I "$IFACE" "$VIP" 2>/dev/null | grep -oE '\[[0-9A-Fa-f:]{17}\]' | sort -u | wc -l | tr -d ' ')
+      MAC_LIST=$(sudo arping -c 3 -w 4 -I "$IFACE" "$VIP" 2>/dev/null | grep -oE '\[[0-9A-Fa-f:]{17}\]' | tr -d '[]' | tr 'A-F' 'a-f' | sort -u)
+      MACS=$(printf '%s\n' "$MAC_LIST" | grep -c . || true)
       if [ "$HERE" -eq 1 ] && [ "$MACS" -gt 0 ]; then
         err "Another machine also answers for the virtual IP ${VIP}: the portal will answer only part of the time"
+        vip_answers
         hint "On each node: ip -br a | grep ${VIP} ; journalctl -u keepalived"
       elif [ "$HERE" -eq 0 ] && [ "$MACS" -gt 1 ]; then
         err "${MACS} machines answer for the virtual IP ${VIP}: the portal will answer only part of the time"
+        vip_answers
         hint "On each node: ip -br a | grep ${VIP} ; journalctl -u keepalived"
       elif [ "$HERE" -eq 0 ] && [ "$MACS" -eq 0 ]; then
         err "Nobody answers for the virtual IP ${VIP}"

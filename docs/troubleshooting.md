@@ -22,6 +22,7 @@ Start with the 30-second diagnosis, then look for your symptom below.
   - [HAProxy does not start ("could not resolve address")](#haproxy-does-not-start-could-not-resolve-address)
   - [HAProxy restarts in a loop ("Permission denied")](#haproxy-restarts-in-a-loop-permission-denied)
   - [The VIP does not move](#the-vip-does-not-move)
+  - [Several machines answer for the VIP](#several-machines-answer-for-the-vip)
   - [A first deployment failed](#a-first-deployment-failed)
 
 ---
@@ -275,6 +276,18 @@ ip addr show | grep <VIP_IP>
 ```
 If the VIP is assigned but unreachable, check the NSX-T Address Bindings (see
 [Virtual IP](install-cluster.md#virtual-ip-keepalived)).
+
+### Several machines answer for the VIP
+
+`sudo sh ops/doctor.sh` reports `Another machine also answers for the virtual
+IP` and names each answer:
+- **another node**: two nodes hold the VIP. Compare `journalctl -u keepalived`
+  on the nodes; `sudo systemctl restart keepalived` on the node that should
+  not hold it;
+- **not a node**: the network answers in a node's place, usually a virtual
+  network (NSX-T…) that kept the old address of the VIP after it moved. The
+  keepalived logs then show a single MASTER. Fix it on the network side
+  (address discovery, ARP suppression, Address Bindings).
 
 ### A first deployment failed
 

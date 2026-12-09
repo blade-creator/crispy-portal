@@ -21,8 +21,13 @@ No database change.
   size of the current images plus 500 MB (3 GB on a new installation). When
   it is short, it stops and gives the commands that free space, instead of
   failing half-way through the build.
+- `doctor.sh`: when several machines answer for the virtual IP, it names each
+  one (this node, another node, or a device that is not a node), to tell two
+  keepalived holders from a network answering in a node's place.
 
 ### Documentation
+- `troubleshooting.md`, **Several machines answer for the VIP**: what each
+  answer means and what to do.
 - `troubleshooting.md`, **No disk space left**: the error messages of a full
   disk, which file system to look at, the commands that free space safely and
   the ones never to run.

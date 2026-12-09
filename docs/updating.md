@@ -274,22 +274,14 @@ the same one, several of them may hold the IP.
 
 ## Moving the installation to a safe folder
 
-For an installation in a folder that another account than root can change,
-usually a home folder such as `/home/<user>/crispy`. Since 1.14.2,
-`install.sh` refuses to update it and `sudo sh ops/install-cron.sh` refuses to
-schedule the backup there, until it is moved; `sudo sh ops/doctor.sh` reports
-it. The scripts run as root, so that account could get root access through
-them (see [Commands are run with sudo](README.md#commands-are-run-with-sudo)).
+Only for an installation made before 1.14.2 in a folder that another account
+than root can change, such as a home folder. `install.sh` refuses to update
+it: the scripts run as root, so that account could get root access (see
+[Commands are run with sudo](README.md#commands-are-run-with-sudo)). Move it
+with the version already installed, then update.
 
-**Move it first, then update**: the move needs no new version, and the
-commands below work with the version already installed.
-
-The data stays in place: it is in the Docker volumes, named after the project
-(`crispy`), not after the folder. In a cluster, move **one node at a time**,
-and wait until it is back before moving the next one; its portal is stopped
-for about a minute.
-
-On the node, replace `/home/<user>/crispy` with the current folder:
+The data stays: it is in the Docker volumes, not in the folder. In a cluster,
+move one node at a time. On the node, replace `/home/<user>/crispy`:
 
 ```bash
 cd /home/<user>/crispy
@@ -302,18 +294,9 @@ sudo docker compose up -d
 printf 'CRISPY_DIR=/opt/crispy-portal/crispy\n' | sudo tee /etc/crispy-portal.conf
 ```
 
-Then:
-1. If this node makes the nightly backup (`sudo crontab -l | grep ops/backup.sh`
-   shows a line), schedule it again from the new folder:
-   `sudo sh ops/install-cron.sh` (it replaces the old line).
-2. Check: `sudo sh ops/install.sh status` and `sudo sh ops/doctor.sh`. Once
-   updated to 1.14.2 or later, the **Permissions** section of `doctor.sh` must
-   be ✅.
-3. The archives and restore points left next to the old folder can be moved to
-   `/opt/crispy-portal/` or deleted (they contain the secrets).
-
-The virtual IP (keepalived) and the firewall do not depend on the folder:
-nothing to change.
+If the node made the nightly backup (`sudo crontab -l | grep ops/backup.sh`),
+run `sudo sh ops/install-cron.sh` again. Then check with
+`sudo sh ops/install.sh status`.
 
 ## Security alerts (CVE)
 

@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # ops/lib-perms.sh — shared by the ops scripts (sourced, not run).
 #
 # Root runs the scripts of the installation (update, nightly backup, sudo): no

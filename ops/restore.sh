@@ -24,6 +24,7 @@ usage() {
   echo "Usage: sudo sh ops/restore.sh [--test] <file.sql.gz>"
   echo ""
   echo "Available backups:"
+  # shellcheck disable=SC2012  # names made by backup.sh: letters, digits, _ and -
   ls -1t backups/*.sql.gz backups/*/*.sql.gz 2>/dev/null | sed 's/^/  /' || echo "  (none)"
   exit 1
 }
@@ -82,11 +83,11 @@ fi
 
 # ── Real restore ──────────────────────────────────────────────────────────────
 echo ""
-printf "${RED}╔══════════════════════════════════════════════════════╗${NC}\n"
-printf "${RED}║   ⚠  RESTORE — DESTRUCTIVE OPERATION                ║${NC}\n"
+printf '%b\n' "${RED}╔══════════════════════════════════════════════════════╗${NC}"
+printf '%b\n' "${RED}║   ⚠  RESTORE — DESTRUCTIVE OPERATION                ║${NC}"
 printf "${RED}║   Database : %-38s ║${NC}\n" "$DB"
 printf "${RED}║   Dump     : %-38s ║${NC}\n" "$(basename "$DUMP_FILE")"
-printf "${RED}╚══════════════════════════════════════════════════════╝${NC}\n"
+printf '%b\n' "${RED}╚══════════════════════════════════════════════════════╝${NC}"
 echo ""
 warn "All current data in ${DB} will be REPLACED, on every node."
 info "Cluster (recommended): stop the app on the OTHER nodes first — sudo docker compose stop app —"
@@ -100,6 +101,7 @@ read -r CONFIRM
 info "Safety backup of the current data…"
 sh ops/backup.sh backups/pre-restore 999 \
   || err "Safety backup failed — restore cancelled, nothing was changed"
+# shellcheck disable=SC2012  # names made by backup.sh: letters, digits, _ and -
 SAFETY=$(ls -1t backups/pre-restore/*.sql.gz | head -1)
 ok "Safety backup: ${SAFETY}"
 
@@ -121,12 +123,12 @@ fi
 info "Restarting the app…"
 sudo docker compose start app >/dev/null
 READY=0
-for i in $(seq 1 24); do
+for _ in $(seq 1 24); do
   curl -s --max-time 5 "http://localhost/readyz" 2>/dev/null | grep -q '"ok":true' && { READY=1; break; }
   sleep 5
 done
-[ "$READY" -eq 1 ] && ok "App operational after restore" \
-  || warn "App not responding yet — check: sudo docker compose logs app"
+if [ "$READY" -eq 1 ]; then ok "App operational after restore"
+else warn "App not responding yet — check: sudo docker compose logs app"; fi
 
 echo ""
 ok "Restore complete from: ${DUMP_FILE}"

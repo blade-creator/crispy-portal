@@ -255,6 +255,7 @@ secure_folder() {
   _links=$(find "$DIR" -type l -print 2>/dev/null | head -n 5)
   [ -z "$_links" ] || die "Symbolic links in $DIR (the release has none): remove them, then run again:
 $_links"
+  # shellcheck disable=SC2015  # the right side runs when either test or command fails, as intended
   chown -R 0:0 "$DIR" && chmod -R go-w "$DIR" || die "Cannot set the owner and permissions of $DIR"
   # The files holding the secrets are readable by root only: .env and its
   # copies, cluster.env, and the database backups (an older installation may
@@ -429,7 +430,9 @@ update_cluster_node() {
   # Version of each other node, as its application answers
   OTHERS_OLD=""; CANDIDATE=""
   for i in 1 2 3; do
-    _ip=$(env_get "NODE${i}_IP"); [ -n "$_ip" ] && [ "$_ip" != "$MY_IP" ] || continue
+    _ip=$(env_get "NODE${i}_IP")
+    # shellcheck disable=SC2015  # the right side runs when either test or command fails, as intended
+    [ -n "$_ip" ] && [ "$_ip" != "$MY_IP" ] || continue
     _name=$(env_get "NODE${i}_NAME"); _v=$(node_version "$_ip")
     info "$_name ($_ip): ${_v:-version unknown}"
     if [ "$_v" = "$VERSION" ]; then CANDIDATE=${CANDIDATE:-$_name}; else OTHERS_OLD="$OTHERS_OLD $_name"; fi
@@ -505,7 +508,9 @@ refresh_firewall() {
 next_nodes() {
   MY_IP=$(env_get NODE_IP); LEFT=""
   for i in 1 2 3; do
-    _ip=$(env_get "NODE${i}_IP"); [ -n "$_ip" ] && [ "$_ip" != "$MY_IP" ] || continue
+    _ip=$(env_get "NODE${i}_IP")
+    # shellcheck disable=SC2015  # the right side runs when either test or command fails, as intended
+    [ -n "$_ip" ] && [ "$_ip" != "$MY_IP" ] || continue
     [ "$(node_version "$_ip")" = "$VERSION" ] || LEFT="$LEFT $(env_get "NODE${i}_NAME")"
   done
   section "Next"

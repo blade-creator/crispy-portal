@@ -196,7 +196,7 @@ if [ "$NODES" -gt 0 ]; then
 fi
 
 # ── Characters that break the database URL or the configuration templates ────
-unsafe() { case "$1" in *[\ \/\?\#%\|\&\\\$\"\']*) return 0 ;; *) return 1 ;; esac; }
+unsafe() { case "$1" in *[\ /\?\#%\|\&\\\$\"\']*) return 0 ;; *) return 1 ;; esac; }
 for key in POSTGRES_PASSWORD POSTGRES_REPL_PASSWORD; do
   val=$(printenv "$key" 2>/dev/null || true)
   if unsafe "$val"; then
@@ -213,6 +213,6 @@ elif [ "$WARNINGS" -gt 0 ]; then
   printf "${YELLOW}=== OK with %d warning(s) ===${NC}\n" "$WARNINGS"
   exit 0
 else
-  printf "${GREEN}=== .env valid ✅ ===${NC}\n"
+  printf '%b\n' "${GREEN}=== .env valid ✅ ===${NC}"
   exit 0
 fi

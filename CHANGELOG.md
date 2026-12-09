@@ -38,6 +38,14 @@ No database change. Fixes from the first CodeQL and Scorecard reports.
 - The commands shown in the interface follow the documentation:
   `sudo sh ops/…`, and the one-line command to update.
 
+### Scripts and CI
+- The 60 ShellCheck remarks of the first report are fixed or justified next
+  to the line: messages printed with `printf '%b'` instead of a variable
+  format, `if … then … else` instead of `A && B || C` where B could change the
+  outcome, `cd … || exit`, a shell named in the two shared libraries. No
+  change in what the scripts do.
+- ShellCheck and Hadolint are now **blocking** in the CI.
+
 ### Tests
 - `backend/test/net-guard.test.js`: forbidden destinations, other schemes,
   redirects and the size limit of the metadata request.

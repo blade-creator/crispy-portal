@@ -25,8 +25,8 @@ echo "╚═══════════════════════�
 
 # ── Prerequisites ──────────────────────────────────────────────────────────────
 section "Prerequisites"
-command -v docker >/dev/null 2>&1 && ok "Docker available" || { err "Docker not found"; hint "curl -fsSL https://get.docker.com | sh"; }
-docker compose version >/dev/null 2>&1 && ok "Docker Compose v2 available" || { err "docker compose (v2) not found"; }
+if command -v docker >/dev/null 2>&1; then ok "Docker available"; else err "Docker not found"; hint "curl -fsSL https://get.docker.com | sh"; fi
+if docker compose version >/dev/null 2>&1; then ok "Docker Compose v2 available"; else err "docker compose (v2) not found"; fi
 
 # ── .env file ─────────────────────────────────────────────────────────────────
 section ".env file"
@@ -130,7 +130,7 @@ if echo "$PATRONI_OUT" | grep -q 'Leader'; then
   LEADER=$(echo "$PATRONI_OUT" | grep 'Leader' | awk '{print $2}')
   ok "Current leader: ${LEADER}"
   REPLICAS=$(echo "$PATRONI_OUT" | grep -c 'Replica' || true)
-  [ "$REPLICAS" -gt 0 ] && ok "${REPLICAS} replica(s)" || warn "No replica (normal in standalone mode)"
+  if [ "$REPLICAS" -gt 0 ]; then ok "${REPLICAS} replica(s)"; else warn "No replica (normal in standalone mode)"; fi
 else
   err "Patroni: no leader detected"
   hint "sudo docker compose logs patroni"
@@ -138,7 +138,7 @@ else
 fi
 # Check database exists
 DB_OK=$(sudo docker compose exec -T patroni psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname='dashboard'" 2>/dev/null | tr -d '[:space:]')
-[ "$DB_OK" = "1" ] && ok "Database 'dashboard' present" || { err "Database 'dashboard' missing"; hint "sudo docker compose exec patroni psql -U postgres -c \"CREATE DATABASE dashboard OWNER dashboard;\""; }
+if [ "$DB_OK" = "1" ]; then ok "Database 'dashboard' present"; else err "Database 'dashboard' missing"; hint "sudo docker compose exec patroni psql -U postgres -c \"CREATE DATABASE dashboard OWNER dashboard;\""; fi
 
 # ── Cluster network ───────────────────────────────────────────────────────────
 # Only in a cluster (3 different node addresses in .env). Checks what runs on the
@@ -158,7 +158,7 @@ env_get() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"\
 # ARP suppression of a virtual network such as NSX keeping an old binding).
 # Uses MAC_LIST and IFACE from the caller.
 vip_answers() {
-  _own=$(cat "/sys/class/net/$IFACE/address" 2>/dev/null | tr 'A-F' 'a-f')
+  _own=$(tr 'A-F' 'a-f' < "/sys/class/net/$IFACE/address" 2>/dev/null)
   for _mac in $MAC_LIST; do
     _who=""
     [ "$_mac" = "$_own" ] && _who="this node"
@@ -198,7 +198,7 @@ if [ -n "$N2" ] && [ "$N2" != "$N1" ]; then
     ok "keepalived running"
     HERE=0
     ip -br addr 2>/dev/null | grep -qwF -- "$VIP" && HERE=1
-    [ "$HERE" -eq 1 ] && ok "This node holds the virtual IP ${VIP}" || ok "The virtual IP ${VIP} is held by another node"
+    if [ "$HERE" -eq 1 ]; then ok "This node holds the virtual IP ${VIP}"; else ok "The virtual IP ${VIP} is held by another node"; fi
     IFACE=$(ip -o route get "$VIP" 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -1)
     [ "$HERE" -eq 1 ] && IFACE=$(ip -o addr 2>/dev/null | awk -v ip="$VIP" 'index($4, ip"/")==1 {print $2; exit}')
     if ! command -v arping >/dev/null 2>&1; then
@@ -231,10 +231,10 @@ section "Application"
 NODE_IP=$(grep -v '^#' .env 2>/dev/null | grep '^NODE_IP=' | cut -d= -f2 | tr -d ' ' || echo "localhost")
 [ -z "$NODE_IP" ] && NODE_IP="localhost"
 HEALTH=$(curl -s --max-time 5 "http://${NODE_IP}/healthz" 2>/dev/null)
-echo "$HEALTH" | grep -q '"ok":true' && ok "/healthz → OK" || { err "/healthz → KO"; hint "sudo docker compose logs app"; }
+if echo "$HEALTH" | grep -q '"ok":true'; then ok "/healthz → OK"; else err "/healthz → KO"; hint "sudo docker compose logs app"; fi
 
 READYZ=$(curl -s --max-time 5 "http://${NODE_IP}/readyz" 2>/dev/null)
-echo "$READYZ" | grep -q '"ok":true' && ok "/readyz → DB reachable" || { err "/readyz → DB unreachable"; hint "sudo docker compose logs app | grep -i 'database\|error'"; }
+if echo "$READYZ" | grep -q '"ok":true'; then ok "/readyz → DB reachable"; else err "/readyz → DB unreachable"; hint "sudo docker compose logs app | grep -i 'database\|error'"; fi
 
 VER=$(curl -sL --max-time 5 "http://${NODE_IP}/version" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('version','?'))" 2>/dev/null || echo "?")
 ok "App version: ${VER}"
@@ -271,6 +271,7 @@ fi
 PG_CID=$(sudo docker compose ps -q patroni 2>/dev/null | head -n 1)
 if [ -n "$PG_CID" ]; then
   PG_DIR=$(sudo docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Source}}{{end}}{{end}}' "$PG_CID" 2>/dev/null || true)
+  # shellcheck disable=SC2015  # the right side runs when either test or command fails, as intended
   PG_SIZE=$([ -n "$PG_DIR" ] && sudo du -sh "$PG_DIR" 2>/dev/null | cut -f1 || true)
   if [ -n "$PG_SIZE" ]; then
     ok "Database volume: ${PG_SIZE} (${PG_DIR})"
@@ -392,7 +393,7 @@ elif [ "$WARNINGS" -gt 0 ]; then
   echo ""
   exit 0
 else
-  printf "${GREEN}║  ✅  All checks passed                        ║${NC}\n"
+  printf '%b\n' "${GREEN}║  ✅  All checks passed                        ║${NC}"
   echo "╚══════════════════════════════════════════════╝"
   echo ""
   exit 0

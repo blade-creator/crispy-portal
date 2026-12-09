@@ -18,25 +18,25 @@ echo ""
 
 # /healthz
 CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "${BASE}/healthz" 2>/dev/null)
-[ "$CODE" = "200" ] && pass "/healthz → 200" || fail "/healthz → ${CODE} (expected 200)"
+if [ "$CODE" = "200" ]; then pass "/healthz → 200"; else fail "/healthz → ${CODE} (expected 200)"; fi
 
 # /readyz
 CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "${BASE}/readyz" 2>/dev/null)
-[ "$CODE" = "200" ] && pass "/readyz → 200 (DB reachable)" || fail "/readyz → ${CODE} (DB unreachable)"
+if [ "$CODE" = "200" ]; then pass "/readyz → 200 (DB reachable)"; else fail "/readyz → ${CODE} (DB unreachable)"; fi
 
 # /version
 CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 "${BASE}/version" 2>/dev/null)
-[ "$CODE" = "200" ] || [ "$CODE" = "302" ] && pass "/version → ${CODE}" || fail "/version → ${CODE}"
+if [ "$CODE" = "200" ] || [ "$CODE" = "302" ]; then pass "/version → ${CODE}"; else fail "/version → ${CODE}"; fi
 
 # Login page served (HTML)
 # (-f: an HTML error page, such as a 503 from HAProxy, does not count)
 # -L -k: follow the HTTPS redirect, whatever the certificate
 BODY=$(curl -sfkL --max-time 5 "${BASE}/" 2>/dev/null)
-echo "$BODY" | grep -qi 'html' && pass "/ → HTML served" || fail "/ → HTML not received"
+if echo "$BODY" | grep -qi 'html'; then pass "/ → HTML served"; else fail "/ → HTML not received"; fi
 
 # /api/* without auth → 401
 CODE=$(curl -skL -o /dev/null -w "%{http_code}" --max-time 5 "${BASE}/api/apps" 2>/dev/null)
-[ "$CODE" = "401" ] && pass "/api/apps unauthenticated → 401" || fail "/api/apps → ${CODE} (expected 401)"
+if [ "$CODE" = "401" ]; then pass "/api/apps unauthenticated → 401"; else fail "/api/apps → ${CODE} (expected 401)"; fi
 
 echo ""
 if [ "$FAIL" -gt 0 ]; then

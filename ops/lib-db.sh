@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # ops/lib-db.sh — shared by the ops scripts (sourced, not run).
 #
 # db_write: runs the SQL read on stdin against the application database, on

@@ -80,7 +80,8 @@ function validateConfig() {
   const DB_URL = process.env.DATABASE_URL || '';
   if (DB_URL) {
     try { new URL(DB_URL); } catch {
-      errors.push(`DATABASE_URL "${DB_URL.slice(0, 40)}…" is not a valid URL`);
+      // Never print the value: it holds the database password
+      errors.push('DATABASE_URL is not a valid URL (postgresql://user:password@host:5432/database)');
     }
   }
 

@@ -12,6 +12,52 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.14.5 — 2026-12-09
+
+No database change. Fixes from the first CodeQL and Scorecard reports.
+
+### Security
+- **SAML metadata read from an address**: the request now goes to the address
+  that was checked, not to the name again, so a second DNS answer (DNS
+  rebinding) cannot send it to a forbidden address (the container itself,
+  cloud metadata). The answer is cut at 1 MB while it is read; redirects are
+  still refused.
+- **Start-up check of `.env`**: an invalid `DATABASE_URL` is reported without
+  printing its beginning, which could hold the database password.
+- Decryption of stored secrets and OIDC discovery refuse a value that is not
+  text, instead of failing with an internal error.
+- Logo preview of an application: only an image address (http, https, a path
+  of the portal or the file just chosen) is shown while it is typed.
+- Release workflow: write permission given to the job only.
+
+### Interface
+- **Security** screen, "No fix available yet" box: says that the fixes are up
+  to the vendors (Debian, Python, HAProxy…) and will come with a future Crispy
+  Portal update, with nothing to install on your side; keeps the advice to
+  assess the exposure.
+- The commands shown in the interface follow the documentation:
+  `sudo sh ops/…`, and the one-line command to update.
+
+### Scripts and CI
+- The 60 ShellCheck remarks of the first report are fixed or justified next
+  to the line: messages printed with `printf '%b'` instead of a variable
+  format, `if … then … else` instead of `A && B || C` where B could change the
+  outcome, `cd … || exit`, a shell named in the two shared libraries. No
+  change in what the scripts do.
+- ShellCheck and Hadolint are now **blocking** in the CI. Hadolint's remarks
+  are justified in the Dockerfiles: the Alpine and Debian packages stay
+  unpinned so that each build takes their latest security fixes, and the
+  named accounts are those of the official images.
+- README: a short **Checked on every change** section lists the tests and
+  analyses that every pull request goes through, with a **security checks**
+  badge that follows the result of the CI on `main`.
+- OpenSSF Scorecard no longer runs on pull requests (several of its checks
+  only exist for `main`).
+
+### Tests
+- `backend/test/net-guard.test.js`: forbidden destinations, other schemes,
+  redirects and the size limit of the metadata request.
+
 ## 1.14.4 — 2026-12-09
 
 No database change.

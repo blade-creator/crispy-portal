@@ -37,6 +37,8 @@ RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
 # Alpine fixes published after the base image (busybox, openssl…): the shipped
 # image gets them at each build, without waiting for a new Node image.
 # openssl: reads uploaded PFX files and creates the self-signed certificate
+# Not pinned on purpose: each build takes the latest Alpine security fixes
+# hadolint ignore=DL3018
 RUN apk upgrade --no-cache && apk add --no-cache openssl
 
 # Volume shared with HAProxy (user 99, group "node"). The file makes Docker copy
@@ -48,6 +50,8 @@ COPY backend/ ./
 COPY --from=frontend /build/backend/public ./public
 # Build date when none is given (image built without ops/update.sh)
 RUN date -u +%Y-%m-%dT%H:%M:%SZ > /app/.build-date
+# The "node" account of the official Node image (UID 1000)
+# hadolint ignore=DL3066
 USER node
 EXPOSE 3000
 CMD ["node", "src/server.js"]

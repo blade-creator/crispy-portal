@@ -24,7 +24,7 @@ function encrypt(plaintext) {
 }
 
 function decrypt(value) {
-  if (!value || !value.startsWith(PREFIX)) return value;
+  if (typeof value !== 'string' || !value.startsWith(PREFIX)) return value;
   const key = getKey();
   const buf = Buffer.from(value.slice(PREFIX.length), 'base64');
   const iv = buf.subarray(0, 12);

@@ -12,6 +12,9 @@ COPY ha/patroni-requirements.txt /tmp/patroni-requirements.txt
 # update: Docker then runs the step below again instead of reusing it from its
 # cache, so the Debian fixes published since the last build are applied
 ARG BUILD_DATE=unknown
+# Debian packages not pinned on purpose: each build takes the latest security
+# fixes (the Python packages are pinned with their hashes)
+# hadolint ignore=DL3008
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
         python3 python3-pip python3-psycopg2 curl \
     && pip3 install --break-system-packages --no-cache-dir --require-hashes \
@@ -26,5 +29,7 @@ COPY ha/patroni-post-init.sh /etc/patroni/post-init.sh
 COPY ha/patroni-on-role.sh /etc/patroni/on-role.sh
 RUN chmod +x /patroni-entrypoint.sh /etc/patroni/post-init.sh /etc/patroni/on-role.sh
 
+# The "postgres" account of the official PostgreSQL image (UID 999)
+# hadolint ignore=DL3066
 USER postgres
 ENTRYPOINT ["/patroni-entrypoint.sh"]

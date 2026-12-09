@@ -11,7 +11,7 @@ FAIL_ON_HIGH=0
 [ "${1:-}" = "--fail-on-high" ] && FAIL_ON_HIGH=1
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$PROJECT_DIR"
+cd "$PROJECT_DIR" || exit 1
 . "$PROJECT_DIR/ops/lib-db.sh"
 
 RED='\033[0;31m'; YELLOW='\033[0;33m'; GREEN='\033[0;32m'; CYAN='\033[0;36m'; NC='\033[0m'
@@ -42,8 +42,8 @@ add_component() {
 # In a cluster, the node holding the virtual IP must stay responsive: the scan
 # takes the processor for minutes, and one node is enough (the result is shared)
 if holds_vip; then
-  printf "${YELLOW}⚠  This node holds the virtual IP: the scan will slow the portal down, and\n"
-  printf "   keepalived may move the virtual IP. Run it on another node instead.${NC}\n"
+  printf '%b\n' "${YELLOW}⚠  This node holds the virtual IP: the scan will slow the portal down, and"
+  printf '%b\n' "   keepalived may move the virtual IP. Run it on another node instead.${NC}"
   if [ -t 0 ]; then
     printf "Scan on this node anyway? [yes/NO]: "
     read -r ANSWER
@@ -141,8 +141,10 @@ IMAGES=$(awk '$1 == "image:" && !seen[$2]++ {print $2}' docker-compose.yml)
 
 for IMG in $IMAGES; do
   [ "$HAS_TRIVY" -eq 1 ] || break
-  printf "\n${CYAN}• ${IMG%@*}${NC}\n"
+  printf '\n%b• %s%b\n' "$CYAN" "${IMG%@*}" "$NC"
   # docker save runs with sudo; Trivy itself needs no access to the Docker socket
+  # The file belongs to the caller on purpose: Trivy reads it without sudo
+  # shellcheck disable=SC2024
   if ! sudo docker save "$IMG" > "$WORK/image.tar"; then
     incomplete "Image not accessible — NOT scanned (build the stack first, check sudo)"
     continue
@@ -188,7 +190,7 @@ for x in sorted(v, key=lambda x: x["Severity"] != "CRITICAL")[:10]:
     add_component "$NAME" "$CRITICAL_N" "$HIGH_N" "$NOFIX_CRIT" "$NOFIX_HIGH" "$NOFIX_PKGS" \
       "$(python3 "$WORK/cves.py" trivy "$WORK/result.json")"
   else
-    printf "${GREEN}  ✅ No HIGH/CRITICAL${NC}\n"
+    printf '%b\n' "${GREEN}  ✅ No HIGH/CRITICAL${NC}"
   fi
 done
 
@@ -199,7 +201,7 @@ if [ "$HAS_TRIVY" -eq 1 ]; then
     printf "\n${GREEN}✅ Trivy cache emptied (vulnerability database kept: %s)${NC}\n" \
       "$(du -sh "${TRIVY_CACHE_DIR:-$HOME/.cache/trivy}" 2>/dev/null | cut -f1)"
   else
-    printf "\n${YELLOW}⚠  Could not empty the Trivy cache: trivy clean --scan-cache${NC}\n"
+    printf '%b\n' "\n${YELLOW}⚠  Could not empty the Trivy cache: trivy clean --scan-cache${NC}"
   fi
 fi
 
@@ -224,7 +226,7 @@ npm_audit() {
 }
 
 for DIR in backend frontend; do
-  printf "\n${CYAN}• ${DIR}${NC}\n"
+  printf '\n%b• %s%b\n' "$CYAN" "${DIR}" "$NC"
   if [ ! -f "${DIR}/package-lock.json" ]; then
     incomplete "package-lock.json not found — NOT audited"
     continue
@@ -280,32 +282,32 @@ SCAN_JSON=$(printf '{"date":"%s","critical":%d,"high":%d,"nofix_critical":%d,"no
 SQL_DATE="INSERT INTO settings(key,value) VALUES('last_scan_at','${SCAN_DATE}') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value"
 SQL_RESULT="INSERT INTO settings(key,value) VALUES('last_scan_result','${SCAN_JSON}') ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value"
 if [ "$INCOMPLETE" -eq 1 ]; then
-  printf "${YELLOW}⚠  Scan incomplete — result not saved to database${NC}\n"
+  printf '%b\n' "${YELLOW}⚠  Scan incomplete — result not saved to database${NC}"
 elif printf '%s;\n%s;\n' "$SQL_DATE" "$SQL_RESULT" | db_write; then
   printf "${GREEN}✅ Results saved to database (%s)${NC}\n" "$SCAN_DATE"
   [ "$TOTAL_HIGH" -gt 0 ] || [ "$TOTAL_CRIT" -gt 0 ] && \
     printf "${YELLOW}   → %d CRITICAL · %d HIGH (%s)${NC}\n" "$TOTAL_CRIT" "$TOTAL_HIGH" "$AFFECTED_CLEAN"
 else
-  printf "${YELLOW}⚠  Could not write to the database (see the message above: is there a primary?)${NC}\n"
+  printf '%b\n' "${YELLOW}⚠  Could not write to the database (see the message above: is there a primary?)${NC}"
 fi
 
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""
 if [ "$HAS_CRITICAL" -gt 0 ]; then
-  printf "${RED}=== ⚠ HIGH/CRITICAL vulnerabilities detected — review before deploying ===${NC}\n"
+  printf '%b\n' "${RED}=== ⚠ HIGH/CRITICAL vulnerabilities detected — review before deploying ===${NC}"
   echo ""
   printf "Without any published fix yet: %d CRITICAL · %d HIGH (wait for a vendor update)\n" "$TOTAL_NOFIX_CRIT" "$TOTAL_NOFIX_HIGH"
   echo ""
-  printf "${YELLOW}Do not update the components yourself: they are tested together.${NC}\n"
+  printf '%b\n' "${YELLOW}Do not update the components yourself: they are tested together.${NC}"
   echo "  • Fixes come with the versions of Crispy Portal (System screen, Status column)"
   echo "  • Advisory details: https://nvd.nist.gov/vuln"
   [ "$FAIL_ON_HIGH" -eq 1 ] && exit 1
   [ "$INCOMPLETE" -eq 1 ] && exit 2
   exit 0
 elif [ "$INCOMPLETE" -eq 1 ]; then
-  printf "${YELLOW}=== ⚠ Scan incomplete — see warnings above, no conclusion possible ===${NC}\n"
+  printf '%b\n' "${YELLOW}=== ⚠ Scan incomplete — see warnings above, no conclusion possible ===${NC}"
   exit 2
 else
-  printf "${GREEN}=== ✅ No HIGH/CRITICAL vulnerabilities ===${NC}\n"
+  printf '%b\n' "${GREEN}=== ✅ No HIGH/CRITICAL vulnerabilities ===${NC}"
   exit 0
 fi

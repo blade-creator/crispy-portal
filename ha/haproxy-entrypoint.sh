@@ -1,4 +1,6 @@
 #!/bin/sh
+# NODE_IP and NODE1..3_IP come from the container environment (docker-compose.yml)
+# shellcheck disable=SC2153
 set -e
 
 cp /usr/local/etc/haproxy/haproxy.cfg.template /tmp/haproxy.cfg
@@ -10,6 +12,7 @@ sed -i "s|\${NODE1_IP}|${NODE1_IP}|g" /tmp/haproxy.cfg
 if [ -n "${NODE2_IP}" ] && [ "${NODE2_IP}" != "${NODE1_IP}" ]; then
   sed -i "s|\${NODE2_IP}|${NODE2_IP}|g" /tmp/haproxy.cfg
 else
+  # shellcheck disable=SC2016  # the literal placeholder of the template
   sed -i '/\${NODE2_IP}/d' /tmp/haproxy.cfg
 fi
 
@@ -17,6 +20,7 @@ fi
 if [ -n "${NODE3_IP}" ] && [ "${NODE3_IP}" != "${NODE1_IP}" ]; then
   sed -i "s|\${NODE3_IP}|${NODE3_IP}|g" /tmp/haproxy.cfg
 else
+  # shellcheck disable=SC2016  # the literal placeholder of the template
   sed -i '/\${NODE3_IP}/d' /tmp/haproxy.cfg
 fi
 

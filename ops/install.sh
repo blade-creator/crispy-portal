@@ -388,6 +388,7 @@ cmd_check() {
     PROJECT=$(env_get COMPOSE_PROJECT_NAME); PROJECT=${PROJECT:-crispy}
     VOLUMES=$($DOCKER volume ls -q 2>/dev/null | grep "^${PROJECT}_" || true)
     if [ -z "$RUNNING" ] && [ -n "$VOLUMES" ]; then
+      # shellcheck disable=SC2086,SC2116  # echo joins the names on one line
       warn "Data from a previous installation exists: $(echo $VOLUMES)"
       info "After a failed first deployment or a new configuration, see docs/install-cluster.md"
       info "(\"If a first deployment fails\") before starting."
@@ -453,6 +454,7 @@ probe() {
       MEMBERS=$((MEMBERS + 1))
     else missing="$missing database"; fi
     if http_get "http://$ip:3000/healthz" | grep -q '"ok" *: *true'; then APP=$((APP + 1)); else missing="$missing application"; fi
+    # shellcheck disable=SC2086,SC2116  # echo joins the words on one line
     [ -n "$missing" ] && WAITING="$WAITING
      $(node_name_of "$ip") ($ip): waiting for $(echo $missing)"
   done
@@ -460,7 +462,7 @@ probe() {
   # leader". Each member is one {...} object of Patroni's /cluster answer, with
   # "name" and "role" before its nested "tags", so splitting on braces keeps
   # them on one line.
-  LEADER_NAME=$(printf '%s' "$CLUSTER_JSON" | tr '{}' '\n\n' |
+  LEADER_NAME=$(printf '%s' "$CLUSTER_JSON" | tr '{' '\n' | tr '}' '\n' |
     grep -E '"role" *: *"(standby_)?leader"' |
     sed -n 's/.*"name" *: *"\([^"]*\)".*/\1/p' | head -n 1)
   printf '%s' "$CLUSTER_JSON" | grep -Eq '"role" *: *"(standby_)?leader"' && LEADER=yes
@@ -604,6 +606,7 @@ cmd_vip() {
     info "Previous configuration saved as $BACKUP"
   fi
   $SUDO install -m 600 "$NEW" "$KEEPALIVED_CONF" || die "Cannot write $KEEPALIVED_CONF"
+  # shellcheck disable=SC2015  # the right side runs when either test or command fails, as intended
   $SUDO systemctl enable keepalived && $SUDO systemctl restart keepalived || die "Cannot start keepalived: journalctl -u keepalived"
   ok "keepalived started"
   sleep "$WAIT_INTERVAL"
@@ -646,6 +649,7 @@ cmd_firewall() {
     valid_cidr "$src" || die "FIREWALL_ALLOW: invalid address or network \"$src\" (e.g. 192.168.50.20 or 192.168.60.0/24)"
     ALLOWED="$ALLOWED $src"
   done
+  # shellcheck disable=SC2086  # split the list on spaces on purpose
   ALLOWED=$(printf '%s\n' $ALLOWED | awk '!seen[$0]++' | tr '\n' ' ' | sed 's/ $//')
   command -v systemctl >/dev/null 2>&1 || die "systemd is required for the service (systemctl not found)"
   $SUDO sh -c 'command -v iptables' >/dev/null 2>&1 || die "iptables not found (it comes with Docker): is Docker installed?"

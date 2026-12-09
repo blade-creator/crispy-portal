@@ -10,7 +10,9 @@ MINUTE="${2:-00}"
 # The values go into the crontab line: plain numbers only, in range
 case "$HOUR" in ''|*[!0-9]*) echo "Hour must be a number from 0 to 23: $HOUR" >&2; exit 1 ;; esac
 case "$MINUTE" in ''|*[!0-9]*) echo "Minute must be a number from 0 to 59: $MINUTE" >&2; exit 1 ;; esac
+# shellcheck disable=SC2015  # the right side runs when either test or command fails, as intended
 [ "${#HOUR}" -le 2 ] && [ "$HOUR" -le 23 ] || { echo "Hour must be a number from 0 to 23: $HOUR" >&2; exit 1; }
+# shellcheck disable=SC2015  # the right side runs when either test or command fails, as intended
 [ "${#MINUTE}" -le 2 ] && [ "$MINUTE" -le 59 ] || { echo "Minute must be a number from 0 to 59: $MINUTE" >&2; exit 1; }
 LOG_FILE="${PROJECT_DIR}/backups/backup-cron.log"
 

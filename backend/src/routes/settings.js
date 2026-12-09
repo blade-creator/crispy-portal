@@ -7,7 +7,7 @@ const { requireAdmin } = require('../auth/middleware');
 const { encrypt } = require('../lib/crypto');
 const { log } = require('../lib/audit');
 const { serverError } = require('../lib/errors');
-const { resolveAllowed } = require('../lib/net-guard');
+const { resolveAllowed, fetchPinned } = require('../lib/net-guard');
 const { parseIdpMetadata, MetadataError, MAX_BYTES } = require('../lib/saml-metadata');
 const { publicBaseUrl } = require('../lib/base-url');
 const { logoUpload, bgUpload, saveUpload } = require('../lib/upload');
@@ -97,11 +97,10 @@ router.post('/saml-metadata', requireAdmin, async (req, res) => {
       let target;
       try { target = new URL(String(url || '').trim()); } catch { throw new MetadataError('Enter the address of the metadata'); }
       if (!['http:', 'https:'].includes(target.protocol)) throw new MetadataError('The address must start with http:// or https://');
-      await resolveAllowed(target.hostname.replace(/^\[|\]$/g, ''));
-      const response = await fetch(target, { redirect: 'error', signal: AbortSignal.timeout(10000) });
-      if (!response.ok) throw new MetadataError(`The identity provider answered ${response.status}`);
-      text = await response.text();
-      if (text.length > MAX_BYTES) throw new MetadataError('The metadata is too large');
+      // Fetched from the checked address only (no DNS rebinding), at most MAX_BYTES
+      const response = await fetchPinned(target.href, { maxBytes: MAX_BYTES, timeoutMs: 10000 });
+      if (response.status < 200 || response.status > 299) throw new MetadataError(`The identity provider answered ${response.status}`);
+      text = response.text;
     }
     res.json(parseIdpMetadata(text));
   } catch (err) {
@@ -113,7 +112,7 @@ router.post('/saml-metadata', requireAdmin, async (req, res) => {
 
 // GET /api/settings/oidc-discover
 router.get('/oidc-discover', requireAdmin, async (req, res) => {
-  const issuer = (req.query.issuer || '').trim();
+  const issuer = String(req.query.issuer || '').trim();
   if (!issuer) return res.status(400).json({ error: 'Missing issuer parameter' });
   try {
     const { Issuer } = require('openid-client');

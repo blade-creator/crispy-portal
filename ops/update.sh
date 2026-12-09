@@ -11,7 +11,7 @@
 set -u
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$PROJECT_DIR"
+cd "$PROJECT_DIR" || exit 1
 
 SKIP_SCAN=0; AUTO_YES=0
 for arg in "$@"; do
@@ -155,7 +155,7 @@ else
   # ── AUTOMATIC ROLLBACK ────────────────────────────────────────────────────
   # Both images built by this script go back: the application and the database
   # (same PostgreSQL major version, so the data is read as before)
-  [ "$DEPLOYED" -eq 1 ] && err "/readyz KO after 5 min — AUTOMATIC ROLLBACK" || err "AUTOMATIC ROLLBACK"
+  if [ "$DEPLOYED" -eq 1 ]; then err "/readyz KO after 5 min — AUTOMATIC ROLLBACK"; else err "AUTOMATIC ROLLBACK"; fi
   if sudo docker inspect crispy-portal:rollback >/dev/null 2>&1; then
     sudo docker tag crispy-portal:rollback crispy-portal:latest
     sudo docker tag crispy-portal-patroni:rollback crispy-portal-patroni:latest 2>/dev/null || true

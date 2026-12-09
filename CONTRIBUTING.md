@@ -66,9 +66,10 @@ npm run dev
 Continuous integration (`.github/workflows/ci.yml`) runs on each pull request:
 
 - a secret scan of the history (gitleaks);
-- ShellCheck on the shell scripts and Hadolint on the Dockerfiles, report only
-  for now: their remarks show as annotations on the pull request. A justified
-  exception goes next to the line (`# shellcheck disable=SCxxxx  # reason`);
+- ShellCheck on the shell scripts and Hadolint on the Dockerfiles: any remark
+  fails the CI and shows as an annotation on the pull request. Check locally
+  with `shellcheck *.sh ops/*.sh ha/*.sh`. A justified exception goes next to
+  the line, with its reason (`# shellcheck disable=SCxxxx  # reason`);
 - `npm audit` and the backend unit tests (`backend/test/`, with imitations of the
   database and of the domain host APIs);
 - the build and the vulnerability scan of the images (Trivy);

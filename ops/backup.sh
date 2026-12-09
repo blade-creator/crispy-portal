@@ -85,7 +85,7 @@ SQL="INSERT INTO settings(key,value) VALUES
   ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value"
 printf '%s;\n' "$SQL" | db_write \
   && ok "Backup recorded: ${BACKUP_DATE} on ${NODE}" \
-  || printf "   ${YELLOW}⚠  Marker not saved (see the message above: is there a primary?)${NC}\n"
+  || printf '%b\n' "   ${YELLOW}⚠  Marker not saved (see the message above: is there a primary?)${NC}"
 
 # ── Retention: delete old backups ─────────────────────────────────────────────
 DELETED=$(find "$BACKUP_DIR" -name "backup_${DB}_*.sql.gz" -mtime "+${RETENTION_DAYS}" -print 2>/dev/null | wc -l | tr -d ' ')
@@ -97,6 +97,7 @@ fi
 # ── List available backups ────────────────────────────────────────────────────
 echo ""
 echo "Available backups:"
+# shellcheck disable=SC2012  # names made by this script: letters, digits, _ and -
 ls -lh "${BACKUP_DIR}/backup_${DB}_"*.sql.gz 2>/dev/null | awk '{print "  " $NF " (" $5 ")"}'
 
 echo ""

@@ -216,8 +216,6 @@ Ideas being considered, without dates:
 - SAML: signed authentication requests
 - Automatic certificate: one permanent DNS record (`dns-persist-01`) once
   Let's Encrypt offers it
-- A load test, to size the servers for a given number of users (the
-  [system requirements](docs/requirements.md) are measured without users so far)
 
 ---
 

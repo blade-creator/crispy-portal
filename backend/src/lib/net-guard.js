@@ -37,4 +37,40 @@ async function resolveAllowed(host) {
   return results[0].address;
 }
 
-module.exports = { resolveAllowed, isBlocked };
+// GET over HTTP(S) to the address that was checked, not to the name: a second
+// DNS answer (DNS rebinding) cannot send the request elsewhere. The name stays
+// in the Host header and the TLS server name, so the certificate is checked
+// against it. No redirect is followed; the answer is cut at maxBytes.
+// Returns { status, text }.
+function fetchPinned(url, { maxBytes = 1024 * 1024, timeoutMs = 10000 } = {}) {
+  const target = new URL(url);
+  if (!['http:', 'https:'].includes(target.protocol)) {
+    return Promise.reject(new Error('The address must start with http:// or https://'));
+  }
+  const host = target.hostname.replace(/^\[|\]$/g, '');
+  const client = target.protocol === 'https:' ? require('node:https') : require('node:http');
+  return resolveAllowed(host).then((address) => new Promise((resolve, reject) => {
+    const req = client.request({
+      method: 'GET', host: address, port: target.port || (target.protocol === 'https:' ? 443 : 80),
+      path: `${target.pathname}${target.search}`, headers: { Host: target.host, 'User-Agent': 'crispy-portal' },
+      servername: net.isIP(host) ? undefined : host, timeout: timeoutMs, agent: false,
+    }, (res) => {
+      const chunks = [];
+      let size = 0;
+      res.on('data', (chunk) => {
+        size += chunk.length;
+        if (size <= maxBytes) { chunks.push(chunk); return; }
+        // The end event may already be queued: refuse here, then stop reading
+        reject(new Error('The answer is too large'));
+        res.destroy();
+      });
+      res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }));
+      res.on('error', reject);
+    });
+    req.on('timeout', () => req.destroy(new Error(`No answer from ${target.host}`)));
+    req.on('error', reject);
+    req.end();
+  }));
+}
+
+module.exports = { resolveAllowed, isBlocked, fetchPinned };

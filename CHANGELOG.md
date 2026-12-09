@@ -12,6 +12,28 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.14.5 — 2026-12-09
+
+No database change. Fixes from the first CodeQL and Scorecard reports.
+
+### Security
+- **SAML metadata read from an address**: the request now goes to the address
+  that was checked, not to the name again, so a second DNS answer (DNS
+  rebinding) cannot send it to a forbidden address (the container itself,
+  cloud metadata). The answer is cut at 1 MB while it is read; redirects are
+  still refused.
+- **Start-up check of `.env`**: an invalid `DATABASE_URL` is reported without
+  printing its beginning, which could hold the database password.
+- Decryption of stored secrets and OIDC discovery refuse a value that is not
+  text, instead of failing with an internal error.
+- Logo preview of an application: only an image address (http, https, a path
+  of the portal or the file just chosen) is shown while it is typed.
+- Release workflow: write permission given to the job only.
+
+### Tests
+- `backend/test/net-guard.test.js`: forbidden destinations, other schemes,
+  redirects and the size limit of the metadata request.
+
 ## 1.14.4 — 2026-12-09
 
 No database change.

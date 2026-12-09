@@ -29,6 +29,11 @@ export default function AppForm({ app, onDone, onCancel }) {
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }))
 
+  // The preview shows only an image address: http(s), a path of the portal, or
+  // the local file just chosen (blob:). Anything else (javascript:, data:…) is
+  // not shown while it is typed.
+  const previewSrc = /^(https?:\/\/|\/(?![/\\])|blob:)/i.test(previewUrl) ? previewUrl : ''
+
   const handleLogoUrlChange = (v) => {
     set('logo_url', v)
     if (!logoFile) setPreviewUrl(v)
@@ -97,10 +102,10 @@ export default function AppForm({ app, onDone, onCancel }) {
           <div className="flex-1 min-w-0">
             <FileInput accept="image/*" onChange={(e) => handleLogoFile(e.target.files[0] || null)} />
           </div>
-          {previewUrl && (
+          {previewSrc && (
             <div className="w-16 h-16 rounded-control bg-cream-50 border border-border flex items-center justify-center overflow-hidden flex-shrink-0">
               <img
-                src={previewUrl}
+                src={previewSrc}
                 alt={t('apps.form.logo_preview')}
                 className="w-full h-full object-contain"
                 onError={(e) => { e.currentTarget.style.opacity = '0' }}

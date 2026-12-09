@@ -21,6 +21,13 @@ No database change.
   (`leader: crispy-node02`, or `leader: none`) instead of `leader: yes`, which
   could be read as "this node is the leader".
 
+### Dependencies
+- `@xmldom/xmldom` 0.8 → 0.9 (reads the SAML metadata). The new version no
+  longer accepts the way the portal handled XML errors, which would have
+  broken every metadata import: the parser is adapted, and new tests cover a
+  valid descriptor and each refusal.
+- Patroni image: `idna` 3.21 and `wcwidth` 0.9.6 (small fixes).
+
 ## 1.14.2 — 2026-12-08
 
 No database change. **Installation in a home folder**: read

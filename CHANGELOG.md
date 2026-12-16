@@ -12,7 +12,7 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
-## 1.15.0 — 2026-12-15
+## 1.15.0 — 2026-12-16
 
 **REST API** for the tiles and categories, asked for in the first feature
 request. **Usual update**: a database migration adds the table of the API

@@ -58,6 +58,10 @@ the day-to-day operations (diagnosis, backup, update, vulnerability scan).
 - Audit log of sign-ins, tile accesses and admin actions, with Syslog forwarding
   and an adjustable retention (1 year by default)
 - Encrypted configuration export and import
+- **REST API** to manage tiles and categories from scripts and tools (Ansible,
+  Terraform, CI): off by default, tokens with read or write rights, an expiry
+  date and an optional list of allowed addresses, every change in the audit log —
+  see the [API guide](docs/api.md) and its [OpenAPI description](docs/openapi.yaml)
 - **System** screen: cluster state, versions, last backup, vulnerabilities found,
   size of the database and of the logs, and where the container logs are
 

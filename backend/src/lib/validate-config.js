@@ -76,6 +76,14 @@ function validateConfig() {
     warnings.push('SECURE_COOKIES=true but APP_BASE_URL is HTTP — cookies will not be transmitted');
   }
 
+  // ── Reverse proxies in front of the portal ─────────────────────────────────
+  const { createClientAddress } = require('./client-address');
+  const { invalid } = createClientAddress({ env: process.env, interfaces: {} });
+  if (invalid.length) {
+    // The values are not echoed: environment contents never go to the logs.
+    errors.push(`TRUSTED_PROXIES: ${invalid.length} entr${invalid.length > 1 ? 'ies are' : 'y is'} not an address or network (expected e.g. 10.0.0.5 or 10.0.0.0/24, comma-separated)`);
+  }
+
   // ── DATABASE_URL parseable ─────────────────────────────────────────────────
   const DB_URL = process.env.DATABASE_URL || '';
   if (DB_URL) {

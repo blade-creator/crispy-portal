@@ -103,6 +103,11 @@ export const api = {
   unlockLocalAdmin: (id) => request('POST', `/api/local-admins/${id}/unlock`),
   setLocalAdminPolicy: (policy) => request('PUT', '/api/local-admins/policy', policy),
 
+  getApiTokens: () => request('GET', '/api/api-tokens'),
+  setApiEnabled: (enabled) => request('PUT', '/api/api-tokens/enabled', { enabled }),
+  createApiToken: (data) => request('POST', '/api/api-tokens', data),
+  deleteApiToken: (id) => request('DELETE', `/api/api-tokens/${id}`),
+
   getSystemHealth: () => request('GET', '/api/system/health'),
   getSystemCluster: () => request('GET', '/api/system/cluster'),
 

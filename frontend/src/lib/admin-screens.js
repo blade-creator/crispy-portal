@@ -5,6 +5,7 @@ export const ADMIN_SCREENS = [
   { id: 'appearance', icon: 'palette' },
   { id: 'auth', icon: 'key' },
   { id: 'accounts', icon: 'users' },
+  { id: 'api', icon: 'code' },
   { id: 'tls', icon: 'lock' },
   { id: 'backup', icon: 'archive' },
   { id: 'audit', icon: 'file' },

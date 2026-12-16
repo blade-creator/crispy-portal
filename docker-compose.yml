@@ -217,6 +217,8 @@ services:
       - NODE2_NAME=${NODE2_NAME:-}
       - NODE3_NAME=${NODE3_NAME:-}
       - VIP_IP=${VIP_IP:-}
+      # Reverse proxies in front of the portal (lib/client-address.js)
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
       # Outgoing proxy, when the server reaches the Internet through one
       - HTTP_PROXY=${HTTP_PROXY:-}
       - HTTPS_PROXY=${HTTPS_PROXY:-}

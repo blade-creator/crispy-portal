@@ -23,6 +23,7 @@ menu (route `/admin`).
 - [Audit](#audit)
 - [System](#system)
 - [Local accounts](#local-accounts)
+- [API](#api)
 - [Troubleshooting](#troubleshooting)
 
 ---
@@ -328,6 +329,28 @@ the identity provider is down. They sign in at `/debug-admin` with a password
 If nobody can sign in, use the server (any node): `sudo sh ops/admin.sh` (see the
 [script reference](scripts.md#opsadminsh--recover-the-access-to-the-administration)). Local accounts are not part of the configuration export; they
 are included in database backups (`ops/backup.sh`).
+
+---
+
+## API
+
+The **API** screen manages the public API, which lets scripts and external
+tools (Ansible, Terraform, CI…) create, change and delete tiles and categories.
+Full guide: [Public API](api.md).
+
+- **Switch the API on / off**: off after installation (`/api/v1` then answers
+  404). Switching it off blocks every token at once, without deleting them.
+- **New token**: a name (the tool that will use it), the rights (**Read only**
+  or **Read and write**), a lifetime (30 days, 90 days or 1 year) and,
+  optionally, the addresses or networks it is accepted from. The token is shown
+  **once**: copy it into the tool's secrets store.
+- Each token shows its first characters, its expiry date, and when and from
+  which address it was last used. Tokens expiring within 14 days are pointed out.
+- **Delete** revokes a token at once.
+
+Tokens are not part of the configuration export; only their fingerprint is in
+the database backups. Every change made through the API is in the
+[audit log](#audit) under the token's name.
 
 ---
 

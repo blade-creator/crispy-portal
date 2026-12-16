@@ -12,6 +12,53 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.15.0 — 2026-12-15
+
+**REST API** for the tiles and categories, asked for in the first feature
+request. **Usual update**: a database migration adds the table of the API
+tokens; the API stays off until an administrator switches it on.
+
+### Added
+- **Public API** (`/api/v1`): scripts and external tools (Ansible, Terraform,
+  CI…) create, read, change and delete tiles (with their groups and logo) and
+  categories. Guide with examples: [docs/api.md](docs/api.md); reference for
+  Postman, Swagger UI or client generators: [docs/openapi.yaml](docs/openapi.yaml).
+- **API** screen in the administration: switch the API on or off, create
+  tokens (name, **read only** or **read and write**, 30 days, 90 days or 1 year,
+  optional list of allowed addresses or networks), see when and from where each
+  token was last used, delete a token. Tokens expiring within 14 days are
+  pointed out.
+- Security of the API: off by default (404 everywhere), token shown once and
+  stored as a SHA-256 fingerprint only, the session cookie never opens the API,
+  unknown fields refused, 120 requests per minute per token, every change in
+  the audit log (and Syslog) under the token's name. Tokens and the switch are
+  not part of the configuration export.
+- `TRUSTED_PROXIES` in `.env`, behind a reverse proxy: its addresses, so that
+  the portal sees the visitors' real addresses (see
+  [HTTPS](docs/https.md#behind-a-reverse-proxy-nginx-traefik-f5)).
+
+### Security
+- **A client could choose the address the portal saw** by sending its own
+  `X-Forwarded-For` header: the portal looked one step too far back in that
+  header. The per-address sign-in limits could be dodged that way (the global
+  limit on failed sign-ins still applied). The portal now believes the header
+  only when the request comes from an HAProxy of the installation, and only the
+  entry HAProxy added; a request sent straight to port 3000 keeps its own
+  address.
+
+### Fixed
+- CHANGELOG: the heading of 1.13.0 was missing (its notes appeared under
+  1.13.1).
+
+### Dependencies
+- Patroni image: idna 3.22, py-consul 1.9.0. Interface fonts: Fraunces 5.3.1,
+  IBM Plex Mono 5.3.2, IBM Plex Sans 5.3.1.
+
+### To do after the update
+- **Behind a reverse proxy**: until `TRUSTED_PROXIES` is set, the portal sees
+  every visitor with the proxy's address (before, a visitor could choose it).
+  Set it as explained in [HTTPS](docs/https.md#behind-a-reverse-proxy-nginx-traefik-f5).
+
 ## 1.14.5 — 2026-12-09
 
 No database change. Fixes from the first CodeQL and Scorecard reports.
@@ -265,6 +312,7 @@ Security fixes of the database image. **Usual update**, no database change.
   Python 3.13, expat…) are fixed by Debian later; the next updates apply them.
 
 
+## 1.13.0 — 2026-12-06
 
 Install and update with one command. **Usual update**, no database change.
 

@@ -29,9 +29,10 @@ import BackupPanel from '../components/BackupPanel'
 import AuditPanel from '../components/AuditPanel'
 import SystemPanel from '../components/SystemPanel'
 import LocalAdminsPanel from '../components/LocalAdminsPanel'
+import ApiPanel from '../components/ApiPanel'
 
 // Screens with wide tables use more of the page
-const WIDE_TABS = ['apps', 'accounts', 'audit', 'system']
+const WIDE_TABS = ['apps', 'accounts', 'api', 'audit', 'system']
 
 export default function Admin() {
   const { t } = useTranslation()
@@ -61,6 +62,7 @@ export default function Admin() {
       {tab === 'appearance' && <AppearanceForm />}
       {tab === 'auth'       && <AuthForm />}
       {tab === 'accounts'   && <LocalAdminsPanel />}
+      {tab === 'api'        && <ApiPanel />}
       {tab === 'tls'        && <TlsForm />}
       {tab === 'backup'     && <BackupPanel />}
       {tab === 'audit'      && <AuditPanel />}

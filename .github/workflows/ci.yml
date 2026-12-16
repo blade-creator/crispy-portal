@@ -178,6 +178,10 @@ jobs:
           POSTGRES_REPL_PASSWORD=ci-test-repl-$(openssl rand -hex 8)
           POSTGRES_SUPERUSER_PASSWORD=ci-test-su-$(openssl rand -hex 8)
           ADMIN_BOOTSTRAP_PASSWORD=ci-bootstrap-password
+          # The tests give each simulated browser its own address in
+          # X-Forwarded-For, as a reverse proxy in front of the portal would:
+          # the addresses HAProxy sees the runner from are declared as one
+          TRUSTED_PROXIES=172.16.0.0/12,127.0.0.1
           EOF
           # Strong secrets (generated dynamically for CI)
           echo "SESSION_SECRET=$(openssl rand -hex 32)" >> .env
@@ -206,6 +210,9 @@ jobs:
 
       - name: Local administrator accounts (sign-in, OTP, lock, recovery)
         run: node .github/tests/local-admins.js http://127.0.0.1 admin@example.com ci-bootstrap-password
+
+      - name: Public API (tokens, address lists, applications, categories)
+        run: node .github/tests/api.js http://127.0.0.1 admin@example.com
 
       # Pebble: the test authority of Let's Encrypt, with its DNS server
       # (pebble-challtestsrv) where the test creates the records. On the

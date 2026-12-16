@@ -95,7 +95,8 @@
       "backup": "Backup",
       "audit": "Audit",
       "system": "System",
-      "accounts": "Local accounts"
+      "accounts": "Local accounts",
+      "api": "API"
     },
     "render_error": "Render error",
     "recheck_title": "Confirming your admin rights",
@@ -451,7 +452,11 @@
       "tls_acme_dns_gave_up": "ACME: domain host connection abandoned",
       "tls_acme_dns_test": "ACME: domain host connection tested",
       "audit_purge": "Log purge",
-      "audit_retention": "Log retention"
+      "audit_retention": "Log retention",
+      "api_enable": "API switched on",
+      "api_disable": "API switched off",
+      "api_token_create": "API token created",
+      "api_token_delete": "API token deleted"
     },
     "detail": {
       "bulk_update": "{{count}} tile(s) — {{fields}}",
@@ -686,6 +691,52 @@
       "hint": "Applies to local accounts. A limit on the number of attempts per address always applies."
     }
   },
+  "api": {
+    "intro": "The API lets scripts and external tools (Ansible, Terraform, CI…) create, change and delete tiles and categories. Give each tool its own token.",
+    "docs_link": "API documentation",
+    "switch_title": "Public API",
+    "on": "On",
+    "off": "Off",
+    "enable": "Switch the API on",
+    "disable": "Switch the API off",
+    "on_hint": "The API answers valid tokens. Switching it off blocks every token at once, without deleting them.",
+    "off_hint": "The API does not answer, as if it did not exist. The existing tokens are accepted again if you switch it back on.",
+    "disable_confirm": "Switch the API off? The scripts using it will get a 404 error until it is switched back on.",
+    "base_url": "API address:",
+    "expiring_soon_one": "The token {{names}} expires soon: create a new one and replace it in the tool that uses it.",
+    "expiring_soon_other": "{{count}} tokens expire soon ({{names}}): create new ones and replace them in the tools that use them.",
+    "tokens_title": "API tokens",
+    "no_tokens": "No token yet.",
+    "new_token": "+ New token",
+    "created": "Created on {{date}} by {{by}}",
+    "last_used": "last used on {{date}} from {{address}}",
+    "never_used": "never used",
+    "from": "Accepted from: {{list}}",
+    "from_anywhere": "Accepted from any address",
+    "scope_read": "Read only",
+    "scope_write": "Read and write",
+    "scope_read_hint": "Can list the tiles and categories, without changing anything.",
+    "scope_write_hint": "Can also create, change and delete tiles and categories.",
+    "expired": "Expired",
+    "expires_one": "Expires on {{date}} (in {{count}} day)",
+    "expires_other": "Expires on {{date}} (in {{count}} days)",
+    "delete_confirm": "Delete the token \"{{name}}\"? The tool using it loses access at once.",
+    "name": "Name (the tool that will use it)",
+    "name_placeholder": "E.g. Ansible production",
+    "scope": "Rights",
+    "lifetime": "Lifetime",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "addresses": "Allowed addresses (optional)",
+    "addresses_hint": "One address or network per line (192.0.2.7, 198.51.100.0/24). Empty: any address. What counts is the address the portal sees: behind a reverse proxy, give the proxy's address.",
+    "created_title": "Token \"{{name}}\" created",
+    "copy_now": "Copy this token now: it will never be shown again. The portal keeps only a fingerprint of it. Keep it in a secrets vault, never in a code repository.",
+    "token": "Token",
+    "copy": "Copy",
+    "copied": "Copied",
+    "try_it": "To test it (the API must be on):",
+    "done": "I have copied the token"
+  },
   "errors": {
     "account_exists": "An account with this email already exists",
     "last_admin": "The last local administrator cannot be deleted",
@@ -712,7 +763,11 @@
     "saml_base_url": "SAML needs the public address of the portal: set APP_BASE_URL in the .env file, then recreate the application container.",
     "admin_recheck": "Sign in again to confirm your admin rights.",
     "auth_mode_disabled": "This sign-in method is not enabled.",
-    "audit_retention_invalid": "This retention duration is not offered"
+    "audit_retention_invalid": "This retention duration is not offered",
+    "api_bad_address": "Invalid address or network (e.g. 192.0.2.7 or 192.0.2.0/24).",
+    "api_too_many_addresses": "At most 20 addresses or networks per token.",
+    "api_too_many_tokens": "At most 50 tokens: delete the ones no longer used.",
+    "api_bad_lifetime": "Invalid lifetime."
   },
   "shell": {
     "navigation": "Main navigation",

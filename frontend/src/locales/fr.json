@@ -95,7 +95,8 @@
       "backup": "Sauvegarde",
       "audit": "Audit",
       "system": "Système",
-      "accounts": "Comptes locaux"
+      "accounts": "Comptes locaux",
+      "api": "API"
     },
     "render_error": "Erreur de rendu",
     "recheck_title": "Confirmation de vos droits d’administration",
@@ -451,7 +452,11 @@
       "tls_acme_dns_gave_up": "ACME : connexion à l’hébergeur de domaine abandonnée",
       "tls_acme_dns_test": "ACME : connexion à l’hébergeur de domaine testée",
       "audit_purge": "Purge du journal",
-      "audit_retention": "Conservation du journal"
+      "audit_retention": "Conservation du journal",
+      "api_enable": "API activée",
+      "api_disable": "API désactivée",
+      "api_token_create": "Jeton d’API créé",
+      "api_token_delete": "Jeton d’API supprimé"
     },
     "detail": {
       "bulk_update": "{{count}} vignette(s) — {{fields}}",
@@ -686,6 +691,52 @@
       "hint": "S’applique aux comptes locaux. Une limite du nombre d’essais par adresse reste toujours active."
     }
   },
+  "api": {
+    "intro": "L’API permet à des scripts et à des outils externes (Ansible, Terraform, CI…) de créer, modifier et supprimer des vignettes et des catégories. Chaque outil reçoit son propre jeton.",
+    "docs_link": "Documentation de l’API",
+    "switch_title": "API publique",
+    "on": "Activée",
+    "off": "Désactivée",
+    "enable": "Activer l’API",
+    "disable": "Désactiver l’API",
+    "on_hint": "L’API répond aux jetons valides. La désactiver bloque immédiatement tous les jetons, sans les supprimer.",
+    "off_hint": "L’API ne répond pas, comme si elle n’existait pas. Les jetons existants seront de nouveau acceptés si vous la réactivez.",
+    "disable_confirm": "Désactiver l’API ? Les scripts qui l’utilisent recevront une erreur 404 jusqu’à sa réactivation.",
+    "base_url": "Adresse de l’API :",
+    "expiring_soon_one": "Le jeton {{names}} expire bientôt : créez-en un nouveau et remplacez-le dans l’outil qui l’utilise.",
+    "expiring_soon_other": "{{count}} jetons expirent bientôt ({{names}}) : créez-en de nouveaux et remplacez-les dans les outils qui les utilisent.",
+    "tokens_title": "Jetons d’API",
+    "no_tokens": "Aucun jeton pour l’instant.",
+    "new_token": "+ Nouveau jeton",
+    "created": "Créé le {{date}} par {{by}}",
+    "last_used": "dernière utilisation le {{date}} depuis {{address}}",
+    "never_used": "jamais utilisé",
+    "from": "Accepté depuis : {{list}}",
+    "from_anywhere": "Accepté depuis toutes les adresses",
+    "scope_read": "Lecture seule",
+    "scope_write": "Lecture et écriture",
+    "scope_read_hint": "Peut lister les vignettes et les catégories, sans rien modifier.",
+    "scope_write_hint": "Peut aussi créer, modifier et supprimer des vignettes et des catégories.",
+    "expired": "Expiré",
+    "expires_one": "Expire le {{date}} (dans {{count}} jour)",
+    "expires_other": "Expire le {{date}} (dans {{count}} jours)",
+    "delete_confirm": "Supprimer le jeton « {{name}} » ? L’outil qui l’utilise perdra l’accès immédiatement.",
+    "name": "Nom (l’outil qui l’utilisera)",
+    "name_placeholder": "Ex. : Ansible production",
+    "scope": "Droits",
+    "lifetime": "Durée de validité",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "addresses": "Adresses autorisées (facultatif)",
+    "addresses_hint": "Une adresse ou un réseau par ligne (192.0.2.7, 198.51.100.0/24). Vide : toutes les adresses. C’est l’adresse vue par le portail qui compte : derrière un reverse proxy, indiquez celle du proxy.",
+    "created_title": "Jeton « {{name}} » créé",
+    "copy_now": "Copiez ce jeton maintenant : il ne sera plus jamais affiché. Le portail n’en garde qu’une empreinte. Conservez-le dans un coffre de secrets, jamais dans un dépôt de code.",
+    "token": "Jeton",
+    "copy": "Copier",
+    "copied": "Copié",
+    "try_it": "Pour le tester (l’API doit être activée) :",
+    "done": "J’ai copié le jeton"
+  },
   "errors": {
     "account_exists": "Un compte avec cet email existe déjà",
     "last_admin": "Le dernier administrateur local ne peut pas être supprimé",
@@ -712,7 +763,11 @@
     "saml_base_url": "SAML a besoin de l’adresse publique du portail : renseignez APP_BASE_URL dans le fichier .env, puis recréez le conteneur de l’application.",
     "admin_recheck": "Reconnectez-vous pour confirmer vos droits d’administration.",
     "auth_mode_disabled": "Cette méthode de connexion n’est pas activée.",
-    "audit_retention_invalid": "Durée de conservation non proposée"
+    "audit_retention_invalid": "Durée de conservation non proposée",
+    "api_bad_address": "Adresse ou réseau invalide (exemples : 192.0.2.7 ou 192.0.2.0/24).",
+    "api_too_many_addresses": "20 adresses ou réseaux au maximum par jeton.",
+    "api_too_many_tokens": "50 jetons au maximum : supprimez ceux qui ne servent plus.",
+    "api_bad_lifetime": "Durée de validité invalide."
   },
   "shell": {
     "navigation": "Navigation principale",

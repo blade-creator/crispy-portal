@@ -204,6 +204,24 @@ the header `X-Forwarded-Proto: https`: session cookies are then marked secure.
 Set `APP_BASE_URL` to the public `https://` address. The certificate and HSTS are
 managed on the proxy; nothing to upload in the portal.
 
+**Visitors' addresses.** Without more, the portal sees every visitor with the
+address of the proxy: the sign-in limits then count all visitors together, and
+the audit log shows the proxy. To see the real addresses, the proxy must add
+the visitor's address to `X-Forwarded-For` (NGINX: `proxy_set_header
+X-Forwarded-For $proxy_add_x_forwarded_for;`, which Traefik and most load
+balancers do by default), and the portal must know the proxy. In `.env`, on
+every node:
+
+```bash
+TRUSTED_PROXIES=10.0.0.5          # the proxy's address; several: 10.0.0.5,10.0.0.6 or a network: 10.0.0.0/29
+```
+
+then `sudo docker compose up -d app`. The portal believes `X-Forwarded-For`
+only from these addresses, and only the entry the proxy added: a visitor cannot
+choose the address the portal sees by sending that header. The address
+lists of the [API tokens](api.md#security) keep comparing the address the
+portal's HAProxy saw, that is the proxy's.
+
 ## Problems
 
 | Symptom | What to do |

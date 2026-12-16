@@ -134,6 +134,10 @@ export default function AuditPanel() {
     'admin.local.policy': t('audit.actions.admin_local_policy'),
     'audit.purge': t('audit.actions.audit_purge'),
     'audit.retention': t('audit.actions.audit_retention'),
+    'api.enable': t('audit.actions.api_enable'),
+    'api.disable': t('audit.actions.api_disable'),
+    'api_token.create': t('audit.actions.api_token_create'),
+    'api_token.delete': t('audit.actions.api_token_delete'),
   }
 
   useEffect(() => {

@@ -20,6 +20,8 @@ const router = express.Router();
 const LOCAL_ONLY_SETTINGS = new Set([
   'last_backup_at', 'last_backup_node', 'last_backup_file',
   'last_scan_at', 'last_scan_result',
+  // The API tokens are not exported: the switch stays with them
+  'api_enabled',
 ]);
 
 // GET /api/backup/export

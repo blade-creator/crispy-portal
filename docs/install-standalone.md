@@ -148,6 +148,7 @@ Settings you may change, on every node:
 | `SESSION_MAX_AGE_HOURS` | `8` | A session ends after this many hours without activity (each request starts the count again) |
 | `NODE1_NAME` … `NODE3_NAME` | empty | Names of the nodes shown in the **System** screen, above their address (written by the assistant) |
 | `OIDC_DEBUG_CLAIMS` | off | `1` writes the groups received from the OIDC provider in the application logs. For troubleshooting only, then remove it |
+| `TRUSTED_PROXIES` | empty | Behind a reverse proxy: its addresses or networks, comma-separated, so that the portal sees the visitors' addresses (see [HTTPS](https.md#behind-a-reverse-proxy-nginx-traefik-f5)) |
 
 Set by the assistant, **do not change them** once the portal is installed: the
 database already uses them, and some scripts expect the default values.

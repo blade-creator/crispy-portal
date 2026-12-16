@@ -1,0 +1,514 @@
+openapi: 3.1.0
+info:
+  title: Crispy Portal public API
+  version: "1"
+  summary: Manage the tiles (applications) and categories of a Crispy Portal.
+  description: |
+    Version 1 of the public API, available since Crispy Portal 1.15.0.
+    The guide, with examples and the security model, is docs/api.md.
+
+    - Off by default: an administrator switches it on in Administration → API.
+      While it is off, every address answers 404.
+    - Every request carries a token: `Authorization: Bearer cpt_…`.
+      Tokens are created in Administration → API. A read token may only use GET.
+    - At most 120 requests per minute per token (and 200 per minute per address
+      for the whole portal). Past that: 429.
+    - Bodies are JSON (`Content-Type: application/json`), 100 KB at most,
+      except the logo upload (multipart/form-data, 5 MB at most).
+    - Unknown fields in a body are refused (400), so a typing mistake never
+      goes unnoticed.
+  license:
+    name: AGPL-3.0-or-later
+    url: https://www.gnu.org/licenses/agpl-3.0.html
+servers:
+  - url: https://portal.example.com/api/v1
+    description: Replace with the address of your portal
+security:
+  - token: []
+tags:
+  - name: Token
+  - name: Applications
+    description: The tiles of the portal
+  - name: Categories
+
+paths:
+  /token:
+    get:
+      tags: [Token]
+      summary: The token in use
+      description: Checks a token from a script (name, rights, expiry).
+      operationId: getToken
+      responses:
+        "200":
+          description: The token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenInfo" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+
+  /apps:
+    get:
+      tags: [Applications]
+      summary: List the applications
+      description: Every application, whatever its groups, sorted by sort_order then id.
+      operationId: listApps
+      parameters:
+        - name: category_id
+          in: query
+          description: Only the applications of this category; `none` for those without one.
+          schema:
+            oneOf:
+              - { type: integer, minimum: 1 }
+              - { type: string, const: none }
+      responses:
+        "200":
+          description: The applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/App" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+    post:
+      tags: [Applications]
+      summary: Create an application
+      description: Needs a write token. Fields left out take their default value.
+      operationId: createApp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppCreate" }
+            example:
+              name: Wiki
+              url: https://wiki.example.com
+              description: Team documentation
+              category_id: 3
+              groups: [staff]
+      responses:
+        "201":
+          description: Created. The Location header gives its address.
+          headers:
+            Location:
+              schema: { type: string, example: /api/v1/apps/42 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/App" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "429": { $ref: "#/components/responses/TooMany" }
+
+  /apps/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Applications]
+      summary: Read an application
+      operationId: getApp
+      responses:
+        "200":
+          description: The application
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/App" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+    put:
+      tags: [Applications]
+      summary: Replace an application
+      description: |
+        Needs a write token. Every field is replaced: a field left out takes its
+        default value (for example, no groups: visible to everyone). To change
+        some fields only, use PATCH.
+      operationId: replaceApp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppCreate" }
+      responses:
+        "200":
+          description: The application after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/App" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+    patch:
+      tags: [Applications]
+      summary: Change some fields of an application
+      description: Needs a write token. Only the fields given change.
+      operationId: updateApp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppPatch" }
+            example:
+              url: https://wiki2.example.com
+      responses:
+        "200":
+          description: The application after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/App" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+    delete:
+      tags: [Applications]
+      summary: Delete an application
+      description: Needs a write token. Its groups and the favourites pointing to it go with it.
+      operationId: deleteApp
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+
+  /apps/{id}/logo:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      tags: [Applications]
+      summary: Upload the logo of an application
+      description: |
+        Needs a write token. The image is stored in the portal, and logo_url
+        becomes its /uploads/ address. PNG, JPEG, SVG, WebP or GIF, 5 MB at most.
+      operationId: uploadAppLogo
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [logo]
+              properties:
+                logo:
+                  type: string
+                  format: binary
+            encoding:
+              logo:
+                contentType: image/png, image/jpeg, image/svg+xml, image/webp, image/gif
+      responses:
+        "200":
+          description: The application with its new logo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/App" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/TooLarge" }
+        "429": { $ref: "#/components/responses/TooMany" }
+    delete:
+      tags: [Applications]
+      summary: Remove the logo of an application
+      description: Needs a write token. logo_url becomes empty.
+      operationId: deleteAppLogo
+      responses:
+        "200":
+          description: The application without a logo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/App" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+
+  /categories:
+    get:
+      tags: [Categories]
+      summary: List the categories
+      description: Sorted by sort_order then id, with the number of applications of each.
+      operationId: listCategories
+      responses:
+        "200":
+          description: The categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Category" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+    post:
+      tags: [Categories]
+      summary: Create a category
+      description: Needs a write token.
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryCreate" }
+            example:
+              name: Development
+              color: "#2563eb"
+      responses:
+        "201":
+          description: Created. The Location header gives its address.
+          headers:
+            Location:
+              schema: { type: string, example: /api/v1/categories/3 }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+
+  /categories/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Categories]
+      summary: Read a category
+      operationId: getCategory
+      responses:
+        "200":
+          description: The category
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+    put:
+      tags: [Categories]
+      summary: Replace a category
+      description: Needs a write token. A field left out takes its default value.
+      operationId: replaceCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryCreate" }
+      responses:
+        "200":
+          description: The category after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+    patch:
+      tags: [Categories]
+      summary: Change some fields of a category
+      description: Needs a write token. Only the fields given change.
+      operationId: updateCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CategoryPatch" }
+      responses:
+        "200":
+          description: The category after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Category" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+    delete:
+      tags: [Categories]
+      summary: Delete a category
+      description: Needs a write token. Its applications stay, without a category.
+      operationId: deleteCategory
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooMany" }
+
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      description: |
+        A token created in Administration → API: `cpt_` followed by 43
+        characters. It may be limited to some addresses or networks.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+
+  schemas:
+    TokenInfo:
+      type: object
+      properties:
+        name: { type: string, example: Ansible production }
+        prefix: { type: string, description: First characters of the token, example: cpt_Ab3d }
+        scope: { type: string, enum: [read, write] }
+        expires_at: { type: string, format: date-time }
+
+    App:
+      type: object
+      properties:
+        id: { type: integer, example: 42 }
+        name: { type: string, example: Wiki }
+        url: { type: string, example: https://wiki.example.com }
+        description: { type: string, example: Team documentation }
+        logo_url:
+          type: string
+          description: Empty, an /uploads/ address (uploaded logo) or an http(s) address
+          example: /uploads/0f1e2d3c4b5a69788796a5b4c3d2e1f0
+        open_new_tab: { type: boolean, example: true }
+        sort_order: { type: integer, example: 0 }
+        category_id: { type: [integer, "null"], example: 3 }
+        groups:
+          type: array
+          description: Groups that see the tile (from the identity provider); empty for everyone
+          items: { type: string }
+          example: [staff]
+        created_at: { type: string, format: date-time }
+
+    AppFields:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        url:
+          type: string
+          maxLength: 2000
+          description: |
+            Any address the browser can open (https, rdp, ssh, mailto…), except
+            javascript:, data: and vbscript:.
+        description: { type: string, maxLength: 300, default: "" }
+        logo_url:
+          type: string
+          maxLength: 500
+          default: ""
+          description: Empty, an /uploads/ address of this portal or an http(s) address
+        open_new_tab: { type: boolean, default: true }
+        sort_order: { type: integer, minimum: -1000000, maximum: 1000000, default: 0 }
+        category_id:
+          type: [integer, "null"]
+          minimum: 1
+          default: null
+          description: An existing category, or null
+        groups:
+          type: array
+          maxItems: 100
+          default: []
+          description: Group names (1 to 200 characters); duplicates are dropped; empty for everyone
+          items: { type: string, minLength: 1, maxLength: 200 }
+
+    AppCreate:
+      allOf:
+        - $ref: "#/components/schemas/AppFields"
+        - required: [name, url]
+
+    AppPatch:
+      $ref: "#/components/schemas/AppFields"
+
+    Category:
+      type: object
+      properties:
+        id: { type: integer, example: 3 }
+        name: { type: string, example: Development }
+        color: { type: string, example: "#2563eb" }
+        sort_order: { type: integer, example: 0 }
+        app_count: { type: integer, example: 5 }
+
+    CategoryFields:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        color: { type: string, pattern: "^#[0-9a-fA-F]{6}$", default: "#6366f1" }
+        sort_order: { type: integer, minimum: -1000000, maximum: 1000000, default: 0 }
+
+    CategoryCreate:
+      allOf:
+        - $ref: "#/components/schemas/CategoryFields"
+        - required: [name]
+
+    CategoryPatch:
+      $ref: "#/components/schemas/CategoryFields"
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, description: Explanation in English }
+        code:
+          type: string
+          description: Stable code, for scripts
+          enum: [token_missing, token_invalid, token_expired, address_not_allowed, read_only_token,
+                 invalid_body, invalid_json, invalid_query, invalid_file, too_large, not_found]
+
+  responses:
+    BadRequest:
+      description: Invalid request (invalid_body, invalid_json, invalid_query, invalid_file)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: "url: This address type is not allowed", code: invalid_body }
+    Unauthorized:
+      description: Missing, unknown or expired token (token_missing, token_invalid, token_expired)
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: Bearer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: Invalid token, code: token_invalid }
+    Forbidden:
+      description: Token not accepted from this address (address_not_allowed), or read token on a change (read_only_token)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: This token can only read, code: read_only_token }
+    NotFound:
+      description: No such object, or the API is switched off
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: Not found, code: not_found }
+    TooLarge:
+      description: Body over 100 KB, or logo over 5 MB (too_large)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    TooMany:
+      description: Too many requests; wait before retrying (see the RateLimit headers)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }

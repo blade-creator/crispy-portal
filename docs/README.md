@@ -9,6 +9,7 @@ you want to do.
 | Install the portal on three servers (high availability) | [Cluster installation](install-cluster.md) |
 | Use my own certificate, a reverse proxy or another HTTPS port | [HTTPS](https.md) |
 | Configure SSO, tiles, appearance, local accounts | [Administration (web interface)](administration.md) |
+| Manage tiles and categories from scripts or tools (REST API) | [Public API](api.md) |
 | Install a new version, update the images, follow the CVEs | [Updating](updating.md) |
 | Back up, check a backup, restore | [Backup and restore](backup-restore.md) |
 | Understand and fix a problem | [Troubleshooting](troubleshooting.md) |

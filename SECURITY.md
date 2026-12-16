@@ -62,5 +62,6 @@ Out of scope:
 
 Hardening advice is in the documentation: [HTTPS](docs/https.md), the cluster
 [firewall](docs/install-cluster.md#firewall-for-the-cluster-ports), the
-[local accounts](docs/administration.md#local-accounts) and
+[local accounts](docs/administration.md#local-accounts), the
+[API tokens](docs/api.md#security) and
 [security alerts (CVE)](docs/updating.md#security-alerts-cve).

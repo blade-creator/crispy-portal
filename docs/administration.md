@@ -197,7 +197,7 @@ its initial colour gets one of the portal's own tints.
 
 The export also carries the Syslog destination, the audit log retention and the
 lock policy of the local accounts. It contains neither the local accounts nor
-the audit log, nor the date of the last backup and vulnerability scan, which
+the audit log, nor the API tokens and the API switch, nor the date of the last backup and vulnerability scan, which
 belong to each installation. The HTTPS certificate is not exported and an import does not
 change the HTTPS options.
 
@@ -257,7 +257,9 @@ Recorded actions:
 - the audit log itself: retention changes and purges (see below);
 - SSO and local sign-ins, sign-outs;
 - local accounts: failed sign-ins, locks, recovery code used, verification set
-  up, and every management action (including `ops/admin.sh`).
+  up, and every management action (including `ops/admin.sh`);
+- API: switched on or off, token created or deleted; the changes made through
+  the API appear under the token's name (see [API](#api)).
 
 The columns can be sorted and searched.
 

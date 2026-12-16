@@ -12,7 +12,8 @@
 **One sign-in, all your applications.** Crispy Portal is a self-hosted
 application portal: your users sign in once with your identity provider (OIDC or
 SAML) and find, on a single page, the tiles of the internal tools they are
-allowed to use. It runs on one server, or on three for high availability.
+allowed to use. It runs on one server, or on three for high availability, and
+its tiles can be managed from your scripts through a [REST API](docs/api.md).
 
 ---
 
@@ -168,6 +169,7 @@ script, the archive can still be installed by hand: see
 | [Cluster installation](docs/install-cluster.md) | Three servers, virtual IP, firewall, failover test |
 | [HTTPS](docs/https.md) | Your certificate, automatic certificate (ACME), another port, reverse proxy |
 | [Administration](docs/administration.md) | The web interface: SSO, tiles, appearance, local accounts… |
+| [Public API](docs/api.md) | Manage tiles and categories from scripts: tokens, requests, examples ([OpenAPI](docs/openapi.yaml)) |
 | [Updating](docs/updating.md) | New versions, cluster update step by step, CVEs |
 | [Backup and restore](docs/backup-restore.md) | Backups, restore tests, restore |
 | [Troubleshooting](docs/troubleshooting.md) | Diagnosis, symptoms and fixes, cluster runbook |
@@ -202,7 +204,7 @@ Each pull request goes through these checks, and is merged only when they pass:
 | Check | What it covers |
 |---|---|
 | Unit tests | Backend logic, with imitations of the database and of the DNS host APIs |
-| Real stack tests | A fresh installation started in the CI: health, local administrator sign-in and OTP, HTTPS and an automatic certificate from a test authority, backup and restore, `doctor.sh`, log limits, secrets kept out of the containers that do not need them |
+| Real stack tests | A fresh installation started in the CI: health, local administrator sign-in and OTP, HTTPS and an automatic certificate from a test authority, the public API and its tokens, backup and restore, `doctor.sh`, log limits, secrets kept out of the containers that do not need them |
 | Code analysis | CodeQL and SonarQube Cloud (JavaScript, workflows); Aikido when its free quota allows |
 | Scripts and images | ShellCheck on every shell script, Hadolint on the Dockerfiles |
 | Dependencies and images | `npm audit`, Trivy on the built images (no fixable CRITICAL vulnerability) |

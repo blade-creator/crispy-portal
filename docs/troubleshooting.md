@@ -87,6 +87,8 @@ sudo docker compose up -d --force-recreate app
 | SSO sends the browser back to the old name or to port 443 | `APP_BASE_URL` must hold the exact public address, port included (`https://name:8443`), and the container must be recreated: `sudo docker compose up -d --force-recreate app` (a `restart` does not re-read `.env`). |
 | SAML: `InResponseTo is not valid` in the logs | The same response was sent twice (page reloaded, back button). Sign in again from the start, in a new window. |
 | SAML: `Responder error` in the logs | The identity provider refused the request: its message follows (for example `InvalidNameIDPolicy`). Check the client configuration on the IdP. |
+| Behind a reverse proxy, the audit log shows the proxy's address for everyone, or everyone gets "Too many login attempts" together | Since 1.15.0 the portal believes `X-Forwarded-For` only from the proxies it knows: set `TRUSTED_PROXIES` (see [HTTPS — Behind a reverse proxy](https.md#behind-a-reverse-proxy-nginx-traefik-f5)). |
+| Public API: 404, 401 or 403 | See [Public API — Troubleshooting](api.md#troubleshooting). |
 | "File too large" on upload | Limits: logos 5 MB, background 25 MB, certificate files 64 KB. |
 
 ### Login: "Too many login attempts"

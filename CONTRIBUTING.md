@@ -75,14 +75,15 @@ Continuous integration (`.github/workflows/ci.yml`) runs on each pull request:
 - the build and the vulnerability scan of the images (Trivy);
 - on a fresh stack: `ops/smoke.sh`, `.github/tests/local-admins.js` (local
   administrator accounts), `.github/tests/https.js` (certificates, redirect,
-  automatic certificate against a test authority), a backup and its restore
+  automatic certificate against a test authority), `.github/tests/api.js`
+  (public API: tokens, address lists, rights, tiles and categories), a backup and its restore
   test, `ops/doctor.sh`, the log limits and the audit retention, and checks that
   the secrets stay out of the containers that do not need them.
 
 OpenSSF Scorecard (`.github/workflows/scorecard.yml`) rates the practices of
 the repository and puts its results in the Security tab (report only).
 
-The two `.github/tests/` scripts modify the installation: never run them on a
+The `.github/tests/` scripts modify the installation: never run them on a
 real one. A SQL query is only proven on a real database: when you add one, check
 it in the CI too, the imitation of the unit tests does not run SQL.
 
@@ -95,7 +96,7 @@ In dev mode there is no HAProxy: certificate handling is inactive unless
 |-----------|----------|
 | `backend/src/routes/` | Express route handlers |
 | `backend/src/auth/` | OIDC and SAML providers |
-| `backend/src/lib/` | Crypto, audit, rate limits, local accounts, TOTP, HTTPS certificates, outbound address checks |
+| `backend/src/lib/` | Crypto, audit, rate limits, local accounts, TOTP, HTTPS certificates, outbound address checks, API tokens, visitor address behind HAProxy |
 | `backend/src/db/migrations/` | SQL migrations, applied in order at startup |
 | `frontend/src/pages/` | Login, Dashboard, Admin, DebugAdmin |
 | `frontend/src/components/` | Reusable UI components |

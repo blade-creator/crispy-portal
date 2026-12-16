@@ -80,7 +80,8 @@ function validateConfig() {
   const { createClientAddress } = require('./client-address');
   const { invalid } = createClientAddress({ env: process.env, interfaces: {} });
   if (invalid.length) {
-    errors.push(`TRUSTED_PROXIES: "${invalid.join('", "')}" is not an address or network (e.g. 10.0.0.5 or 10.0.0.0/24)`);
+    // The values are not echoed: environment contents never go to the logs.
+    errors.push(`TRUSTED_PROXIES: ${invalid.length} entr${invalid.length > 1 ? 'ies are' : 'y is'} not an address or network (expected e.g. 10.0.0.5 or 10.0.0.0/24, comma-separated)`);
   }
 
   // ── DATABASE_URL parseable ─────────────────────────────────────────────────

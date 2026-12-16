@@ -146,8 +146,8 @@ function TokenForm({ lifetimes, busy, onCreate, onCancel }) {
       <fieldset>
         <legend className="field-label">{t('api.scope')}</legend>
         {['read', 'write'].map((scope) => (
-          <label key={scope} className="flex items-start gap-2 min-h-11 text-sm cursor-pointer">
-            <input type="radio" name="api_scope" className="mt-1" checked={form.scope === scope} onChange={() => set('scope', scope)} />
+          <label key={scope} htmlFor={`api_scope_${scope}`} className="flex items-start gap-2 min-h-11 text-sm cursor-pointer">
+            <input id={`api_scope_${scope}`} type="radio" name="api_scope" className="mt-1" checked={form.scope === scope} onChange={() => set('scope', scope)} />
             <span><span className="font-medium">{t(`api.scope_${scope}`)}</span><br /><span className="hint">{t(`api.scope_${scope}_hint`)}</span></span>
           </label>
         ))}

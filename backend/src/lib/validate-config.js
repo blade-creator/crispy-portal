@@ -51,7 +51,7 @@ function validateConfig() {
   // ── Admin bootstrap ────────────────────────────────────────────────────────
   const ADMIN_EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL || '';
   if (ADMIN_EMAIL && !ADMIN_EMAIL.includes('@')) {
-    errors.push(`ADMIN_BOOTSTRAP_EMAIL "${ADMIN_EMAIL}" is not a valid email address`);
+    errors.push(`ADMIN_BOOTSTRAP_EMAIL ${JSON.stringify(ADMIN_EMAIL)} is not a valid email address`);
   }
 
   // ── Base URL (SSO callbacks) ───────────────────────────────────────────────
@@ -66,7 +66,8 @@ function validateConfig() {
         warnings.push(`APP_BASE_URL uses HTTP in production (${BASE_URL}) — switch to HTTPS`);
       }
     } catch {
-      errors.push(`APP_BASE_URL "${BASE_URL}" is not a valid URL (e.g. https://dashboard.example.com)`);
+      // JSON.stringify: an invisible character (Backspace…) shows as \b
+      errors.push(`APP_BASE_URL ${JSON.stringify(BASE_URL)} is not a valid URL (e.g. https://dashboard.example.com)`);
     }
   }
 

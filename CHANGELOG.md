@@ -12,6 +12,30 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.15.1 — 2026-12-22
+
+**Installer fixes.** Usual update, no database change. An installation that
+already works is not concerned by the first fix.
+
+### Fixed
+- **A correction typed with Backspace could break the installation**: with some
+  terminals the key was stored in the answer instead of erasing. The address
+  looked right on the screen, but the application refused it and never started.
+  Backspace now erases in every question of the installer, and an answer holding other invisible
+  characters (arrow keys) is asked again.
+- `ops/check-env.sh` checks `APP_BASE_URL` and refuses invisible characters in
+  any value: the mistake is reported before the images are built, not after.
+- The configuration error of the application shows invisible characters
+  (`\b`) instead of printing an address that looks valid.
+
+### Changed
+- When the application stops at each start, the installer says so at once and
+  shows its last messages, instead of waiting up to 15 minutes without a reason.
+- The installer says that building the images takes time, shows that the Docker
+  installation is still running (every 15 seconds), and shows how long it has
+  been waiting for the nodes.
+- Documentation: [installation time](docs/requirements.md#installation-time).
+
 ## 1.15.0 — 2026-12-16
 
 **REST API** for the tiles and categories, asked for in the first feature

@@ -31,6 +31,15 @@ if [ -n "$BAD" ]; then
   err "  Add # before comment lines or fix the format"
 fi
 
+# ── Invisible characters ──────────────────────────────────────────────────────
+# A Backspace or an arrow key stored in a value: it looks right on the screen,
+# but the application refuses it. Only the names are shown, never the values.
+# Tabs and the CR of Windows line ends are left alone.
+HIDDEN=$(tr -d '\t\r' < "$ENV_FILE" | LC_ALL=C grep '^[A-Za-z_][A-Za-z0-9_]*=.*[[:cntrl:]]' | cut -d= -f1 || true)
+for key in $HIDDEN; do
+  err "${key} contains invisible characters (Backspace or arrow key?) — type the whole line again"
+done
+
 # ── Duplicate keys ────────────────────────────────────────────────────────────
 DUPS=$(grep -v '^#' "$ENV_FILE" | grep -v '^$' | cut -d= -f1 | sort | uniq -d || true)
 if [ -n "$DUPS" ]; then
@@ -104,6 +113,16 @@ if [ -n "$EMAIL" ]; then
     err "ADMIN_BOOTSTRAP_EMAIL '${EMAIL}' is not a valid email address"
   else
     ok "ADMIN_BOOTSTRAP_EMAIL (${EMAIL})"
+  fi
+fi
+
+# ── APP_BASE_URL (optional) ───────────────────────────────────────────────────
+URL=$(printenv APP_BASE_URL 2>/dev/null || true)
+if [ -n "$URL" ]; then
+  if printf '%s\n' "$URL" | LC_ALL=C grep -Eq '^https?://[^[:space:][:cntrl:]/]+(/[^[:space:][:cntrl:]]*)?$'; then
+    ok "APP_BASE_URL=${URL}"
+  else
+    err "APP_BASE_URL is not a valid URL — e.g. https://portal.example.com"
   fi
 fi
 

@@ -19,7 +19,9 @@ The simplest option — do this first to validate the installation. Read
 ## Prerequisites
 
 The server needs at least **2 vCPU, 2 GB of memory and 15 GB for Docker**: see
-[System requirements](requirements.md).
+[System requirements](requirements.md). Allow several minutes for the first
+installation, more on a slow disk
+([installation time](requirements.md#installation-time)).
 
 With the [one-command installation](#installation-with-one-command-recommended),
 Docker is installed for you if it is missing (after your confirmation). For an

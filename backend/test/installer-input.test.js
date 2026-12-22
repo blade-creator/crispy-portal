@@ -13,7 +13,7 @@ const { spawnSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '../..');
 const helpers = (file) => {
-  const found = /^_erase=[\s\S]*?^CONTROL_MSG=.*$/m.exec(fs.readFileSync(path.join(ROOT, file), 'utf8'));
+  const found = /^_erase=[\s\S]*?^read_typed\(\) \{[\s\S]*?^\}$/m.exec(fs.readFileSync(path.join(ROOT, file), 'utf8'));
   assert.ok(found, `input helpers not found in ${file}`);
   return found[0];
 };

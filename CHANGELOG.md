@@ -12,6 +12,15 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.15.2 — 2026-12-22
+
+**Installer comfort.** Usual update, no database change.
+
+### Fixed
+- **Backspace erases on the screen too**, in every question of the installer.
+  1.15.1 already recorded the right answer, but some terminals still showed
+  `^H` or the erased character. The arrow keys now work as well.
+
 ## 1.15.1 — 2026-12-22
 
 **Installer fixes.** Usual update, no database change. An installation that

@@ -67,7 +67,7 @@ die()     { err "$1"; exit 1; }
 TTY=/dev/tty
 has_tty() { [ -r "$TTY" ] && (: < "$TTY") 2>/dev/null; }
 
-# (clean_typed and has_control: same code in ops/install.sh. Change both.)
+# (clean_typed, has_control and read_typed: same code in ops/install.sh. Change both.)
 # clean_typed TEXT → the text as the user sees it on the screen.
 # Depending on the terminal, Backspace sends ^H or ^? (DEL), and the server only
 # treats one of them as "erase": the other one is stored in the answer, while the
@@ -84,22 +84,35 @@ clean_typed() {
 has_control() { printf '%s' "$1" | LC_ALL=C grep -q '[[:cntrl:]]'; }
 CONTROL_MSG="The answer contains invisible characters (arrow keys?): type it again"
 
+# read_typed PROMPT → one line typed on the terminal (stdin), in REPLY.
+# bash edits the line with readline: Backspace erases on the screen whatever the
+# terminal sends, and the arrow keys work. Without bash, or without a terminal,
+# the plain "read" of sh is used and clean_typed corrects the answer afterwards.
+# (Passwords do not use it: they are not shown, clean_typed is enough.)
+read_typed() {
+  if [ -t 0 ] && [ -t 2 ] && command -v bash >/dev/null 2>&1; then
+    # shellcheck disable=SC2016  # expanded by bash, not here
+    REPLY=$(bash -c 'read -e -r -p "$1" line || exit 1; printf "%s\n" "$line"' bash "$1") || return 1
+  else
+    printf '%s' "$1"
+    read -r REPLY || return 1
+  fi
+  REPLY=$(clean_typed "$REPLY")
+}
+
 # confirm "Question" → true only on "yes" (or with --yes)
 confirm() {
   [ "$AUTO_YES" -eq 1 ] && { info "$1 yes (--yes)"; return 0; }
   has_tty || die "No terminal to answer \"$1\": run again with --yes, or from a terminal"
-  printf '%s [yes/NO]: ' "$1"
-  read -r _answer < "$TTY" || return 1
-  [ "$(clean_typed "$_answer")" = "yes" ]
+  read_typed "$1 [yes/NO]: " < "$TTY" || return 1
+  [ "$REPLY" = "yes" ]
 }
 
 # ask "Question" "default" → REPLY
 ask() {
   has_tty || { REPLY="$2"; return 0; }
   while :; do
-    printf '%s [%s]: ' "$1" "$2"
-    read -r REPLY < "$TTY" || REPLY=""
-    REPLY=$(clean_typed "$REPLY")
+    read_typed "$1 [$2]: " < "$TTY" || REPLY=""
     has_control "$REPLY" || break
     err "$CONTROL_MSG"
   done

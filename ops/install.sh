@@ -36,7 +36,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 # ── Input helpers ─────────────────────────────────────────────────────────────
-# (clean_typed and has_control: same code in install.sh at the root, which must
+# (clean_typed, has_control and read_typed: same code in install.sh at the root, which must
 # stay a single self-contained file. Change both.)
 # clean_typed TEXT → the text as the user sees it on the screen.
 # Depending on the terminal, Backspace sends ^H or ^? (DEL), and the server only
@@ -54,12 +54,26 @@ clean_typed() {
 has_control() { printf '%s' "$1" | LC_ALL=C grep -q '[[:cntrl:]]'; }
 CONTROL_MSG="The answer contains invisible characters (arrow keys?): type it again"
 
+# read_typed PROMPT → one line typed on the terminal (stdin), in REPLY.
+# bash edits the line with readline: Backspace erases on the screen whatever the
+# terminal sends, and the arrow keys work. Without bash, or without a terminal,
+# the plain "read" of sh is used and clean_typed corrects the answer afterwards.
+# (Passwords do not use it: they are not shown, clean_typed is enough.)
+read_typed() {
+  if [ -t 0 ] && [ -t 2 ] && command -v bash >/dev/null 2>&1; then
+    # shellcheck disable=SC2016  # expanded by bash, not here
+    REPLY=$(bash -c 'read -e -r -p "$1" line || exit 1; printf "%s\n" "$line"' bash "$1") || return 1
+  else
+    printf '%s' "$1"
+    read -r REPLY || return 1
+  fi
+  REPLY=$(clean_typed "$REPLY")
+}
+
 # ask "Question" "default" → answer in REPLY
 ask() {
   while :; do
-    if [ -n "${2:-}" ]; then printf '%s [%s]: ' "$1" "$2"; else printf '%s: ' "$1"; fi
-    read -r REPLY || die "Input closed — aborting"
-    REPLY=$(clean_typed "$REPLY")
+    read_typed "$1${2:+ [$2]}: " || die "Input closed — aborting"
     has_control "$REPLY" || break
     err "$CONTROL_MSG"
   done
@@ -81,9 +95,8 @@ ask_secret() {
 
 # confirm "Question" → true only if the user types "yes"
 confirm() {
-  printf '%s [yes/NO]: ' "$1"
-  read -r REPLY || return 1
-  [ "$(clean_typed "$REPLY")" = "yes" ]
+  read_typed "$1 [yes/NO]: " || return 1
+  [ "$REPLY" = "yes" ]
 }
 
 # ── Validation and detection ──────────────────────────────────────────────────
@@ -150,9 +163,8 @@ protect_env() {
   [ -f "$ENV_FILE" ] || return 0
   warn ".env already exists."
   warn "A new configuration does not match data already created with the old one."
-  printf 'Type "overwrite" to replace it (a copy is kept): '
-  read -r REPLY || REPLY=""
-  [ "$(clean_typed "$REPLY")" = "overwrite" ] || die "Nothing changed"
+  read_typed 'Type "overwrite" to replace it (a copy is kept): ' || REPLY=""
+  [ "$REPLY" = "overwrite" ] || die "Nothing changed"
   _bak="$ENV_FILE.bak.$(date +%Y%m%d_%H%M%S)"
   (umask 077; cp "$ENV_FILE" "$_bak") || die "Cannot back up .env"
   chmod 600 "$_bak"

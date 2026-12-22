@@ -12,6 +12,7 @@ set -u
 
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR" || exit 1
+. "$PROJECT_DIR/ops/lib-cpu.sh"
 
 SKIP_SCAN=0; AUTO_YES=0
 for arg in "$@"; do
@@ -39,6 +40,14 @@ env_value() { grep -E "^$1=" .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '
 if [ -n "$(env_value NODE2_IP)$(env_value NODE3_IP)" ] && [ "$(env_value NODE2_IP)" != "$(env_value NODE1_IP)" ]; then
   err "This node belongs to a cluster: sudo sh ops/update.sh is for a standalone installation only"
   info "Follow docs/updating.md, section \"Updating a cluster\" (one node at a time)"
+  exit 1
+fi
+
+# The new version would not start: stop while the running one still works
+CPU_MISSING=$(missing_cpu_features)
+if [ -n "$CPU_MISSING" ]; then
+  err "$CPU_MSG $CPU_MISSING"
+  info "$CPU_HINT"
   exit 1
 fi
 

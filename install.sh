@@ -161,6 +161,22 @@ heartbeat() {
   done
 }
 
+# Processor level needed by the application: same function as in
+# ops/lib-cpu.sh, which explains it (install.sh is published alone): keep both
+# in step.
+missing_cpu_features() {
+  case "$(uname -m)" in x86_64|amd64) ;; *) return 0 ;; esac
+  _flags=$(sed -n 's/^flags[[:space:]]*: *//p' "${CPUINFO:-/proc/cpuinfo}" 2>/dev/null | head -n 1)
+  [ -n "$_flags" ] || return 0   # unreadable: not a reason to refuse
+  _missing=""
+  for _f in cx16 lahf_lm popcnt sse4_1 sse4_2 ssse3; do
+    case " $_flags " in *" $_f "*) ;; *) _missing="$_missing $_f" ;; esac
+  done
+  printf '%s' "${_missing# }"
+}
+CPU_MSG="This processor is too old for Crispy Portal (x86-64-v2 needed), missing:"
+CPU_HINT="Virtual machine? Choose a newer processor type in its settings, then stop and start it. See https://github.com/blade-creator/crispy-portal/blob/main/docs/requirements.md#processor"
+
 # ── 1. Prerequisites ──────────────────────────────────────────────────────────
 check_prerequisites() {
   section "Prerequisites"
@@ -168,6 +184,13 @@ check_prerequisites() {
   for cmd in curl tar sha256sum gzip awk sed grep; do
     command -v "$cmd" >/dev/null 2>&1 || die "\"$cmd\" is missing: install it, then run again"
   done
+  # First of all: useless to install Docker or to touch a working portal
+  _cpu=$(missing_cpu_features)
+  if [ -n "$_cpu" ]; then
+    err "$CPU_MSG $_cpu"
+    info "$CPU_HINT"
+    die "Nothing changed"
+  fi
   if ! command -v docker >/dev/null 2>&1; then
     warn "Docker is not installed."
     info "It can be installed now with Docker's official script (https://get.docker.com)."

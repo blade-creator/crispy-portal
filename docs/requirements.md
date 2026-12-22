@@ -6,6 +6,7 @@ What each server needs, standalone or in a cluster (the same for each of the
 ## Contents
 
 - [Per server](#per-server)
+- [Processor](#processor)
 - [What the figures come from](#what-the-figures-come-from)
 - [Heavy scripts: not on the node holding the virtual IP](#heavy-scripts-not-on-the-node-holding-the-virtual-ip)
 - [Installation time](#installation-time)
@@ -29,6 +30,30 @@ scan images (`ops/update.sh`, `ops/scan.sh`) take the whole processor for
 several minutes. The portal then answers too slowly, and in a cluster keepalived
 moves the virtual IP to another node (it checks every 5 seconds that the portal
 answers within 3 seconds).
+
+## Processor
+
+On x86-64, the processor must have the **x86-64-v2** level (SSE4.2, POPCNT…):
+Intel since about 2009, AMD since about 2011. Red Hat Enterprise Linux 9 asks for
+the same. ARM64 is not concerned.
+
+A recent server is not enough when the portal runs in a **virtual machine**: the
+hypervisor may show it an older processor. The installer checks it first. To
+check it yourself (no output means that the level is missing):
+
+```bash
+grep -m1 -o sse4_2 /proc/cpuinfo
+```
+
+| Hypervisor | What to change |
+|---|---|
+| Proxmox VE, QEMU/KVM | Processor type `x86-64-v2-AES` or newer, or `host`, instead of `kvm64` or `qemu64` |
+| VMware | EVC mode of the cluster: "Nehalem" or newer |
+| Hyper-V | Turn off the processor compatibility mode of the virtual machine |
+
+Stop the virtual machine completely, then start it: a restart from inside is not
+enough. With `host`, moving the machine to a server with a different processor
+may fail: prefer `x86-64-v2-AES` when several servers share the machines.
 
 ## What the figures come from
 

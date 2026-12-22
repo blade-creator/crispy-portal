@@ -25,7 +25,7 @@ test('both installers carry the same input helpers', () => {
 
 test('a stored Backspace erases the character before it', () => {
   const clean = (typed) => sh(`${helpers('ops/install.sh')}\nclean_typed "$1"`, typed).stdout.replace(/\n$/, '');
-  assert.strictEqual(clean('http://portaikl\b\bl/\b.demo.internal'), 'http://portail.demo.internal');
+  assert.strictEqual(clean('http://portak\bl/\b.example.com'), 'http://portal.example.com');
   assert.strictEqual(clean('yex\x7fs'), 'yes');
   assert.strictEqual(clean('\b\bab\b'), 'a');
   assert.strictEqual(clean('café\bè'), 'cafè');
@@ -40,10 +40,10 @@ test('an arrow key is detected, normal text is not', () => {
 
 test('check-env.sh refuses an invisible character and never shows the value', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'crispy-env-')), '.env');
-  fs.writeFileSync(file, 'APP_BASE_URL=http://portaikl\b\bl.demo.internal\n');
+  fs.writeFileSync(file, 'APP_BASE_URL=http://portak\bl.example.com\n');
   const { status, stdout } = spawnSync('sh', [path.join(ROOT, 'ops/check-env.sh'), file], { encoding: 'utf8' });
   fs.rmSync(path.dirname(file), { recursive: true });
   assert.strictEqual(status, 1);
   assert.match(stdout, /APP_BASE_URL contains invisible characters/);
-  assert.ok(!stdout.includes('portaikl'));
+  assert.ok(!stdout.includes('portak'));
 });

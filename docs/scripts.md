@@ -19,8 +19,9 @@ coloured output with ✅ / ✘ and return 0 (OK) or 1 (error).
 | [`scan.sh`](#opsscansh--cve-scan) | Vulnerability scan of the images and dependencies | Before production, regularly |
 | [`update.sh`](#opsupdatesh--safe-update-with-automatic-rollback) | Update with backup and automatic rollback (standalone only) | New version |
 
-`ops/lib-db.sh` is not run directly: it is shared by the scripts that write to
-the database.
+`ops/lib-db.sh`, `ops/lib-perms.sh` and `ops/lib-cpu.sh` are not run directly:
+they are shared by the other scripts (database access, folder permissions,
+processor check).
 
 
 ---

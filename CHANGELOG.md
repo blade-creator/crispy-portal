@@ -12,6 +12,24 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.15.3 — 2026-12-22
+
+**Processor check.** Usual update, no database change.
+
+### Added
+- **The processor is checked before anything is installed or updated.** The
+  application needs the x86-64-v2 level. Processors have had it since about
+  2009-2011, but a virtual machine can show an older one (`kvm64` type,
+  compatibility mode): the images were built, then the application stopped at
+  each start. The installer, `ops/update.sh` and `ops/install.sh check` now stop
+  first and say what to change; `ops/doctor.sh` reports it too.
+- Documentation: [Processor](docs/requirements.md#processor), with the setting
+  to change for each hypervisor.
+
+### Fixed
+- When the application stops at each start, the installer shows enough of its
+  messages to include the cause.
+
 ## 1.15.2 — 2026-12-22
 
 **Installer comfort.** Usual update, no database change.

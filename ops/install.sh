@@ -16,6 +16,7 @@ set -u
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_DIR" || exit 1
 ENV_FILE="$PROJECT_DIR/.env"
+. "$PROJECT_DIR/ops/lib-cpu.sh"
 CLUSTER_FILE="$PROJECT_DIR/cluster.env"
 KEEPALIVED_CONF="${KEEPALIVED_CONF:-/etc/keepalived/keepalived.conf}"
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-900}"
@@ -420,6 +421,11 @@ cmd_check() {
   if [ -n "$(interface_of "$MY_IP")" ]; then ok "NODE_IP $MY_IP belongs to this machine"
   else fail "NODE_IP $MY_IP is not configured on this machine"; fi
 
+  section "Processor"
+  CPU_MISSING=$(missing_cpu_features)
+  if [ -z "$CPU_MISSING" ]; then ok "Processor suitable"
+  else fail "$CPU_MSG $CPU_MISSING"; info "$CPU_HINT"; fi
+
   section "Docker"
   RUNNING=""
   if use_docker && $DOCKER compose version >/dev/null 2>&1; then
@@ -561,7 +567,7 @@ cmd_start() {
       echo ""
       err "The application stops each time it starts. Its last messages:"
       # Without control characters: they could hide a part of the message
-      $DOCKER compose logs --no-log-prefix --tail=15 app 2>&1 | LC_ALL=C tr -d '\000-\010\013-\037\177'
+      $DOCKER compose logs --no-log-prefix --tail=40 app 2>&1 | LC_ALL=C tr -d '\000-\010\013-\037\177'
       echo ""
       info "Fix the cause (often a value of $ENV_FILE), then: sudo sh ops/install.sh start"
       return 1

@@ -8,6 +8,7 @@ What each server needs, standalone or in a cluster (the same for each of the
 - [Per server](#per-server)
 - [What the figures come from](#what-the-figures-come-from)
 - [Heavy scripts: not on the node holding the virtual IP](#heavy-scripts-not-on-the-node-holding-the-virtual-ip)
+- [Installation time](#installation-time)
 - [Disk](#disk)
 - [Outgoing network access](#outgoing-network-access)
 - [Operating system](#operating-system)
@@ -59,6 +60,17 @@ the server for several minutes. In a cluster:
   vCPU the virtual IP may move to another node.
 
 To see which node holds it: `ip -br a | grep <VIP_IP>` on each node.
+
+## Installation time
+
+The images are downloaded, then built on the server itself: nothing is stuck
+while the lines keep moving. The first installation takes several minutes, and
+mostly depends on the **speed of the disk**. On a test virtual machine with a
+slow disk it took about 20 minutes, 12 of them for the packages of the
+PostgreSQL image alone.
+
+If it takes that long, look at the storage of the virtual machine first: a slow
+disk also slows down the database and etcd afterwards.
 
 ## Disk
 

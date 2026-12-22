@@ -74,6 +74,7 @@ sudo docker compose up -d --force-recreate app
 
 | Symptom | What to check |
 |---------|---------------|
+| After the installation, the portal never answers and `sudo docker compose ps -a` shows `app` as `Restarting` | The application refuses its configuration: `sudo docker compose logs --tail=20 app` gives the reason. Fix `.env`, then `sudo sh ops/install.sh start`. An address that looks right but is refused holds an invisible character (before 1.15.1, Backspace could be stored): type the whole line again. |
 | "Access denied" after SSO login | The user belongs to no admin group. Check the groups returned by the IdP and the list of admin groups. |
 | Local sign-in: "incorrect credentials, or account temporarily locked" | Wrong password, or the account is locked: another administrator uses **Unlock**, or run `sudo sh ops/admin.sh unlock <email>`. |
 | Verification code always refused | The clock of the phone or of a node is wrong. Check `timedatectl` on each node (NTP). |

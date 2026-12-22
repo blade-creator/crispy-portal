@@ -67,20 +67,42 @@ die()     { err "$1"; exit 1; }
 TTY=/dev/tty
 has_tty() { [ -r "$TTY" ] && (: < "$TTY") 2>/dev/null; }
 
+# (clean_typed and has_control: same code in ops/install.sh. Change both.)
+# clean_typed TEXT → the text as the user sees it on the screen.
+# Depending on the terminal, Backspace sends ^H or ^? (DEL), and the server only
+# treats one of them as "erase": the other one is stored in the answer, while the
+# screen looks right. Each one is applied here to the character before it.
+# LC_ALL=C with the \200-\277 range: a UTF-8 character is erased as a whole,
+# whatever the language of the server.
+_erase=$(printf '\b\177'); _utf8_next=$(printf '\200-\277')
+clean_typed() {
+  printf '%s\n' "$1" | LC_ALL=C sed -e ':a' \
+    -e "s/[^$_erase$_utf8_next][$_utf8_next]*[$_erase]//" -e 'ta' \
+    -e "s/^[$_erase]*//" -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+}
+# Left after that: arrow keys and the like, which cannot be interpreted
+has_control() { printf '%s' "$1" | LC_ALL=C grep -q '[[:cntrl:]]'; }
+CONTROL_MSG="The answer contains invisible characters (arrow keys?): type it again"
+
 # confirm "Question" → true only on "yes" (or with --yes)
 confirm() {
   [ "$AUTO_YES" -eq 1 ] && { info "$1 yes (--yes)"; return 0; }
   has_tty || die "No terminal to answer \"$1\": run again with --yes, or from a terminal"
   printf '%s [yes/NO]: ' "$1"
   read -r _answer < "$TTY" || return 1
-  [ "$_answer" = "yes" ]
+  [ "$(clean_typed "$_answer")" = "yes" ]
 }
 
 # ask "Question" "default" → REPLY
 ask() {
   has_tty || { REPLY="$2"; return 0; }
-  printf '%s [%s]: ' "$1" "$2"
-  read -r REPLY < "$TTY" || REPLY=""
+  while :; do
+    printf '%s [%s]: ' "$1" "$2"
+    read -r REPLY < "$TTY" || REPLY=""
+    REPLY=$(clean_typed "$REPLY")
+    has_control "$REPLY" || break
+    err "$CONTROL_MSG"
+  done
   [ -n "$REPLY" ] || REPLY="$2"
 }
 
@@ -116,6 +138,16 @@ node_version() {
 
 is_installation() { [ -f "$1/docker-compose.yml" ] && [ -f "$1/ops/install.sh" ]; }
 
+# heartbeat "Task" & → a line every 15 seconds, for a command that shows nothing.
+# Stops by itself if this script is interrupted (Ctrl-C does not reach a
+# background process of sh).
+heartbeat() {
+  _t=0
+  while sleep 15 >/dev/null 2>&1 && kill -0 $$ 2>/dev/null; do
+    _t=$((_t + 15)); info "$1: still running (${_t} s)"
+  done
+}
+
 # ── 1. Prerequisites ──────────────────────────────────────────────────────────
 check_prerequisites() {
   section "Prerequisites"
@@ -127,7 +159,11 @@ check_prerequisites() {
     warn "Docker is not installed."
     info "It can be installed now with Docker's official script (https://get.docker.com)."
     if confirm "Install Docker now?"; then
-      curl --proto '=https' --tlsv1.2 -fsSL https://get.docker.com | sh || die "Docker installation failed"
+      info "Docker's script hides the progress of the packages: a few minutes without detail are normal."
+      heartbeat "Docker installation" & _beat=$!
+      curl --proto '=https' --tlsv1.2 -fsSL https://get.docker.com | sh; _rc=$?
+      kill "$_beat" 2>/dev/null; wait "$_beat" 2>/dev/null
+      [ "$_rc" -eq 0 ] || die "Docker installation failed"
     else
       info "Install it with:  curl -fsSL https://get.docker.com | sh"
       die "Docker is required"

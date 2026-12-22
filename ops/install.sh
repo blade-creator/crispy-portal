@@ -36,26 +36,54 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 # ── Input helpers ─────────────────────────────────────────────────────────────
+# (clean_typed and has_control: same code in install.sh at the root, which must
+# stay a single self-contained file. Change both.)
+# clean_typed TEXT → the text as the user sees it on the screen.
+# Depending on the terminal, Backspace sends ^H or ^? (DEL), and the server only
+# treats one of them as "erase": the other one is stored in the answer, while the
+# screen looks right. Each one is applied here to the character before it.
+# LC_ALL=C with the \200-\277 range: a UTF-8 character is erased as a whole,
+# whatever the language of the server.
+_erase=$(printf '\b\177'); _utf8_next=$(printf '\200-\277')
+clean_typed() {
+  printf '%s\n' "$1" | LC_ALL=C sed -e ':a' \
+    -e "s/[^$_erase$_utf8_next][$_utf8_next]*[$_erase]//" -e 'ta' \
+    -e "s/^[$_erase]*//" -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+}
+# Left after that: arrow keys and the like, which cannot be interpreted
+has_control() { printf '%s' "$1" | LC_ALL=C grep -q '[[:cntrl:]]'; }
+CONTROL_MSG="The answer contains invisible characters (arrow keys?): type it again"
+
 # ask "Question" "default" → answer in REPLY
 ask() {
-  if [ -n "${2:-}" ]; then printf '%s [%s]: ' "$1" "$2"; else printf '%s: ' "$1"; fi
-  read -r REPLY || die "Input closed — aborting"
+  while :; do
+    if [ -n "${2:-}" ]; then printf '%s [%s]: ' "$1" "$2"; else printf '%s: ' "$1"; fi
+    read -r REPLY || die "Input closed — aborting"
+    REPLY=$(clean_typed "$REPLY")
+    has_control "$REPLY" || break
+    err "$CONTROL_MSG"
+  done
   [ -n "$REPLY" ] || REPLY="${2:-}"
 }
 
 ask_secret() {
-  printf '%s: ' "$1"
-  stty -echo 2>/dev/null || true
-  read -r REPLY || die "Input closed — aborting"
-  stty echo 2>/dev/null || true
-  echo ""
+  while :; do
+    printf '%s: ' "$1"
+    stty -echo 2>/dev/null || true
+    read -r REPLY || die "Input closed — aborting"
+    stty echo 2>/dev/null || true
+    echo ""
+    REPLY=$(clean_typed "$REPLY")
+    has_control "$REPLY" || break
+    err "$CONTROL_MSG"
+  done
 }
 
 # confirm "Question" → true only if the user types "yes"
 confirm() {
   printf '%s [yes/NO]: ' "$1"
   read -r REPLY || return 1
-  [ "$REPLY" = "yes" ]
+  [ "$(clean_typed "$REPLY")" = "yes" ]
 }
 
 # ── Validation and detection ──────────────────────────────────────────────────
@@ -124,7 +152,7 @@ protect_env() {
   warn "A new configuration does not match data already created with the old one."
   printf 'Type "overwrite" to replace it (a copy is kept): '
   read -r REPLY || REPLY=""
-  [ "$REPLY" = "overwrite" ] || die "Nothing changed"
+  [ "$(clean_typed "$REPLY")" = "overwrite" ] || die "Nothing changed"
   _bak="$ENV_FILE.bak.$(date +%Y%m%d_%H%M%S)"
   (umask 077; cp "$ENV_FILE" "$_bak") || die "Cannot back up .env"
   chmod 600 "$_bak"
@@ -479,6 +507,14 @@ cmd_status() {
   return 2
 }
 
+# How many times Docker restarted this node's application container
+app_restarts() {
+  _id=$($DOCKER compose ps -aq app 2>/dev/null | head -n 1)
+  _n=""
+  [ -n "$_id" ] && _n=$($DOCKER inspect -f '{{.RestartCount}}' "$_id" 2>/dev/null)
+  echo "${_n:-0}"
+}
+
 cmd_start() {
   need_env
   use_docker || die "Docker not usable"
@@ -486,6 +522,8 @@ cmd_start() {
   section "Starting the stack"
   # HAProxy runs unprivileged: its mounted files must be readable by everyone
   chmod a+r ha/haproxy.cfg ha/haproxy-entrypoint.sh
+  info "The images are downloaded and built on this server. The first time, this takes"
+  info "several minutes, and 20 minutes or more on a slow disk: let it run."
   $DOCKER compose up -d --build || die "docker compose failed — see the messages above"
 
   section "Waiting for the nodes"
@@ -493,18 +531,34 @@ cmd_start() {
     info "Start the other nodes whenever you like: this one waits for them."
   fi
   info "Ctrl-C is safe: the stack keeps running (check later: sudo sh ops/install.sh status)."
-  LAST=""; ELAPSED=0
+  LAST=""; ELAPSED=0; NEXT_NOTE=60
+  RESTARTS_BEFORE=$(app_restarts)
   while :; do
     if probe; then echo ""; ok "$SUMMARY"; ok "Crispy Portal is ready"; break; fi
     if [ "$SUMMARY$WAITING" != "$LAST" ]; then
       LAST="$SUMMARY$WAITING"
       printf '\n   %s%s\n' "$SUMMARY" "$WAITING"
+    elif [ "$ELAPSED" -ge "$NEXT_NOTE" ]; then
+      info "still waiting ($((ELAPSED / 60)) min)"
+    fi
+    [ "$ELAPSED" -lt "$NEXT_NOTE" ] || NEXT_NOTE=$((NEXT_NOTE + 60))
+    # The application waits for the database as long as needed, without stopping.
+    # If it stops again and again, it refuses to start (configuration, database
+    # migration): waiting longer changes nothing, its message says why.
+    if [ $(($(app_restarts) - RESTARTS_BEFORE)) -ge 3 ]; then
+      echo ""
+      err "The application stops each time it starts. Its last messages:"
+      # Without control characters: they could hide a part of the message
+      $DOCKER compose logs --no-log-prefix --tail=15 app 2>&1 | LC_ALL=C tr -d '\000-\010\013-\037\177'
+      echo ""
+      info "Fix the cause (often a value of $ENV_FILE), then: sudo sh ops/install.sh start"
+      return 1
     fi
     if [ "$ELAPSED" -ge "$WAIT_TIMEOUT" ]; then
       echo ""
       warn "Not complete after ${WAIT_TIMEOUT}s. The stack keeps running and nodes join automatically."
       info "If a started node stays silent, check the firewall between the nodes:"
-      info "ports $PORTS (TCP). Logs: docker compose logs patroni etcd"
+      info "ports $PORTS (TCP). Logs: sudo docker compose logs app haproxy patroni etcd"
       return 2
     fi
     sleep "$WAIT_INTERVAL"; ELAPSED=$((ELAPSED + WAIT_INTERVAL + 1))

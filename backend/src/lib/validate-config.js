@@ -7,12 +7,22 @@
  * Rules:
  *  - ERROR  → process.exit(1) with a clear message
  *  - WARN   → continues but logs a warning
+ *
+ * A message names the variable and says what is wrong with it. It never
+ * contains the value, not even a harmless one: .env holds every secret of the
+ * portal, and the logs of a container are read, copied and forwarded.
  */
 
 const isProduction = process.env.NODE_ENV === 'production';
 
 function fmt(level, msg) {
   return JSON.stringify({ ts: new Date().toISOString(), event: `config.${level}`, msg });
+}
+
+// A terminal may store Backspace or an arrow key in the answer typed: the line
+// looks right in an editor, so the message has to say it
+function invisible(value) {
+  return /[\x00-\x1f\x7f]/.test(value) ? ' — it contains invisible characters: type the line again' : '';
 }
 
 function validateConfig() {
@@ -26,7 +36,7 @@ function validateConfig() {
   if (!SESSION_SECRET) {
     errors.push('SESSION_SECRET missing — generate with: openssl rand -hex 32');
   } else if (SESSION_SECRET.length < 32) {
-    errors.push(`SESSION_SECRET too short (${SESSION_SECRET.length} chars, min 32) — generate with: openssl rand -hex 32`);
+    errors.push('SESSION_SECRET too short (32 characters minimum) — generate with: openssl rand -hex 32');
   } else if (SESSION_SECRET.length < 64 && isProduction) {
     warnings.push('SESSION_SECRET < 64 hex chars — recommended: openssl rand -hex 32 (produces 64 chars)');
   }
@@ -34,7 +44,7 @@ function validateConfig() {
   if (!APP_SECRET_KEY) {
     errors.push('APP_SECRET_KEY missing — generate with: openssl rand -hex 32');
   } else if (APP_SECRET_KEY.length < 32) {
-    errors.push(`APP_SECRET_KEY too short (${APP_SECRET_KEY.length} chars, min 32) — generate with: openssl rand -hex 32`);
+    errors.push('APP_SECRET_KEY too short (32 characters minimum) — generate with: openssl rand -hex 32');
   } else if (APP_SECRET_KEY.length < 64 && isProduction) {
     warnings.push('APP_SECRET_KEY < 64 hex chars — recommended: openssl rand -hex 32 (produces 64 chars)');
   }
@@ -51,7 +61,7 @@ function validateConfig() {
   // ── Admin bootstrap ────────────────────────────────────────────────────────
   const ADMIN_EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL || '';
   if (ADMIN_EMAIL && !ADMIN_EMAIL.includes('@')) {
-    errors.push(`ADMIN_BOOTSTRAP_EMAIL ${JSON.stringify(ADMIN_EMAIL)} is not a valid email address`);
+    errors.push(`ADMIN_BOOTSTRAP_EMAIL is not a valid email address${invisible(ADMIN_EMAIL)}`);
   }
 
   // ── Base URL (SSO callbacks) ───────────────────────────────────────────────
@@ -63,11 +73,10 @@ function validateConfig() {
     try {
       const u = new URL(BASE_URL);
       if (isProduction && u.protocol === 'http:') {
-        warnings.push(`APP_BASE_URL uses HTTP in production (${BASE_URL}) — switch to HTTPS`);
+        warnings.push('APP_BASE_URL uses HTTP in production — switch to HTTPS');
       }
     } catch {
-      // JSON.stringify: an invisible character (Backspace…) shows as \b
-      errors.push(`APP_BASE_URL ${JSON.stringify(BASE_URL)} is not a valid URL (e.g. https://dashboard.example.com)`);
+      errors.push(`APP_BASE_URL is not a valid URL (e.g. https://dashboard.example.com)${invisible(BASE_URL)}`);
     }
   }
 
@@ -79,10 +88,9 @@ function validateConfig() {
 
   // ── Reverse proxies in front of the portal ─────────────────────────────────
   const { createClientAddress } = require('./client-address');
-  const { invalid } = createClientAddress({ env: process.env, interfaces: {} });
+  const { invalid } = createClientAddress({ env: { TRUSTED_PROXIES: process.env.TRUSTED_PROXIES }, interfaces: {} });
   if (invalid.length) {
-    // The values are not echoed: environment contents never go to the logs.
-    errors.push(`TRUSTED_PROXIES: ${invalid.length} entr${invalid.length > 1 ? 'ies are' : 'y is'} not an address or network (expected e.g. 10.0.0.5 or 10.0.0.0/24, comma-separated)`);
+    errors.push('TRUSTED_PROXIES has an entry that is not an address or network (expected e.g. 10.0.0.5 or 10.0.0.0/24, comma-separated)');
   }
 
   // ── DATABASE_URL parseable ─────────────────────────────────────────────────

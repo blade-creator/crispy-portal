@@ -25,7 +25,7 @@ echo "╚═══════════════════════�
 
 # ── Prerequisites ──────────────────────────────────────────────────────────────
 section "Prerequisites"
-if command -v docker >/dev/null 2>&1; then ok "Docker available"; else err "Docker not found"; hint "curl -fsSL https://get.docker.com | sh"; fi
+if command -v docker >/dev/null 2>&1; then ok "Docker available"; else err "Docker not found"; hint "curl -fsSL https://get.docker.com -o get-docker.sh && sudo sh get-docker.sh"; fi
 if docker compose version >/dev/null 2>&1; then ok "Docker Compose v2 available"; else err "docker compose (v2) not found"; fi
 . ./ops/lib-cpu.sh
 CPU_MISSING=$(missing_cpu_features)

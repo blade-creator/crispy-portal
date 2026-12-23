@@ -29,7 +29,8 @@ installation from the archive, install it first:
 
 ```bash
 # Docker + Docker Compose v2
-curl -fsSL https://get.docker.com | sudo sh
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
 ```
 
 `curl` and `iproute2` must be present on the host (used by `ops/install.sh`).

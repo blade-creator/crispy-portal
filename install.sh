@@ -177,6 +177,19 @@ missing_cpu_features() {
 CPU_MSG="This processor is too old for Crispy Portal (x86-64-v2 needed), missing:"
 CPU_HINT="Virtual machine? Choose a newer processor type in its settings, then stop and start it. See https://github.com/blade-creator/crispy-portal/blob/main/docs/requirements.md#processor"
 
+# Docker's documented method: download the script, then run it. Not "curl | sh":
+# a connection that drops would run the part already received.
+# Its fingerprint is not checked, on purpose: Docker publishes none and changes
+# the script about every month; a frozen copy would miss new distributions.
+install_docker() {
+  _get=$(mktemp -d) || die "Cannot create a temporary folder"
+  CLEANUP="$CLEANUP $_get"
+  curl --proto '=https' --tlsv1.2 -fsSL https://get.docker.com -o "$_get/get-docker.sh" ||
+    { err "Docker's script could not be downloaded: nothing was run"; return 1; }
+  # </dev/null: with "curl … | sh", the standard input is the rest of this script
+  sh "$_get/get-docker.sh" </dev/null
+}
+
 # ── 1. Prerequisites ──────────────────────────────────────────────────────────
 check_prerequisites() {
   section "Prerequisites"
@@ -197,11 +210,11 @@ check_prerequisites() {
     if confirm "Install Docker now?"; then
       info "Docker's script hides the progress of the packages: a few minutes without detail are normal."
       heartbeat "Docker installation" & _beat=$!
-      curl --proto '=https' --tlsv1.2 -fsSL https://get.docker.com | sh; _rc=$?
+      install_docker; _rc=$?
       kill "$_beat" 2>/dev/null; wait "$_beat" 2>/dev/null
       [ "$_rc" -eq 0 ] || die "Docker installation failed"
     else
-      info "Install it with:  curl -fsSL https://get.docker.com | sh"
+      info "Install it with:  curl -fsSL https://get.docker.com -o get-docker.sh && sudo sh get-docker.sh"
       die "Docker is required"
     fi
   fi

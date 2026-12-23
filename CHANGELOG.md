@@ -12,6 +12,19 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.15.4 — 2026-12-23
+
+**Two hardenings found by the security checks.** Usual update, no database change.
+
+### Changed
+- **A configuration error at startup never shows a value of `.env`.** The message
+  names the variable and says what is wrong with it. The address of the portal
+  and the administrator's e-mail were still printed in the container logs when
+  they were invalid.
+- When Docker is missing, the installer follows the method of Docker's
+  documentation: the script is downloaded completely, then run. A connection
+  that drops no longer runs half of it.
+
 ## 1.15.3 — 2026-12-22
 
 **Processor check.** Usual update, no database change.

@@ -38,10 +38,10 @@ test('each error names the variable and never shows its value', () => {
 });
 
 test('an address over HTTP is a warning, without the address', () => {
-  const { status, output } = run({ APP_BASE_URL: 'http://portal.example.com' });
+  const { status, output } = run({ APP_BASE_URL: 'http://leaked.example.com' });
   assert.strictEqual(status, 0);
   assert.match(output, /APP_BASE_URL uses HTTP/);
-  assert.ok(!output.includes('portal.example.com'));
+  assert.ok(!output.includes('leaked'));
 });
 
 test('an invisible character is reported', () => {

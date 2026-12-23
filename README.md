@@ -15,6 +15,10 @@ SAML) and find, on a single page, the tiles of the internal tools they are
 allowed to use. It runs on one server, or on three for high availability, and
 its tiles can be managed from your scripts through a [REST API](docs/api.md).
 
+▶️ **[Watch the video tutorial, part 1](https://youtu.be/8RZ4KDa4TRk)**: a tour of
+the portal, then its installation on a new Debian server, up to the first
+sign-in.
+
 ---
 
 ## Why Crispy Portal

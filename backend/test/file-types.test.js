@@ -29,6 +29,11 @@ test('names: no folder, no hidden character, no trailing dot', () => {
   assert.equal(t.cleanName('a\r\nSet-Cookie: x.pdf'), 'aSet-Cookie_ x.pdf');
   assert.equal(t.cleanName('Accès été.pdf'), 'Accès été.pdf');
   assert.equal(t.cleanName('...'), '');
+  assert.equal(t.cleanName(' .\u00A0a b.pdf\t. '), 'a b.pdf');
+  // A name made to be slow (it took seconds with a regular expression)
+  const start = process.hrtime.bigint();
+  assert.equal(t.cleanName(`a${' '.repeat(200_000)}b`).length, 150);
+  assert.ok(Number(process.hrtime.bigint() - start) / 1e6 < 1000);
   const long = t.cleanName(`${'x'.repeat(400)}.pdf`);
   assert.equal(long.length, 150);
   assert.equal(t.extensionOf(long), 'pdf');

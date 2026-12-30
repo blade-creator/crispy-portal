@@ -49,17 +49,27 @@ function parseExtensions(value) {
   return { extensions: unique.filter((w) => !invalid.includes(w) && !blocked.includes(w)), blocked, invalid };
 }
 
+// Without a regular expression: /[\s.]+$/ takes a time that grows with the
+// square of the length on a name full of spaces
+const isEdge = (char) => char === '.' || char.trim() === '';
+function trimEdges(text) {
+  let start = 0;
+  let end = text.length;
+  while (start < end && isEdge(text[start])) start += 1;
+  while (end > start && isEdge(text[end - 1])) end -= 1;
+  return text.slice(start, end);
+}
+
 // The name users will see and save. Returns '' when nothing usable is left.
 // Removed: folders, characters Windows refuses, control characters, and the
-// invisible ones that change the reading direction ("cod‮fdp.exe" is
-// displayed "codexe.pdf"). Spaces and dots at the end too: Windows drops them,
+// invisible ones that change the reading direction ("cod<U+202E>fdp.exe"
+// is displayed "codexe.pdf"). Spaces and dots at the end too: Windows drops them,
 // so "a.exe. " would be saved as "a.exe".
 function cleanName(raw) {
-  const name = String(raw ?? '').normalize('NFC')
+  const name = trimEdges(String(raw ?? '').normalize('NFC')
     .split(/[\\/]/).pop()
     .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '')
-    .replace(/[<>:"|?*]/g, '_')
-    .replace(/^[\s.]+|[\s.]+$/g, '');
+    .replace(/[<>:"|?*]/g, '_'));
   if (name.length <= 150) return name;
   const ext = extensionOf(name);
   return ext ? `${name.slice(0, 149 - ext.length).trimEnd()}.${ext}` : name.slice(0, 150);
@@ -88,7 +98,7 @@ function hasSavedPassword(name, head) {
   if (!pattern) return false;
   // Windows writes .rdp files in UTF-16
   const utf16 = head[0] === 0xff && head[1] === 0xfe;
-  return pattern.test(head.toString(utf16 ? 'utf16le' : 'utf8').replace(/^﻿/, ''));
+  return pattern.test(head.toString(utf16 ? 'utf16le' : 'utf8').replace(/^\uFEFF/, ''));
 }
 
 module.exports = {

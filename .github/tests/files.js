@@ -15,7 +15,7 @@ const http = require('node:http');
 const { execFileSync } = require('node:child_process');
 
 const [base] = process.argv.slice(2);
-const docker = (...args) => execFileSync('sudo', ['docker', 'compose', 'exec', '-T', ...args], { encoding: 'utf8' }).trim();
+const docker = (...args) => execFileSync('/usr/bin/sudo', ['docker', 'compose', 'exec', '-T', ...args], { encoding: 'utf8' }).trim();
 const pool = process.env.DATABASE_URL
   ? new (require('../../backend/node_modules/pg').Pool)({ connectionString: process.env.DATABASE_URL }) : null;
 const secret = process.env.SESSION_SECRET || docker('app', 'printenv', 'SESSION_SECRET');
@@ -37,7 +37,7 @@ async function user(name, { groups = [], isAdmin = false } = {}) {
     user: { sub: name, email: `${name}@example.com`, name, groups, isAdmin, adminCheckedAt: Date.now() },
   });
   await sql(`INSERT INTO session (sid, sess, expire) VALUES ('${sid}', '${sess}', now() + interval '1 hour')`);
-  const signature = crypto.createHmac('sha256', secret).update(sid).digest('base64').replace(/=+$/, '');
+  const signature = crypto.createHmac('sha256', secret).update(sid).digest('base64').replace('=', '');
   const cookie = `sso.sid=${encodeURIComponent(`s:${sid}.${signature}`)}`;
   const call = async (method, path, { body, headers = {} } = {}) => {
     const init = { method, redirect: 'manual', headers: { Cookie: cookie, 'X-Requested-With': 'crispy-portal', ...headers } };
@@ -90,7 +90,7 @@ async function main() {
   const before = await count();
 
   // ── Upload ────────────────────────────────────────────────────────────────
-  const rdp = Buffer.from('﻿full address:s:srv1\r\npassword 51:b:01000000D08C9DDF\r\n', 'utf16le');
+  const rdp = Buffer.from('\uFEFFfull address:s:srv1\r\npassword 51:b:01000000D08C9DDF\r\n', 'utf16le');
   await refused(upload(inside, 'a.rdp', rdp), 403, null, 'a user cannot upload');
   await refused(upload(admin, 'a.rdp', rdp, { 'X-Requested-With': '' }), 403, null, 'a page of another site cannot upload');
   await refused(upload(admin, 'a.exe', rdp), 400, 'file_type', 'a program is refused');

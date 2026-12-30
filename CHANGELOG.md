@@ -12,7 +12,7 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
-## 1.16.0 — unreleased
+## 1.16.0 — 2026-12-30
 
 **File tiles.** Usual update; the database gets two new tables. Asked in
 [#45](https://github.com/blade-creator/crispy-portal/issues/45).

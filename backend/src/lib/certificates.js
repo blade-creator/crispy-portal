@@ -1,8 +1,10 @@
 'use strict';
 
-// Reading and generating certificates. Files in PEM format, or one PFX/P12
-// file (usual with a Windows certification authority). openssl does what Node
-// cannot: reading a PFX and creating a self-signed certificate.
+// Reading and generating certificates and certificate requests. Files in PEM
+// format, or one PFX/P12 file (usual with a Windows certification authority);
+// the answer to a request may also be DER or PKCS#7. openssl does what Node
+// cannot: reading a PFX or a PKCS#7, creating a self-signed certificate or a
+// request.
 
 const { createPrivateKey, X509Certificate } = require('node:crypto');
 const { execFile } = require('node:child_process');
@@ -28,6 +30,18 @@ async function inTempDir(fn) {
     return await fn(dir);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
+  }
+}
+
+// The server certificate, the authority that signed it, and so on: the order TLS
+// asks for (a PKCS#7 file has none). What is not in the chain stays at the end.
+function inOrder(leaf, certs) {
+  const chain = [leaf];
+  for (;;) {
+    const last = chain.at(-1);
+    const issuer = certs.find((c) => !chain.includes(c) && last.checkIssued(c));
+    if (!issuer) return [...chain, ...certs];
+    chain.push(issuer);
   }
 }
 
@@ -57,7 +71,7 @@ function assemble(certText, keyText, passphrase) {
     throw new UserError('The certificate is expired or not yet valid', 400, 'tls_expired');
   }
 
-  const chain = [...new Set([leaf, ...certs].map((c) => c.toString().trim()))].join('\n');
+  const chain = [...new Set(inOrder(leaf, certs).map((c) => c.toString().trim()))].join('\n');
   const result = { cert: `${chain}\n`, key: key.export({ type: 'pkcs8', format: 'pem' }) };
   if (result.cert.length + result.key.length > MAX_PEM) throw invalid('The certificate chain is too long');
   try {
@@ -116,18 +130,76 @@ async function generateSelfSigned(names) {
   });
 }
 
-// New key and certificate request for a certification authority (ACME). The
-// names were checked by the caller; no subject: the names are in the extension.
-async function generateKeyAndCsr(names) {
+// New key and request. args: what differs between the two uses below. The names
+// were checked by the caller. Returns the request as openssl wrote it (Buffer).
+async function request(names, args) {
   return inTempDir(async (dir) => {
     const keyFile = path.join(dir, 'key.pem');
-    const csrFile = path.join(dir, 'request.der');
+    const csrFile = path.join(dir, 'request');
     await run('openssl', [
-      'req', '-new', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-subj', '/',
-      '-addext', `subjectAltName=${names.map((n) => `DNS:${n}`).join(',')}`,
-      '-keyout', keyFile, '-outform', 'DER', '-out', csrFile,
+      'req', '-new', '-nodes', '-sha256', ...args,
+      '-addext', `subjectAltName=${names.map((n) => `${net.isIP(n) ? 'IP' : 'DNS'}:${n}`).join(',')}`,
+      '-keyout', keyFile, '-out', csrFile,
     ], { timeout: 60000 });
     return { key: await fs.readFile(keyFile, 'utf8'), csr: await fs.readFile(csrFile) };
+  });
+}
+
+// For an ACME authority: no subject, the names are in the extension
+const generateKeyAndCsr = (names) =>
+  request(names, ['-newkey', 'rsa:2048', '-subj', '/', '-outform', 'DER']);
+
+// Keys offered for a request made by hand (lib/csr.js)
+const KEY_TYPES = {
+  rsa2048: { args: ['-newkey', 'rsa:2048'], usage: 'digitalSignature,keyEncipherment' },
+  rsa4096: { args: ['-newkey', 'rsa:4096'], usage: 'digitalSignature,keyEncipherment' },
+  ec256: { args: ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256'], usage: 'digitalSignature' },
+};
+const SUBJECT_FIELDS = { country: 'C', state: 'ST', city: 'L', organization: 'O', unit: 'OU' };
+
+// For an authority the administrator writes to: a complete subject, in PEM.
+// The first name is also the common name, unless it is too long for it (64).
+async function generateRequest({ names, subject, keyType }) {
+  // In "-subj", these characters separate the fields
+  const part = (field, value) => `/${field}=${value.replace(/[\\/+=]/g, '\\$&')}`;
+  const parts = Object.entries(SUBJECT_FIELDS).filter(([k]) => subject[k]).map(([k, field]) => part(field, subject[k]));
+  const common = names.find((n) => n.length <= 64);
+  if (common) parts.push(part('CN', common));
+  const { args, usage } = KEY_TYPES[keyType];
+  const { key, csr } = await request(names, [
+    ...args, '-utf8', '-subj', parts.join('') || '/',
+    '-addext', `keyUsage=critical,${usage}`, '-addext', 'extendedKeyUsage=serverAuth',
+  ]);
+  return { key, csr: csr.toString('utf8') };
+}
+
+// What to ask for to renew a certificate: the arguments of generateRequest()
+function requestFrom(certText) {
+  const leaf = new X509Certificate(certText);
+  // Node writes a backslash before some characters ("Smith\, Jones")
+  const field = (name) => new RegExp(`^${name}=(.+)$`, 'm').exec(leaf.subject || '')?.[1].replace(/\\(.)/g, '$1');
+  const subject = Object.fromEntries(Object.entries(SUBJECT_FIELDS).map(([k, name]) => [k, field(name)]).filter(([, v]) => v));
+  const { asymmetricKeyType: type, asymmetricKeyDetails: details } = leaf.publicKey;
+  const keyType = type === 'ec' ? 'ec256' : details?.modulusLength > 2048 ? 'rsa4096' : 'rsa2048';
+  const { names, subject: common } = describe(certText);
+  return { names: names.length ? names : [common], subject, keyType };
+}
+
+// The answer of an authority, in PEM: already PEM, DER (the .cer of Windows), or
+// PKCS#7 in either form (.p7b, with the certificates of the authority)
+async function readCertificates(buffer) {
+  const text = buffer.toString('utf8');
+  if (text.match(CERT_BLOCK)) return text;
+  try { return new X509Certificate(buffer).toString(); } catch { /* not a single certificate */ }
+  return inTempDir(async (dir) => {
+    const file = path.join(dir, 'answer.p7b');
+    await fs.writeFile(file, buffer, { mode: 0o600 });
+    const form = text.includes('-----BEGIN PKCS7-----') ? 'PEM' : 'DER';
+    try {
+      return (await run('openssl', ['pkcs7', '-inform', form, '-in', file, '-print_certs'], { timeout: 15000 })).stdout;
+    } catch {
+      throw invalid('No certificate found in this file');
+    }
   });
 }
 
@@ -145,4 +217,6 @@ function describe(certText) {
   };
 }
 
-module.exports = { fromPem, fromPfx, generateSelfSigned, generateKeyAndCsr, describe };
+module.exports = {
+  KEY_TYPES, fromPem, fromPfx, readCertificates, generateSelfSigned, generateKeyAndCsr, generateRequest, requestFrom, describe,
+};

@@ -6,7 +6,9 @@ const express = require('express');
 const { z } = require('zod');
 const https = require('../lib/https');
 const acme = require('../lib/acme');
-const { fromPem, fromPfx, describe } = require('../lib/certificates');
+const csr = require('../lib/csr');
+const expiry = require('../lib/certificate-expiry');
+const { KEY_TYPES, fromPem, fromPfx, describe } = require('../lib/certificates');
 const { requireAdmin } = require('../auth/middleware');
 const { certUpload } = require('../lib/upload');
 const { log } = require('../lib/audit');
@@ -34,6 +36,15 @@ function defaultNames() {
   }
 }
 
+// Proposed for a request to an internal authority: also a short name or an address
+function requestNames() {
+  try {
+    return [new URL(process.env.APP_BASE_URL).hostname.replace(/^\[|\]$/g, '')];
+  } catch {
+    return [];
+  }
+}
+
 router.get('/', handle(async (req, res) => {
   let row = await https.storedCertificate();
   if (!row) { await https.sync(); row = await https.storedCertificate(); }
@@ -46,7 +57,15 @@ router.get('/', handle(async (req, res) => {
     secureConnection: req.secure,
     acme: await acme.state(),
     defaultNames: defaultNames(),
+    request: await csr.state(),
+    requestNames: requestNames(),
+    expiry: await expiry.notice(),
   });
+}));
+
+// For the banner of the administration screens: null, or { daysLeft, validTo }
+router.get('/expiry', handle(async (req, res) => {
+  res.json(await expiry.notice());
 }));
 
 // Either "pfx", or "cert" and "key"; "passphrase" if the PFX or the key has one
@@ -66,6 +85,46 @@ router.post('/cert', certUpload, handle(async (req, res) => {
   const { subject, validTo } = describe(certificate.cert);
   void log(req.session.user, 'tls.cert_upload', { subject, validTo });
   res.status(204).end();
+}));
+
+// ── Certificate request (CSR) for an internal authority (lib/csr.js) ────────
+const CertificateRequest = z.object({
+  names: z.array(z.string().max(253)).min(1).max(50),
+  subject: z.object({
+    organization: z.string(), unit: z.string(), city: z.string(), state: z.string(), country: z.string(),
+  }).partial().strict().optional(),
+  keyType: z.enum(Object.keys(KEY_TYPES)).default('rsa2048'),
+}).strict();
+
+router.post('/csr', handle(async (req, res) => {
+  const parsed = CertificateRequest.safeParse(req.body);
+  if (!parsed.success) throw new UserError('Invalid request', 400, 'csr_names');
+  const { names, keyType } = await csr.create(parsed.data, req.session.user.email);
+  void log(req.session.user, 'tls.csr_create', { names, keyType });
+  res.status(201).json(await csr.state());
+}));
+
+router.post('/csr/renew', handle(async (req, res) => {
+  const { names, keyType } = await csr.renew(req.session.user.email);
+  void log(req.session.user, 'tls.csr_create', { names, keyType, renewal: true });
+  res.status(201).json(await csr.state());
+}));
+
+router.delete('/csr', handle(async (req, res) => {
+  if (await csr.cancel()) void log(req.session.user, 'tls.csr_cancel');
+  res.status(204).end();
+}));
+
+// "cert": the answer of the authority; "chain": its intermediate certificates,
+// when they are in another file. missing: names it left out (a warning)
+router.post('/csr/cert', certUpload, handle(async (req, res) => {
+  const files = ['cert', 'chain'].map((name) => req.files?.[name]?.[0]?.buffer).filter(Boolean);
+  if (!req.files?.cert) throw new UserError('Choose the certificate you received', 400, 'csr_file');
+  const { certificate, missing } = await csr.install(files, req.session.user.email);
+  await acme.disable(req.session.user.email);
+  const { subject, validTo } = describe(certificate.cert);
+  void log(req.session.user, 'tls.cert_upload', { subject, validTo, request: true });
+  res.json({ missing });
 }));
 
 // Back to the self-signed certificate

@@ -75,6 +75,7 @@ export default function Admin() {
       <div className={WIDE_TABS.includes(tab) ? 'max-w-[1120px]' : 'max-w-5xl'}>
         <h1 className="text-2xl font-semibold text-navy-800 mb-6">{label}</h1>
         {tab !== 'tls' && <AcmeAlert />}
+        {tab !== 'tls' && <ExpiryAlert />}
         {content}
       </div>
     </Shell>
@@ -107,6 +108,21 @@ function AcmeAlert() {
   return (
     <StatusBanner tone={acme.status === 'error' ? 'danger' : 'warning'} role="status" className="mb-6">
       {t(acme.status === 'error' ? 'tls.acme.alert_error' : 'tls.acme.alert_records')}{' '}
+      <Link to="/admin?tab=tls" className="underline font-semibold">{t('tls.acme.alert_link')}</Link>
+    </StatusBanner>
+  )
+}
+
+// A certificate that nobody renews ends soon (backend/src/lib/certificate-expiry.js)
+function ExpiryAlert() {
+  const { t } = useTranslation()
+  const [expiry, setExpiry] = useState(null)
+  useEffect(() => { api.getCertExpiry().then(setExpiry).catch(() => {}) }, [])
+  if (!expiry) return null
+  const expired = expiry.daysLeft < 0
+  return (
+    <StatusBanner tone={expired ? 'danger' : 'warning'} role="status" className="mb-6">
+      {expired ? t('tls.expiry.expired') : t('tls.expiry.soon', { count: expiry.daysLeft })}{' '}
       <Link to="/admin?tab=tls" className="underline font-semibold">{t('tls.acme.alert_link')}</Link>
     </StatusBanner>
   )

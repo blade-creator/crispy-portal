@@ -12,6 +12,40 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.17.0 — unreleased
+
+**Certificates from an internal authority, and a picture on the sign-in page.**
+Usual update; the database gets one new table and one new column.
+
+### Added
+- **Certificate request (CSR)** for companies with their own certification
+  authority (Windows AD CS, EJBCA…), **HTTPS / Certificate** screen. The portal
+  makes the key and the request, you have it signed, then upload the answer
+  (`.cer`, `.crt`, `.pem` or `.p7b`).
+  - The private key is stored encrypted and never leaves the portal.
+  - Internal names (`portal.company.local`, `portal`) and IP addresses are
+    accepted. Organisation, city, country and type of key (RSA 2048, RSA 4096,
+    ECDSA P-256) are optional.
+  - The current certificate stays in place until the answer is uploaded.
+  - The portal tells you when the authority left out some of the names.
+- **Prepare the renewal**: a new request with the same names and organisation as
+  the certificate in use, in one click.
+- **Reminders before a certificate expires**, when nothing renews it
+  automatically: banner in the administration, audit log and Syslog 30, 14, 7, 3
+  and 1 day(s) before.
+- **Picture of the sign-in page** (**Appearance** screen), with a preview before
+  saving. It fills the right half of the page; the title on it can be hidden.
+
+### Documentation
+- New page [Network flows](docs/network.md): every port and address to open, for
+  the users, the identity provider, the updates and between the nodes. Two were
+  missing: port 80 to the Debian and PostgreSQL repositories, and the current
+  storage of Docker Hub.
+
+### Changed
+- The certificates of an uploaded chain are put in the order browsers expect.
+- Page background: a photo taken with a phone is no longer shown on its side.
+
 ## 1.16.0 — 2026-12-30
 
 **File tiles.** Usual update; the database gets two new tables. Asked in

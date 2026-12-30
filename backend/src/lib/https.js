@@ -49,7 +49,7 @@ async function ensureLocalCertificate(env = process.env) {
 }
 
 async function storedCertificate() {
-  const { rows } = await pool.query('SELECT cert, key, source, updated_at, updated_by FROM tls_certificate');
+  const { rows } = await pool.query('SELECT cert, key, source, reminded, updated_at, updated_by FROM tls_certificate');
   return rows[0] || null;
 }
 
@@ -57,7 +57,7 @@ async function save({ cert, key }, source, user) {
   await pool.query(
     `INSERT INTO tls_certificate (cert, key, source, updated_by) VALUES ($1, $2, $3, $4)
      ON CONFLICT (id) DO UPDATE SET cert = EXCLUDED.cert, key = EXCLUDED.key, source = EXCLUDED.source,
-       updated_by = EXCLUDED.updated_by, updated_at = now()`,
+       updated_by = EXCLUDED.updated_by, updated_at = now(), reminded = '[]'`,
     [cert, encrypt(key), source, user]
   );
 }

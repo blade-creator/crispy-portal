@@ -3,7 +3,7 @@ import { useSettings } from '../App'
 import { useTranslation } from 'react-i18next'
 import LocalLoginForm from '../components/LocalLoginForm'
 import LanguageButton from '../components/LanguageButton'
-import Illustration from '../components/Illustration'
+import LoginPanel from '../components/LoginPanel'
 import Icon from '../components/Icons'
 import Wordmark from '../components/Logo'
 import { ssoSignInUrl } from '../lib/admin-rights'
@@ -69,19 +69,8 @@ export default function Login() {
       </div>
 
       {/* Presentation panel, left out on small screens */}
-      <aside className="hidden lg:flex flex-col justify-center gap-14 bg-navy-800 px-16 py-12">
-        <Illustration className="w-full max-w-[26rem]" />
-        <div className="max-w-[28rem]">
-          <p className="font-serif font-semibold text-4xl leading-[1.15] text-on-structure break-words">
-            {settings.home_banner_title || t('home.banner_title')}
-          </p>
-          <ul className="flex flex-wrap gap-2 mt-5">
-            {['SAML 2.0', 'OpenID Connect'].map((protocol) => (
-              <li key={protocol} className="font-mono text-xs px-2.5 py-1.5 rounded-badge bg-illustration-soft text-on-structure-soft">{protocol}</li>
-            ))}
-          </ul>
-        </div>
-      </aside>
+      <LoginPanel image={settings.login_image_path} showText={settings.login_image_text !== '0'}
+        title={settings.home_banner_title} className="hidden lg:flex" />
     </div>
   )
 }

@@ -17,8 +17,11 @@ const router = express.Router();
 
 const SENSITIVE_KEYS = new Set(['oidc_client_secret']);
 
+// autoOrient: phones store photos on their side, with a mark that the
+// conversion drops
 async function optimizeImage(buffer) {
   return sharp(buffer)
+    .autoOrient()
     .resize({ width: 1920, height: 1920, fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 82 })
     .toBuffer();
@@ -76,7 +79,7 @@ router.get('/public', async (req, res) => {
       'site_accent_color', 'site_logo_path', 'auth_mode',
       'site_structure_color', 'home_banner_hidden', 'home_banner_title', 'home_banner_text',
       'tile_logo_size',
-      'login_btn_text', 'login_subtitle',
+      'login_btn_text', 'login_subtitle', 'login_image_path', 'login_image_text',
     ];
     const { rows } = await pool.query('SELECT key, value FROM settings WHERE key = ANY($1)', [keys]);
     const result = Object.fromEntries(keys.map((k) => [k, null]));
@@ -166,6 +169,26 @@ router.post('/background', requireAdmin, bgUpload.single('background'), async (r
     await setSetting('site_bg_type', 'image');
     void log(req.session.user, 'settings.background_upload', { path: bgPath, originalSize: req.file.size });
     res.json({ path: bgPath });
+  } catch (err) {
+    serverError(res, err);
+  }
+});
+
+// POST /api/settings/login-image — picture of the sign-in page. Always
+// converted: what cannot be read as a picture is refused.
+router.post('/login-image', requireAdmin, bgUpload.single('image'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Missing file' });
+  let buffer;
+  try {
+    buffer = await optimizeImage(req.file.buffer);
+  } catch {
+    return res.status(400).json({ error: 'This picture cannot be read', code: 'image_unreadable' });
+  }
+  try {
+    const imagePath = await saveUpload(buffer, 'image/webp');
+    await setSetting('login_image_path', imagePath);
+    void log(req.session.user, 'settings.login_image_upload', { path: imagePath, originalSize: req.file.size });
+    res.json({ path: imagePath });
   } catch (err) {
     serverError(res, err);
   }

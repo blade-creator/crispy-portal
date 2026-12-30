@@ -26,7 +26,8 @@ How to install a new version of the portal and act on security alerts (CVE). The
 ## Updating with one command (recommended)
 
 Read the upgrade notes of the new version in [CHANGELOG.md](../CHANGELOG.md),
-then, on the server (or on each node, one at a time):
+then, on the server (or on each node, one at a time; it needs access to the
+Internet, see [Network flows](network.md#to-install-and-update)):
 
 ```bash
 curl -fsSL https://crispyportal.com/install.sh | sudo sh

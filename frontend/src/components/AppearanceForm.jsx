@@ -4,7 +4,8 @@ import { useSettings } from '../App'
 import { useTranslation } from 'react-i18next'
 import FileInput from './FileInput'
 import Banner from './Banner'
-import { LogoMark } from './Logo'
+import LoginPanel from './LoginPanel'
+import Wordmark, { LogoMark } from './Logo'
 import { DESIGN_DEFAULTS, applyBrand, categoryTint, customisation, pageBackground } from '../lib/theme'
 import { monogram } from '../lib/monogram'
 
@@ -41,9 +42,14 @@ function Form() {
     home_banner_text: settings.home_banner_text || '',
     login_btn_text: settings.login_btn_text || '',
     login_subtitle: settings.login_subtitle || '',
+    login_image_path: settings.login_image_path || '',
+    login_image_text: settings.login_image_text !== '0',
   })
   const [logoFile, setLogoFile] = useState(null)
   const [bgFile, setBgFile] = useState(null)
+  // Picture of the sign-in page, chosen but not sent yet: { file, url } (url: to show it)
+  const [loginFile, setLoginFile] = useState(null)
+  useEffect(() => () => { if (loginFile) URL.revokeObjectURL(loginFile.url) }, [loginFile])
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)   // { error, text }
 
@@ -56,6 +62,7 @@ function Form() {
       ...rest,
       tile_logo_size: String(form.tile_logo_size),
       home_banner_hidden: form.home_banner_hidden ? '1' : '0',
+      login_image_text: form.login_image_text ? '1' : '0',
       site_bg_type: type === 'image' ? 'image' : 'color',
       site_bg_color: type === 'color' ? form.site_bg_color || DESIGN_DEFAULTS.background : '',
     }
@@ -81,6 +88,12 @@ function Form() {
         await api.uploadBackground(fd)
         setBgFile(null)
       }
+      if (loginFile) {
+        const fd = new FormData(); fd.append('image', loginFile.file)
+        const { path } = await api.uploadLoginImage(fd)
+        setForm((f) => ({ ...f, login_image_path: path }))
+        setLoginFile(null)
+      }
       await reload()
       setMsg({ text: t('common.saved') })
     } catch (err) {
@@ -91,6 +104,7 @@ function Form() {
   }
 
   const draft = { ...settings, ...values() }
+  const loginImage = loginFile?.url || form.login_image_path
 
   // The whole screen shows the brand colours being edited; leaving restores them
   useEffect(() => {
@@ -198,6 +212,27 @@ function Form() {
         <p className={hint}>{t('appearance.look.login_hint')}</p>
         {text('login_subtitle', t('appearance.login_page.subtitle'), 120, t('login.subtitle_default'))}
         {text('login_btn_text', t('appearance.login_page.btn_text'), 60, t('login.sso_btn_default'))}
+        <div>
+          <p className={labelClass}>{t('appearance.login_page.image')}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            {/* key: a new picker once the picture is sent or removed */}
+            <FileInput key={loginImage} accept="image/*" showName={false}
+              onChange={(e) => { const file = e.target.files[0]; if (file) { setLoginFile({ file, url: URL.createObjectURL(file) }); setMsg(null) } }} />
+            {loginImage && (
+              <button type="button" onClick={() => { setLoginFile(null); set('login_image_path', '') }} className={secondary}>
+                {t('appearance.login_page.remove_image')}
+              </button>
+            )}
+          </div>
+          <p className={`${hint} mt-1.5`}>{t('appearance.login_page.image_hint')}</p>
+        </div>
+        {loginImage && (
+          <label className="flex items-center gap-2 min-h-11 text-sm cursor-pointer">
+            <input type="checkbox" className="accent-navy-800" checked={form.login_image_text} onChange={(e) => set('login_image_text', e.target.checked)} />
+            {t('appearance.login_page.image_text')}
+          </label>
+        )}
+        <LoginPreview draft={draft} image={loginImage} />
       </section>
 
       {msg && <p role="status" className={`text-sm font-medium ${msg.error ? 'text-danger' : 'text-success'}`}>{msg.text}</p>}
@@ -207,6 +242,30 @@ function Form() {
         {loading ? t('common.saving') : t('common.save')}
       </button>
     </form>
+  )
+}
+
+// Reduced view of the sign-in page, with the proportions of a usual screen: the
+// picture is cut as it will be
+function LoginPreview({ draft, image }) {
+  const { t } = useTranslation()
+  return (
+    <div>
+      <p className={labelClass}>{t('appearance.look.preview')}</p>
+      <div className="grid grid-cols-2 w-full aspect-video min-h-72 max-w-3xl rounded-control border border-border overflow-hidden" aria-hidden="true">
+        <div className="flex flex-col bg-cream-50 p-4 sm:p-6 min-w-0">
+          <Wordmark onLight />
+          <div className="flex-1 flex flex-col justify-center py-4">
+            <p className="font-serif font-semibold text-lg text-navy-800">{t('login.welcome')}</p>
+            <p className="text-[11px] text-text-muted mt-1 break-words">{draft.login_subtitle || t('login.subtitle_default')}</p>
+            <p className="mt-3 px-3 py-2 rounded-control bg-amber-400 text-on-accent text-[11px] font-semibold text-center break-words">
+              {draft.login_btn_text || t('login.sso_btn_default')}
+            </p>
+          </div>
+        </div>
+        <LoginPanel preview image={image} showText={draft.login_image_text !== '0'} title={draft.home_banner_title} className="flex min-w-0" />
+      </div>
+    </div>
   )
 }
 

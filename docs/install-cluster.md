@@ -88,6 +88,9 @@ publishes these ports **around** `ufw` and the host's usual rules, so a host
 firewall does not protect them: use `sudo sh ops/install.sh firewall` (see
 [Firewall for the cluster ports](#firewall-for-the-cluster-ports)).
 
+The other flows (users, identity provider, Internet for the updates):
+[Network flows](network.md).
+
 ## Create the configuration
 
 **With one command** (recommended): on node 1, run

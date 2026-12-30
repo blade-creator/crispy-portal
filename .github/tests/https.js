@@ -13,6 +13,7 @@ const https = require('node:https');
 const os = require('node:os');
 const path = require('node:path');
 const { codeAt, base32Decode } = require('../../backend/src/lib/totp');
+const csr = require('./csr');
 
 const [host, email] = process.argv.slice(2);
 const sorted = (list) => [...list].sort((a, b) => a.localeCompare(b));
@@ -176,6 +177,8 @@ async function main() {
   cli('https-redirect', 'off');
   assert.equal((await secure('GET', '/api/tls')).data.port, 8443, 'port kept by the server command');
   expect(await secure('PUT', '/api/tls/options', { redirect: false, hsts: false, port: 443 }), 204, 'port restored');
+
+  await csr({ secure, expect, form, served });
 
   if (process.env.ACME_DIRECTORY) await acme(secure, served);
 

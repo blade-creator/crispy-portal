@@ -37,6 +37,11 @@ sudo sh get-docker.sh
 Docker commands are run with `sudo` (see
 [Commands are run with sudo](README.md#commands-are-run-with-sudo)).
 
+> **Behind a firewall?** The addresses and ports to open are listed in
+> [Network flows](network.md). Ports 2379, 2380, 5432, 8008 and 3000 of the server
+> must not be reachable from the network: see
+> [Ports to keep closed](network.md#ports-to-keep-closed).
+
 ## Installation with one command (recommended)
 
 ```bash

@@ -212,6 +212,10 @@ own design.
   title and text (the title also appears on the sign-in page); subtitle and label
   of the SSO button of the sign-in page. The sign-in page uses the name, logo
   and brand colours above; the page background does not apply to it.
+- **Picture of the sign-in page** (≤ 25 MB): replaces the drawing and fills the
+  right half of the page, which phones do not show. The preview shows it before
+  you save. The title can be hidden, for a picture that already holds text. Like
+  the logo, **anyone who can reach the portal can see it**, without signing in.
 
 Texts left empty are shown in the visitor's language.
 
@@ -256,6 +260,12 @@ See [Backup and restore](backup-restore.md) for the complete strategy.
   (a banner asks for the new ones at each renewal), or the portal creates them
   through your domain host (OVHcloud, Cloudflare, Gandi, IONOS). See
   [HTTPS — Automatic certificate](https.md#automatic-certificate-lets-encrypt-or-another-acme-authority).
+- **Certificate from your internal authority (CSR)**: the portal prepares a
+  request, your authority signs it, you upload the answer. See
+  [HTTPS — Internal authority (CSR)](https.md#with-a-certificate-from-your-internal-authority-csr).
+- **Prepare the renewal**: the same request again, from the certificate in use.
+- **Reminders**: a certificate that nothing renews automatically is announced 30
+  days before it expires (banner, audit log, Syslog).
 - **Back to the self-signed certificate**: removes yours (and stops the automatic
   renewal).
 - **Public HTTPS port**: the port on which browsers reach the portal over HTTPS.
@@ -279,7 +289,8 @@ Over HTTPS you sign in separately from HTTP: the session cookies differ.
 
 **Audit** screen: the last 500 actions (who / what / when). The same
 events are written as JSON to the container's standard output and can be forwarded
-to a **syslog** collector (host, port, UDP/TCP). Loopback, link-local and cloud
+to a **syslog** collector (host, port, UDP/TCP; see
+[Network flows](network.md#from-the-portal-in-daily-use)). Loopback, link-local and cloud
 metadata addresses are refused as a destination.
 
 Recorded actions:
@@ -287,8 +298,9 @@ Recorded actions:
 - tiles opened by users, and creation, change, deletion, bulk change and CSV
   import of tiles;
 - files: upload, download by a user, change of the accepted extensions;
-- categories, settings, logo and background changes;
-- certificate upload and removal, HTTPS options, configuration export and import;
+- categories, settings, logo, background and sign-in picture changes;
+- certificate upload and removal, certificate requests, reminders before a
+  certificate expires, HTTPS options, configuration export and import;
 - automatic certificate: settings, certificate obtained, failures, records to
   create or created through the domain host (details in
   [HTTPS — Renewal](https.md#renewal));

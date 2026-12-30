@@ -5,6 +5,7 @@ import i18n from '../i18n'
 import FileInput from './FileInput'
 import { StatusBanner } from './Status'
 import AcmeForm from './AcmeForm'
+import CsrForm from './CsrForm'
 
 const labelClass = 'field-label'
 
@@ -24,6 +25,7 @@ export default function TlsForm() {
     <div className="space-y-5">
       <Certificate tls={tls} onChange={load} />
       <AcmeForm acme={tls.acme} defaultNames={tls.defaultNames} onChange={load} />
+      <CsrForm request={tls.request} names={tls.requestNames} acmeOn={Boolean(tls.acme?.enabled)} onChange={load} />
       <Upload acmeOn={Boolean(tls.acme?.enabled)} onChange={load} />
       <Options key={`${tls.redirect}-${tls.hsts}-${tls.port}`} tls={tls} onChange={load} />
     </div>
@@ -33,6 +35,7 @@ export default function TlsForm() {
 function Certificate({ tls, onChange }) {
   const { t } = useTranslation()
   const [error, setError] = useState('')
+  const [preparing, setPreparing] = useState(false)   // making a key takes a few seconds
   const cert = tls.certificate
   if (!cert) return <section className="card"><p className="hint">{t('tls.no_cert')}</p></section>
 
@@ -44,6 +47,21 @@ function Certificate({ tls, onChange }) {
       await onChange()
     } catch (e) {
       setError(e.message)
+    }
+  }
+
+  // Same names and organisation as this certificate, new key
+  const renew = async () => {
+    if (tls.request && !window.confirm(t('tls.csr.replace_confirm'))) return
+    setError(''); setPreparing(true)
+    try {
+      await api.renewCsr()
+      await onChange()
+      document.getElementById('csr')?.scrollIntoView({ behavior: 'smooth' })
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setPreparing(false)
     }
   }
 
@@ -62,10 +80,22 @@ function Certificate({ tls, onChange }) {
       {row(t('tls.issuer'), cert.selfSigned ? t('tls.self_signed') : cert.issuer, !cert.selfSigned)}
       {row(t('tls.expires'), date(cert.validTo), false)}
       {cert.source === 'self-signed' && <StatusBanner tone="warning">{t('tls.self_signed_hint')}</StatusBanner>}
+      {tls.expiry && (
+        <StatusBanner tone={tls.expiry.daysLeft < 0 ? 'danger' : 'warning'}>
+          {tls.expiry.daysLeft < 0 ? t('tls.expiry.expired') : t('tls.expiry.soon', { count: tls.expiry.daysLeft })}{' '}{t('tls.expiry.todo')}
+        </StatusBanner>
+      )}
       {cert.source !== 'self-signed' && (
-        <button type="button" onClick={reset} className="btn-secondary">
-          {t('tls.reset_btn')}
-        </button>
+        <div className="flex flex-wrap gap-3">
+          {cert.source === 'uploaded' && (
+            <button type="button" onClick={renew} disabled={preparing} className={tls.expiry && !tls.request ? 'btn-primary' : 'btn-secondary'}>
+              {t(preparing ? 'tls.csr.creating' : 'tls.csr.renew_btn')}
+            </button>
+          )}
+          <button type="button" onClick={reset} className="btn-secondary">
+            {t('tls.reset_btn')}
+          </button>
+        </div>
       )}
       {error && <StatusBanner tone="danger" role="alert">{error}</StatusBanner>}
     </section>

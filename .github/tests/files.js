@@ -175,6 +175,25 @@ async function main() {
   assert.deepEqual((await admin('GET', '/api/files')).data.extensions, ['rdp', 'pdf', 'docx']);
   await refused(upload(admin, 'a.exe', rdp), 400, 'file_type', 'a blocked type stays blocked, even written in the settings');
 
+  // ── Picture of the sign-in page ──────────────────────────────────────────
+  const picture = (content, type) => {
+    const fd = new FormData();
+    fd.append('image', new Blob([content], { type }), 'picture');
+    return fd;
+  };
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="80"><rect width="60" height="80" fill="#c00"/></svg>';
+  assert.equal((await inside('POST', '/api/settings/login-image', { body: picture(svg, 'image/svg+xml') })).status, 403);
+  await refused(admin('POST', '/api/settings/login-image', { body: picture('not a picture', 'image/png') }), 400, 'image_unreadable', 'sign-in page: unreadable picture refused');
+  const shown = await admin('POST', '/api/settings/login-image', { body: picture(svg, 'image/svg+xml') });
+  assert.equal(shown.status, 200);
+  const open = await fetch(`${base}/api/settings/public`).then((res) => res.json());
+  assert.equal(open.login_image_path, shown.data.path);
+  assert.equal((await fetch(base + open.login_image_path)).headers.get('content-type'), 'image/webp');
+  await admin('PUT', '/api/settings', { body: { login_image_path: '', login_image_text: '0' } });
+  assert.deepEqual(await fetch(`${base}/api/settings/public`).then((res) => res.json()).then((s) => [s.login_image_path, s.login_image_text]), ['', '0']);
+  await admin('PUT', '/api/settings', { body: { login_image_text: '1' } });
+  ok('sign-in page: picture converted, shown without signing in, removed');
+
   // ── Public API: reads the tile, never replaces it by a link ───────────────
   assert.equal((await admin('PUT', '/api/api-tokens/enabled', { body: { enabled: true } })).status, 200);
   const { status: tokenStatus, data: made } = await admin('POST', '/api/api-tokens', { body: { name: 'files', scope: 'write', days: 30 } });

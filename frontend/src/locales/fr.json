@@ -138,7 +138,7 @@
     },
     "col": {
       "name": "Nom",
-      "url": "URL",
+      "url": "Adresse ou fichier",
       "category": "Catégorie",
       "groups": "Groupes"
     },
@@ -252,7 +252,7 @@
   },
   "backup": {
     "export_title": "Exporter la configuration",
-    "export_desc": "Vignettes, groupes, apparence et paramètres SSO. Les secrets sont chiffrés avec votre APP_SECRET_KEY. Le certificat et les options HTTPS ne sont pas restaurés par un import.",
+    "export_desc": "Vignettes, groupes, apparence et paramètres SSO. Les secrets sont chiffrés avec votre APP_SECRET_KEY. Le certificat et les options HTTPS ne sont pas restaurés par un import. Les fichiers des vignettes ne sont pas inclus : c’est la sauvegarde de la base (ops/backup.sh) qui les conserve.",
     "export_btn": "Télécharger la config",
     "import_title": "Importer une configuration",
     "import_desc": "Remplace toutes les vignettes et catégories. Les paramètres présents dans le fichier remplacent les paramètres actuels ; ceux qui n’y figurent pas gardent leur valeur actuelle (un fichier ancien ne remet donc pas à zéro les réglages ajoutés depuis). La même APP_SECRET_KEY est nécessaire pour déchiffrer les secrets.",
@@ -265,7 +265,8 @@
       "tiles": "{{count}} vignette(s)",
       "categories": "{{count}} catégorie(s)",
       "images": "{{count}} image(s)"
-    }
+    },
+    "files_missing": "{{count}} fichier(s) à déposer à nouveau : ils ne font pas partie de l’export et ne sont pas dans ce portail. D’ici là, ces vignettes sont cachées aux utilisateurs (écran Vignettes)."
   },
   "tls": {
     "current_cert": "Certificat actuel",
@@ -456,7 +457,10 @@
       "api_enable": "API activée",
       "api_disable": "API désactivée",
       "api_token_create": "Jeton d’API créé",
-      "api_token_delete": "Jeton d’API supprimé"
+      "api_token_delete": "Jeton d’API supprimé",
+      "file_download": "Fichier téléchargé",
+      "file_upload": "Fichier déposé",
+      "file_extensions": "Fichiers acceptés"
     },
     "detail": {
       "bulk_update": "{{count}} vignette(s) — {{fields}}",
@@ -737,6 +741,57 @@
     "try_it": "Pour le tester (l’API doit être activée) :",
     "done": "J’ai copié le jeton"
   },
+  "shell": {
+    "navigation": "Navigation principale",
+    "portal": "Portail",
+    "my_apps": "Mes applications",
+    "role_admin": "Administrateur",
+    "role_user": "Utilisateur",
+    "search": "Rechercher une application",
+    "breadcrumb": "Fil d’Ariane",
+    "open_menu": "Ouvrir le menu",
+    "close_menu": "Fermer le menu",
+    "to_english": "Passer en anglais",
+    "to_french": "Passer en français"
+  },
+  "home": {
+    "banner_title": "Une connexion, toutes vos applications.",
+    "banner_text": "Accédez à vos outils sans retaper vos identifiants. Votre session est partagée, et chaque accès est tracé.",
+    "add_app": "Ajouter une application",
+    "all_apps": "Toutes les applications",
+    "all": "Tous",
+    "filter": "Filtrer par catégorie",
+    "no_result": "Aucune application ne correspond à « {{query}} ».",
+    "empty_category": "Aucune application dans cette catégorie."
+  },
+  "files": {
+    "kind": "Cette vignette",
+    "kind_link": "Ouvre une adresse",
+    "kind_link_hint": "Une application web ou tout autre lien",
+    "kind_file": "Propose un fichier",
+    "kind_file_hint": "Une connexion RDP, un guide en PDF…",
+    "file": "Fichier *",
+    "accepted": "Acceptés : {{list}} — {{max}} au maximum. La liste se règle en bas de l’écran Vignettes.",
+    "sending": "Envoi…",
+    "send_failed": "Le fichier n’a pas pu être envoyé. Vérifiez la connexion, puis réessayez.",
+    "type_refused": "Ce type de fichier n’est pas accepté (.{{ext}}). Un administrateur peut l’ajouter en bas de l’écran Vignettes, sauf pour les programmes et les scripts.",
+    "password_warning": "Ce fichier contient un mot de passe enregistré. Tous ceux qui voient la vignette le recevront. Enregistrez à nouveau la connexion sans mot de passe : chacun saisira le sien.",
+    "large_warning": "Fichier volumineux ({{size}}). Il est recopié sur chaque serveur et dans chaque sauvegarde de nuit : environ {{backups}} d’espace disque pour les 30 sauvegardes conservées. Fichiers déjà sur les vignettes : {{stored}}.",
+    "last_day": "Dernier jour",
+    "no_end": "Sans date de fin",
+    "last_day_hint": "Facultatif, pour un accès temporaire. Après ce jour, la vignette disparaît pour les utilisateurs et son fichier n’est plus téléchargeable. Les administrateurs la voient toujours ici.",
+    "expired": "Terminée le {{date}}",
+    "until": "Jusqu’au {{date}}",
+    "missing": "Fichier absent",
+    "has_password": "Mot de passe enregistré",
+    "download": "Télécharger {{name}}",
+    "unavailable": "Ce fichier n’est plus disponible. Si vous en avez besoin, demandez à un administrateur.",
+    "types_title": "Fichiers proposés sur les vignettes",
+    "types_label": "Extensions acceptées",
+    "types_desc": "Extensions qu’un administrateur peut mettre sur une vignette, séparées par des espaces. Les programmes, les scripts et les pages web (exe, msi, ps1, html…) sont toujours refusés, pour que le portail ne puisse pas servir à les diffuser.",
+    "stored_one": "{{count}} fichier sur les vignettes, {{size}}.",
+    "stored_other": "{{count}} fichiers sur les vignettes, {{size}}."
+  },
   "errors": {
     "account_exists": "Un compte avec cet email existe déjà",
     "last_admin": "Le dernier administrateur local ne peut pas être supprimé",
@@ -767,29 +822,16 @@
     "api_bad_address": "Adresse ou réseau invalide (exemples : 192.0.2.7 ou 192.0.2.0/24).",
     "api_too_many_addresses": "20 adresses ou réseaux au maximum par jeton.",
     "api_too_many_tokens": "50 jetons au maximum : supprimez ceux qui ne servent plus.",
-    "api_bad_lifetime": "Durée de validité invalide."
-  },
-  "shell": {
-    "navigation": "Navigation principale",
-    "portal": "Portail",
-    "my_apps": "Mes applications",
-    "role_admin": "Administrateur",
-    "role_user": "Utilisateur",
-    "search": "Rechercher une application",
-    "breadcrumb": "Fil d’Ariane",
-    "open_menu": "Ouvrir le menu",
-    "close_menu": "Fermer le menu",
-    "to_english": "Passer en anglais",
-    "to_french": "Passer en français"
-  },
-  "home": {
-    "banner_title": "Une connexion, toutes vos applications.",
-    "banner_text": "Accédez à vos outils sans retaper vos identifiants. Votre session est partagée, et chaque accès est tracé.",
-    "add_app": "Ajouter une application",
-    "all_apps": "Toutes les applications",
-    "all": "Tous",
-    "filter": "Filtrer par catégorie",
-    "no_result": "Aucune application ne correspond à « {{query}} ».",
-    "empty_category": "Aucune application dans cette catégorie."
+    "api_bad_lifetime": "Durée de validité invalide.",
+    "file_too_large": "Ce fichier est trop volumineux (100 Mo au maximum)",
+    "file_type": "Ce type de fichier n’est pas accepté",
+    "file_program": "Ce fichier est un programme : il ne peut pas être proposé sur le portail, quelle que soit son extension",
+    "file_empty": "Ce fichier est vide",
+    "file_name": "Le nom de ce fichier n’a pas d’extension",
+    "file_missing": "Choisissez un fichier, ou envoyez-le à nouveau",
+    "file_ext_blocked": "Toujours refusés : {{values}}",
+    "file_ext_invalid": "Ce n’est pas une extension : {{values}}",
+    "file_ext_count": "Saisissez entre 1 et 50 extensions",
+    "unknown": "La demande a échoué"
   }
 }

@@ -16,17 +16,39 @@ async function request(method, path, body, isText = false) {
     opts.body = body
   }
   const res = await fetch(BASE + path, opts)
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }))
-    // The admin right must be confirmed (one hour after the SSO sign-in): the
-    // reloaded admin screen sends the administrator through SSO again
-    if (err.code === 'admin_recheck') window.location.reload()
-    // Errors with a code have a translation
-    if (err.code && i18n.exists(`errors.${err.code}`)) throw new Error(i18n.t(`errors.${err.code}`))
-    throw new Error(err.error || res.statusText)
-  }
+  if (!res.ok) throw failure(await res.json().catch(() => ({ error: res.statusText })))
   if (res.status === 204) return null
   return res.json()
+}
+
+// The body of a refusal → an error to show
+function failure(err) {
+  // The admin right must be confirmed (one hour after the SSO sign-in): the
+  // reloaded admin screen sends the administrator through SSO again
+  if (err.code === 'admin_recheck') window.location.reload()
+  // Errors with a code have a translation
+  if (err.code && i18n.exists(`errors.${err.code}`)) return new Error(i18n.t(`errors.${err.code}`, { values: err.values }))
+  return new Error(typeof err.error === 'string' && err.error ? err.error : i18n.t('errors.unknown'))
+}
+
+// XMLHttpRequest: fetch cannot tell how much has been sent
+function uploadFile(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', '/api/files')
+    xhr.setRequestHeader('X-Requested-With', 'crispy-portal')
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name))
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total) }
+    xhr.onerror = () => reject(new Error(i18n.t('files.send_failed')))
+    xhr.onload = () => {
+      let body = {}
+      try { body = JSON.parse(xhr.responseText) } catch { /* a proxy's own error page */ }
+      if (xhr.status === 201) resolve(body)
+      else reject(failure(body))
+    }
+    xhr.send(file)
+  })
 }
 
 export const api = {
@@ -48,6 +70,9 @@ export const api = {
     keepalive: true,
     headers: { 'X-Requested-With': 'crispy-portal' },
   }).catch(() => {}),
+  getFiles: () => request('GET', '/api/files'),
+  setFileExtensions: (extensions) => request('PUT', '/api/files/extensions', { extensions }),
+  uploadFile,
   uploadAppLogo: (fd) => request('POST', '/api/apps/upload-logo', fd),
   bulkUpdateApps: (payload) => request('PUT', '/api/apps/bulk', payload),
   importAppsCsv: (fd) => request('POST', '/api/apps/import-csv', fd),

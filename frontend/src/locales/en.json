@@ -138,7 +138,7 @@
     },
     "col": {
       "name": "Name",
-      "url": "URL",
+      "url": "Address or file",
       "category": "Category",
       "groups": "Groups"
     },
@@ -252,7 +252,7 @@
   },
   "backup": {
     "export_title": "Export configuration",
-    "export_desc": "Tiles, groups, appearance and SSO settings. Secrets are encrypted with your APP_SECRET_KEY. The HTTPS certificate and options are not restored by an import.",
+    "export_desc": "Tiles, groups, appearance and SSO settings. Secrets are encrypted with your APP_SECRET_KEY. The HTTPS certificate and options are not restored by an import. The files of the tiles are not included: the database backup (ops/backup.sh) saves them.",
     "export_btn": "Download config",
     "import_title": "Import a configuration",
     "import_desc": "Replaces all tiles and categories. Settings found in the file replace the current ones; settings missing from it keep their current value (an older file does not reset the options added since). The same APP_SECRET_KEY is required to decrypt secrets.",
@@ -265,7 +265,8 @@
       "tiles": "{{count}} tile(s)",
       "categories": "{{count}} category(ies)",
       "images": "{{count}} image(s)"
-    }
+    },
+    "files_missing": "{{count}} file(s) to upload again: they are not part of the export, and are not in this portal. Until then these tiles are hidden from users (Tiles screen)."
   },
   "tls": {
     "current_cert": "Current certificate",
@@ -456,7 +457,10 @@
       "api_enable": "API switched on",
       "api_disable": "API switched off",
       "api_token_create": "API token created",
-      "api_token_delete": "API token deleted"
+      "api_token_delete": "API token deleted",
+      "file_download": "File downloaded",
+      "file_upload": "File uploaded",
+      "file_extensions": "Accepted files"
     },
     "detail": {
       "bulk_update": "{{count}} tile(s) — {{fields}}",
@@ -737,6 +741,57 @@
     "try_it": "To test it (the API must be on):",
     "done": "I have copied the token"
   },
+  "shell": {
+    "navigation": "Main navigation",
+    "portal": "Portal",
+    "my_apps": "My applications",
+    "role_admin": "Administrator",
+    "role_user": "User",
+    "search": "Search an application",
+    "breadcrumb": "Breadcrumb",
+    "open_menu": "Open the menu",
+    "close_menu": "Close the menu",
+    "to_english": "Switch to English",
+    "to_french": "Switch to French"
+  },
+  "home": {
+    "banner_title": "One sign-in, all your applications.",
+    "banner_text": "Open your tools without typing your credentials again. Your session is shared, and every access is recorded.",
+    "add_app": "Add an application",
+    "all_apps": "All applications",
+    "all": "All",
+    "filter": "Filter by category",
+    "no_result": "No application matches “{{query}}”.",
+    "empty_category": "No application in this category."
+  },
+  "files": {
+    "kind": "This tile",
+    "kind_link": "Opens an address",
+    "kind_link_hint": "A web application or any other link",
+    "kind_file": "Gives a file",
+    "kind_file_hint": "An RDP connection, a guide in PDF…",
+    "file": "File *",
+    "accepted": "Accepted: {{list}} — {{max}} at most. The list is at the bottom of the Tiles screen.",
+    "sending": "Sending…",
+    "send_failed": "The file could not be sent. Check the connection, then try again.",
+    "type_refused": "This type of file is not accepted (.{{ext}}). An administrator can add it at the bottom of the Tiles screen, except for programs and scripts.",
+    "password_warning": "This file contains a saved password. Everyone who sees the tile will receive it. Save the connection again without a password: each user then types their own.",
+    "large_warning": "Large file ({{size}}). It is copied to every server and into every nightly backup: about {{backups}} of disk space for the 30 backups kept. Files already on the tiles: {{stored}}.",
+    "last_day": "Last day",
+    "no_end": "No end date",
+    "last_day_hint": "Optional, for a temporary access. After this day the tile disappears for users and its file can no longer be downloaded. Administrators still see it here.",
+    "expired": "Ended on {{date}}",
+    "until": "Until {{date}}",
+    "missing": "File missing",
+    "has_password": "Saved password",
+    "download": "Download {{name}}",
+    "unavailable": "This file is no longer available. If you need it, ask an administrator.",
+    "types_title": "Files offered on the tiles",
+    "types_label": "Accepted extensions",
+    "types_desc": "Extensions an administrator may put on a tile, separated by spaces. Programs, scripts and web pages (exe, msi, ps1, html…) are always refused, so that the portal cannot be used to spread them.",
+    "stored_one": "{{count}} file on the tiles, {{size}}.",
+    "stored_other": "{{count}} files on the tiles, {{size}}."
+  },
   "errors": {
     "account_exists": "An account with this email already exists",
     "last_admin": "The last local administrator cannot be deleted",
@@ -767,29 +822,16 @@
     "api_bad_address": "Invalid address or network (e.g. 192.0.2.7 or 192.0.2.0/24).",
     "api_too_many_addresses": "At most 20 addresses or networks per token.",
     "api_too_many_tokens": "At most 50 tokens: delete the ones no longer used.",
-    "api_bad_lifetime": "Invalid lifetime."
-  },
-  "shell": {
-    "navigation": "Main navigation",
-    "portal": "Portal",
-    "my_apps": "My applications",
-    "role_admin": "Administrator",
-    "role_user": "User",
-    "search": "Search an application",
-    "breadcrumb": "Breadcrumb",
-    "open_menu": "Open the menu",
-    "close_menu": "Close the menu",
-    "to_english": "Switch to English",
-    "to_french": "Switch to French"
-  },
-  "home": {
-    "banner_title": "One sign-in, all your applications.",
-    "banner_text": "Open your tools without typing your credentials again. Your session is shared, and every access is recorded.",
-    "add_app": "Add an application",
-    "all_apps": "All applications",
-    "all": "All",
-    "filter": "Filter by category",
-    "no_result": "No application matches “{{query}}”.",
-    "empty_category": "No application in this category."
+    "api_bad_lifetime": "Invalid lifetime.",
+    "file_too_large": "This file is too large (100 MB at most)",
+    "file_type": "This type of file is not accepted",
+    "file_program": "This file is a program: it cannot be offered on the portal, whatever its extension",
+    "file_empty": "This file is empty",
+    "file_name": "The name of this file has no extension",
+    "file_missing": "Choose a file, or send it again",
+    "file_ext_blocked": "Always refused: {{values}}",
+    "file_ext_invalid": "Not an extension: {{values}}",
+    "file_ext_count": "Enter between 1 and 50 extensions",
+    "unknown": "The request failed"
   }
 }

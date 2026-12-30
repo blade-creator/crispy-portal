@@ -5,10 +5,11 @@ const { z } = require('zod');
 const { pool, withTransaction } = require('../db');
 const { requireAuth, requireAdmin } = require('../auth/middleware');
 const { log } = require('../lib/audit');
-const { serverError } = require('../lib/errors');
+const { serverError, UserError } = require('../lib/errors');
 const { logoUpload, saveUpload } = require('../lib/upload');
 const { safeLink } = require('../lib/links');
-const { canSee, visibleApp } = require('../lib/visibility');
+const { AVAILABLE, canSee, visibleApp } = require('../lib/visibility');
+const files = require('../lib/files');
 const multer = require('multer');
 const { limit } = require('../lib/rate-limit-pg-store');
 
@@ -16,9 +17,18 @@ const router = express.Router();
 
 const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024 } });
 
+const linkUrl = z.string().url().refine(safeLink, 'This address type is not allowed');
+
+// kind 'link': opens url. kind 'file': gives a file to download, url is empty.
+// file_id: a file just uploaded (POST /api/files) to put on the tile.
+// expires_at: users no longer see the tile after it; left out: unchanged.
 const AppSchema = z.object({
   name: z.string().min(1).max(100),
-  url: z.string().url().refine(safeLink, 'This address type is not allowed'),
+  kind: z.enum(['link', 'file']).optional().default('link'),
+  url: z.string().optional().default(''),
+  file_id: z.string().regex(/^[0-9a-f]{32}$/).optional(),
+  expires_at: z.preprocess((v) => (v === '' || v === 'null' ? null : v),
+    z.iso.datetime({ offset: true }).nullable().optional()),
   description: z.string().max(300).optional().default(''),
   logo_url: z.string().max(500).optional().default(''),
   open_new_tab: z.coerce.number().int().min(0).max(1).optional().default(1),
@@ -27,13 +37,26 @@ const AppSchema = z.object({
   category_id: z.preprocess((v) => (v === '' || v === 'null' || v === undefined ? null : v),
     z.coerce.number().int().positive().nullable()).default(null),
   groups: z.array(z.string()).optional().default([]),
-});
+}).superRefine((app, ctx) => {
+  if (app.kind !== 'link') return;
+  const url = linkUrl.safeParse(app.url);
+  if (!url.success) ctx.addIssue({ code: 'custom', path: ['url'], message: url.error.issues[0].message });
+}).transform((app) => (app.kind === 'file' ? { ...app, url: '' } : app));
 
 // GET /api/apps — filtered by user groups (server-side)
 router.get('/', requireAuth, async (req, res) => {
   try {
     const user = req.session.user;
-    const { rows: apps } = await pool.query('SELECT * FROM apps ORDER BY sort_order ASC, id ASC');
+    const { rows } = await pool.query(
+      `SELECT a.*, f.name AS file_name, f.size::float8 AS file_size, f.has_password, ${AVAILABLE} AS available,
+              a.expires_at IS NOT NULL AND a.expires_at <= now() AS expired
+       FROM apps a LEFT JOIN app_files f ON f.app_id = a.id ORDER BY a.sort_order ASC, a.id ASC`);
+    // has_password (a password saved in the file): only administrators are told
+    const apps = rows.map(({ file_name, file_size, has_password, ...app }) => ({
+      ...app,
+      file: file_name === null ? null
+        : { name: file_name, size: file_size, ...(user.isAdmin ? { has_password } : {}) },
+    }));
     const { rows: visRows } = await pool.query('SELECT app_id, group_name FROM app_visibility');
 
     const rulesByApp = new Map();
@@ -45,7 +68,7 @@ router.get('/', requireAuth, async (req, res) => {
 
     if (user.isAdmin) return res.json(withVis);
 
-    const visible = withVis.filter((app) => canSee(user, app.groups));
+    const visible = withVis.filter((app) => app.available && canSee(user, app.groups));
     res.json(visible);
   } catch (err) {
     serverError(res, err);
@@ -58,20 +81,27 @@ router.post('/', requireAdmin, logoUpload.single('logo'), async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: parsed.error.format() });
 
   try {
-    const { groups, ...data } = parsed.data;
+    const { groups, file_id: fileId, ...data } = parsed.data;
+    if (data.kind === 'file' && !fileId) throw new UserError('Choose a file', 400, 'file_missing');
     if (req.file) data.logo_url = await saveUpload(req.file.buffer, req.file.mimetype);
 
-    const { rows } = await pool.query(
-      `INSERT INTO apps (name, url, description, logo_url, open_new_tab, sort_order, category_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-      [data.name, data.url, data.description, data.logo_url, data.open_new_tab, data.sort_order, data.category_id ?? null]
-    );
-    const appId = rows[0].id;
-    await setGroups(appId, groups);
+    // One transaction: a tile must never exist, even briefly, without its
+    // groups (it would be visible to everyone) or without its file
+    const appId = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `INSERT INTO apps (name, url, description, logo_url, open_new_tab, sort_order, category_id, kind, expires_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+        [data.name, data.url, data.description, data.logo_url, data.open_new_tab, data.sort_order, data.category_id ?? null,
+          data.kind, data.expires_at ?? null]
+      );
+      await setGroups(rows[0].id, groups, client);
+      if (data.kind === 'file') await files.attach(client, fileId, rows[0].id);
+      return rows[0].id;
+    });
     void log(req.session.user, 'app.create', { appId, name: data.name });
     res.status(201).json({ id: appId, ...data, groups });
   } catch (err) {
-    serverError(res, err);
+    failed(res, err);
   }
 });
 
@@ -257,22 +287,29 @@ router.put('/:id', requireAdmin, logoUpload.single('logo'), async (req, res) => 
     const { rows: ex } = await pool.query('SELECT * FROM apps WHERE id = $1', [id]);
     if (!ex.length) return res.status(404).json({ error: 'Not found' });
 
-    const parsed = AppSchema.safeParse({ ...req.body, groups: parseGroups(req.body.groups) });
+    // A tile keeps its kind: a link never becomes a file, nor the reverse
+    const parsed = AppSchema.safeParse({ ...req.body, kind: ex[0].kind, groups: parseGroups(req.body.groups) });
     if (!parsed.success) return res.status(400).json({ error: parsed.error.format() });
 
-    const { groups, ...data } = parsed.data;
+    const { groups, file_id: fileId, ...data } = parsed.data;
+    if (data.expires_at === undefined) data.expires_at = ex[0].expires_at;
     if (req.file) data.logo_url = await saveUpload(req.file.buffer, req.file.mimetype);
 
-    await pool.query(
-      `UPDATE apps SET name=$1, url=$2, description=$3, logo_url=$4,
-       open_new_tab=$5, sort_order=$6, category_id=$7 WHERE id=$8`,
-      [data.name, data.url, data.description, data.logo_url, data.open_new_tab, data.sort_order, data.category_id ?? null, id]
-    );
-    await setGroups(id, groups);
-    void log(req.session.user, 'app.update', { appId: id, name: data.name });
+    await withTransaction(async (client) => {
+      await client.query(
+        `UPDATE apps SET name=$1, url=$2, description=$3, logo_url=$4,
+         open_new_tab=$5, sort_order=$6, category_id=$7, expires_at=$8 WHERE id=$9`,
+        [data.name, data.url, data.description, data.logo_url, data.open_new_tab, data.sort_order, data.category_id ?? null,
+          data.expires_at, id]
+      );
+      await setGroups(id, groups, client);
+      // Left out: the tile keeps its file
+      if (data.kind === 'file' && fileId) await files.attach(client, fileId, id);
+    });
+    void log(req.session.user, 'app.update', { appId: id, name: data.name, ...(fileId ? { newFile: true } : {}) });
     res.json({ id, ...data, groups });
   } catch (err) {
-    serverError(res, err);
+    failed(res, err);
   }
 });
 
@@ -290,10 +327,15 @@ router.delete('/:id', requireAdmin, async (req, res) => {
   }
 });
 
-async function setGroups(appId, groups) {
-  await pool.query('DELETE FROM app_visibility WHERE app_id = $1', [appId]);
+function failed(res, err) {
+  if (err instanceof UserError) return res.status(err.status).json({ error: err.message, code: err.code });
+  serverError(res, err);
+}
+
+async function setGroups(appId, groups, db = pool) {
+  await db.query('DELETE FROM app_visibility WHERE app_id = $1', [appId]);
   for (const g of groups) {
-    await pool.query('INSERT INTO app_visibility (app_id, group_name) VALUES ($1, $2)', [appId, g]);
+    await db.query('INSERT INTO app_visibility (app_id, group_name) VALUES ($1, $2)', [appId, g]);
   }
 }
 

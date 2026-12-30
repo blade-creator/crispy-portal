@@ -16,6 +16,7 @@ menu (route `/admin`).
   - [SAML 2.0](#saml-20)
   - [Admin groups](#admin-groups)
 - [Tiles](#tiles)
+  - [File tiles](#file-tiles)
 - [Categories](#categories)
 - [Appearance](#appearance)
 - [Backup](#backup)
@@ -135,14 +136,18 @@ link-local and cloud metadata addresses. Private network addresses are allowed.
 
 **Tiles** screen.
 
-- **Add / edit**: name, URL, description, logo (URL **or** uploaded file ≤ 5 MB),
+- **Add**: a tile **opens an address** or **gives a file** (see [File tiles](#file-tiles)).
+- **Edit**: name, URL or file, description, logo (URL **or** uploaded file ≤ 5 MB),
   open in a new tab, category (optional).
 - **Visibility by group**: with no group assigned → visible to **all**
   authenticated users. With one or more groups → visible to their members only.
   Filtering is done **on the server**: a forbidden tile never appears in the
   network response.
+- **Last day** (optional): for a temporary access. After that day, users no longer
+  see the tile. Administrators still see it in this screen, marked as ended, and
+  can change the date.
 - **Reordering**: the ↑ and ↓ arrows (the order is saved).
-- **Finding tiles**: filters by name, URL and category; click a column title to
+- **Finding tiles**: filters by name, address or file, and category; click a column title to
   sort the list.
 - **Bulk actions**: tick several tiles to change their category, groups (replace,
   add or remove) or logo, or to delete them.
@@ -152,6 +157,34 @@ link-local and cloud metadata addresses. Private network addresses are allowed.
   ones. Rejected lines are listed with the reason.
 
 Administrators see **all** tiles, regardless of group rules.
+
+### File tiles
+
+A tile can give a file to download instead of opening an address: an RDP
+connection for a team, a guide in PDF for everyone. Choose **Gives a file**,
+then the file (100 MB at most), the groups and, if needed, the last day.
+
+- **Who can download**: the members of the groups of the tile, and
+  administrators. The server checks it at every download, so a copied address is
+  useless to anyone else. **With no group, everyone who signs in can download the
+  file.**
+- **Replace a file**: edit the tile and choose another file. The old one is
+  deleted. Deleting the tile deletes its file.
+- **Accepted files**: the list of extensions is at the bottom of the **Tiles**
+  screen (at first: `rdp`, `ica`, `jnlp`, `vnc`, `remmina`, `pdf`). Programs,
+  scripts, disk images, web pages and Office files with macros are always
+  refused, even renamed for the most common programs. The portal does **not** scan
+  files for viruses, and does not look inside archives: allow `zip` only if you
+  need it.
+- **Saved password**: the portal warns you when a connection file (`rdp`, `ica`,
+  `vnc`, `remmina`) contains one. Everyone who sees the tile would receive it:
+  save the connection again without it.
+- **Large files**: a file is copied to every server of a cluster and into every
+  nightly backup. 30 backups are kept, so 100 MB takes about 3.4 GB of disk
+  space. Above 10 MB, the portal shows this figure.
+- **Storage**: encrypted in the database with `APP_SECRET_KEY`. If this key is
+  lost, the files cannot be read any more: upload them again.
+- **CSV import** creates link tiles only.
 
 ---
 
@@ -194,6 +227,10 @@ its initial colour gets one of the portal's own tints.
 - **Export**: downloads the encrypted configuration (`.json.enc`).
 - **Import**: replaces the whole current configuration. The same `APP_SECRET_KEY`
   is required to decrypt the SSO secrets. The users' favorites are cleared.
+- **Files of the tiles**: the export contains the tiles, not their files. On the
+  same portal, an import puts the files back on their tiles. On another portal,
+  the file tiles are created without their file, hidden from users, until you
+  upload it again.
 
 The export also carries the Syslog destination, the audit log retention and the
 lock policy of the local accounts. It contains neither the local accounts nor
@@ -249,6 +286,7 @@ Recorded actions:
 
 - tiles opened by users, and creation, change, deletion, bulk change and CSV
   import of tiles;
+- files: upload, download by a user, change of the accepted extensions;
 - categories, settings, logo and background changes;
 - certificate upload and removal, HTTPS options, configuration export and import;
 - automatic certificate: settings, certificate obtained, failures, records to

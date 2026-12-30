@@ -12,6 +12,33 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
+## 1.16.0 — unreleased
+
+**File tiles.** Usual update; the database gets two new tables. Asked in
+[#45](https://github.com/blade-creator/crispy-portal/issues/45).
+
+### Added
+- **A tile can give a file to download**: an RDP, Citrix or VNC connection, a
+  guide in PDF… It uses the same groups, categories, search and favorites as the
+  other tiles. 100 MB at most per file.
+  - The rights are checked at every download: a copied address is useless to
+    someone outside the groups. The files are encrypted in the database, never
+    opened inside the portal's pages, and each download is in the audit log.
+  - Administrators choose the accepted extensions (bottom of the **Tiles**
+    screen). Programs, scripts and web pages are always refused.
+  - The portal warns the administrator when a connection file contains a saved
+    password, and when a large file weighs on the backups.
+- **End date of a tile**, for a temporary access: after that day, users no
+  longer see the tile nor get its file. Works for links too.
+- API: `kind`, `file` and `expires_at` on applications. `expires_at` can be
+  written; the file itself is uploaded in the interface.
+
+### Good to know
+- The configuration export does not contain the files; the database backup
+  (`ops/backup.sh`) does.
+- Going back to an older version: it does not know the end dates (the tiles
+  concerned are visible again) nor the files (their tiles open nothing).
+
 ## 1.15.4 — 2026-12-23
 
 **Two hardenings found by the security checks.** Usual update, no database change.

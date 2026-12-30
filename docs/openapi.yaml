@@ -148,6 +148,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/FileTile" }
         "429": { $ref: "#/components/responses/TooMany" }
     patch:
       tags: [Applications]
@@ -171,6 +172,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/FileTile" }
         "429": { $ref: "#/components/responses/TooMany" }
     delete:
       tags: [Applications]
@@ -398,6 +400,20 @@ components:
           items: { type: string }
           example: [staff]
         created_at: { type: string, format: date-time }
+        kind:
+          type: string
+          enum: [link, file]
+          description: "link: opens url. file: gives a file to download, url is empty"
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+          description: Users no longer see the tile after this date; null for no end
+        file:
+          type: [object, "null"]
+          description: File given by a tile of kind "file" (uploaded in the interface)
+          properties:
+            name: { type: string, example: server.rdp }
+            size: { type: integer, description: In bytes, example: 2048 }
 
     AppFields:
       type: object
@@ -429,6 +445,12 @@ components:
           default: []
           description: Group names (1 to 200 characters); duplicates are dropped; empty for everyone
           items: { type: string, minLength: 1, maxLength: 200 }
+        expires_at:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            Users no longer see the tile after this date; null for no end. Left
+            out of a PUT, the current date is kept.
 
     AppCreate:
       allOf:
@@ -475,6 +497,11 @@ components:
                  invalid_body, invalid_json, invalid_query, invalid_file, too_large, not_found]
 
   responses:
+    FileTile:
+      description: PUT, or a change of url, on a tile that gives a file (code file_tile)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
     BadRequest:
       description: Invalid request (invalid_body, invalid_json, invalid_query, invalid_file)
       content:

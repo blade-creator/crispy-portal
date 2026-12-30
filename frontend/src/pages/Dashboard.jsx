@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import Shell from '../components/Shell'
 import Banner from '../components/Banner'
 import AppCard from '../components/AppCard'
+import { StatusBanner } from '../components/Status'
 import { categoryTint, customisation, pageBackground } from '../lib/theme'
 
 const normalise = (text) => (text || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
@@ -18,9 +19,12 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [activeCat, setActiveCat] = useState(null)
   const [query, setQuery] = useState('')
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const favoritesView = params.get('view') === 'favorites'
   const { settings } = useSettings()
+  // The server sends here a click on a file that is no longer offered
+  const [fileGone] = useState(params.get('file') === 'unavailable')
+  useEffect(() => { if (fileGone) setParams({}, { replace: true }) }, [fileGone, setParams])
 
   useEffect(() => {
     Promise.all([
@@ -28,7 +32,8 @@ export default function Dashboard() {
       api.getCategories(),
       api.getFavorites(),
     ]).then(([appList, catList, favIds]) => {
-      setApps(appList)
+      // Administrators receive every tile; here they see the portal as it is
+      setApps(appList.filter((a) => !a.expired && (a.kind !== 'file' || a.file)))
       setCategories(catList)
       setFavorites(new Set(favIds))
     }).catch(console.error).finally(() => setLoading(false))
@@ -64,7 +69,7 @@ export default function Dashboard() {
 
   const search = normalise(query.trim())
   const found = search
-    ? ordered.filter((a) => normalise(`${a.name} ${a.description} ${looks.get(categoryOf(a)).name}`).includes(search))
+    ? ordered.filter((a) => normalise(`${a.name} ${a.description} ${a.file?.name || ''} ${looks.get(categoryOf(a)).name}`).includes(search))
     : ordered
   const favoriteApps = found.filter((a) => favorites.has(a.id))
   const listed = activeCat === null ? found : found.filter((a) => categoryOf(a) === activeCat)
@@ -92,6 +97,7 @@ export default function Dashboard() {
       search={{ value: query, onChange: (value) => { setQuery(value); setActiveCat(null) } }}
       background={background.style}
     >
+      {fileGone && <StatusBanner tone="warning" role="alert" className="mb-6">{t('files.unavailable')}</StatusBanner>}
       {!favoritesView && !search && settings.home_banner_hidden !== '1' && <Banner />}
 
       {loading ? (

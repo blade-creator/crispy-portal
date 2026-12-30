@@ -11,5 +11,5 @@ export function formatSize(bytes, language = 'en') {
   let i = 0
   while (value >= 1024 && i < units.length - 1) { value /= 1024; i++ }
   const digits = i === 0 || value >= 100 ? 0 : 1
-  return `${value.toLocaleString(language, { maximumFractionDigits: digits })} ${units[i]}`
+  return `${value.toLocaleString(language, { maximumFractionDigits: digits })}\u00A0${units[i]}`
 }

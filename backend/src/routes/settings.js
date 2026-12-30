@@ -54,9 +54,10 @@ router.put('/', requireAdmin, async (req, res) => {
 
   try {
     for (const [key, value] of Object.entries(parsed.data)) {
-      // HTTPS options and the audit retention have their own checks
-      // (routes/tls.js, routes/audit.js)
-      if (value === null || value === '••••••••' || key.startsWith('tls_') || key === 'audit_retention_days') continue;
+      // HTTPS options, the audit retention and the accepted file types have
+      // their own checks (routes/tls.js, routes/audit.js, routes/files.js)
+      if (value === null || value === '••••••••' || key.startsWith('tls_')
+        || key === 'audit_retention_days' || key === 'file_extensions') continue;
       const toStore = SENSITIVE_KEYS.has(key) && value ? encrypt(value) : value;
       await setSetting(key, toStore);
     }

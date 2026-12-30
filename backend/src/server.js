@@ -15,6 +15,7 @@ const { limit } = require('./lib/rate-limit-pg-store');
 const https = require('./lib/https');
 const acme = require('./lib/acme');
 const auditRetention = require('./lib/audit-retention');
+const files = require('./lib/files');
 const { log: auditLog } = require('./lib/audit');
 const { serverError } = require('./lib/errors');
 const { checkLocalSession, checkSsoAdmin } = require('./auth/middleware');
@@ -131,6 +132,7 @@ app.get('/readyz', async (_req, res) => {
 // ── API routes ────────────────────────────────────────────────────────────────
 app.use('/auth', require('./routes/auth'));
 app.use('/api/apps', require('./routes/apps'));
+app.use('/api/files', require('./routes/files'));
 app.use('/api/categories', require('./routes/categories'));
 app.use('/api/favorites', require('./routes/favorites'));
 app.use('/api/settings', require('./routes/settings'));
@@ -176,9 +178,14 @@ async function boot() {
   https.startSync();
   acme.startRenewal();
   auditRetention.startPurge(auditLog);
+  files.startPurge();
 
-  app.listen(PORT, () =>
+  const server = app.listen(PORT, () =>
     console.log(JSON.stringify({ ts: new Date().toISOString(), event: 'start', mode: 'http', port: PORT })));
+  // Time to receive a whole request: a 100 MB file (lib/files.js) over a slow
+  // connection or to a slow disk needs more than Node's 5 minutes. Silent
+  // connections are cut by HAProxy after a minute.
+  server.requestTimeout = 15 * 60_000;
 }
 
 boot().catch((err) => { console.error(err); process.exit(1); });

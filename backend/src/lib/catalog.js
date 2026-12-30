@@ -6,7 +6,11 @@
 //
 // The shape returned for an application:
 //   { id, name, url, description, logo_url, open_new_tab (boolean),
-//     sort_order, category_id, groups: [..], created_at }
+//     sort_order, category_id, groups: [..], created_at, kind, expires_at,
+//     file: { name, size } or null }
+// kind 'file' (a tile that gives a file to download): the API reads and
+// changes the tile, not its file, which only the interface uploads. Such a
+// tile has no address: a url in PATCH, and PUT, are refused.
 // and for a category: { id, name, color, sort_order, app_count }.
 //
 // Schemas: the *Fields objects list every field with its rule; full() makes
@@ -38,8 +42,10 @@ const AppFields = {
   category_id: z.number().int().positive().nullable(),
   // Groups that see the tile; empty: everyone
   groups: z.array(groupName).max(100).transform((list) => [...new Set(list)]),
+  // Users no longer see the tile after this date; null: no end
+  expires_at: z.iso.datetime({ offset: true }).nullable(),
 };
-const APP_DEFAULTS = { description: '', logo_url: '', open_new_tab: true, sort_order: 0, category_id: null, groups: [] };
+const APP_DEFAULTS = { description: '', logo_url: '', open_new_tab: true, sort_order: 0, category_id: null, groups: [], expires_at: null };
 
 const CategoryFields = {
   name: z.string().trim().min(1).max(60),
@@ -69,7 +75,8 @@ function check(schema, body) {
 // ── Applications ─────────────────────────────────────────────────────────────
 
 const APP_SELECT = `SELECT a.id::int AS id, a.name, a.url, a.description, a.logo_url, a.open_new_tab = 1 AS open_new_tab,
-  a.sort_order, a.category_id::int AS category_id, a.created_at,
+  a.sort_order, a.category_id::int AS category_id, a.created_at, a.kind, a.expires_at,
+  (SELECT json_build_object('name', f.name, 'size', f.size) FROM app_files f WHERE f.app_id = a.id) AS file,
   COALESCE(array_agg(v.group_name ORDER BY v.group_name) FILTER (WHERE v.group_name IS NOT NULL), '{}') AS groups
   FROM apps a LEFT JOIN app_visibility v ON v.app_id = a.id`;
 
@@ -98,16 +105,17 @@ async function checkReferences(db, app) {
 }
 
 async function writeApp(db, id, app) {
-  const values = [app.name, app.url, app.description, app.logo_url, app.open_new_tab ? 1 : 0, app.sort_order, app.category_id];
+  const values = [app.name, app.url, app.description, app.logo_url, app.open_new_tab ? 1 : 0, app.sort_order, app.category_id,
+    app.expires_at];
   if (id === null) {
     const { rows } = await db.query(
-      `INSERT INTO apps (name, url, description, logo_url, open_new_tab, sort_order, category_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, values);
+      `INSERT INTO apps (name, url, description, logo_url, open_new_tab, sort_order, category_id, expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, values);
     id = rows[0].id;
   } else {
     await db.query(
-      `UPDATE apps SET name=$1, url=$2, description=$3, logo_url=$4, open_new_tab=$5, sort_order=$6, category_id=$7
-       WHERE id=$8`, [...values, id]);
+      `UPDATE apps SET name=$1, url=$2, description=$3, logo_url=$4, open_new_tab=$5, sort_order=$6, category_id=$7, expires_at=$8
+       WHERE id=$9`, [...values, id]);
     await db.query('DELETE FROM app_visibility WHERE app_id = $1', [id]);
   }
   if (app.groups.length) {
@@ -125,14 +133,19 @@ async function createApp(body) {
 }
 
 // PUT replaces (missing fields take their default value), PATCH changes only
-// the fields given
+// the fields given. Exception: a PUT without expires_at keeps the end date. A
+// script written before 1.16.0 does not know this field, and must not reopen
+// for good a temporary access.
 async function updateApp(id, body, { replace }) {
   const changes = check(replace ? AppCreate : AppPatch, body);
   return withTransaction(async (db) => {
     const { rows } = await db.query('SELECT id FROM apps WHERE id = $1 FOR UPDATE', [id]);
     if (!rows.length) throw new UserError('Application not found', 404, 'not_found');
     const current = await getApp(id, db);
-    const app = replace ? { ...APP_DEFAULTS, ...changes } : { ...current, ...changes };
+    if (current.kind === 'file' && (replace || 'url' in changes)) {
+      throw new UserError('This tile gives a file: change it with PATCH, without url', 409, 'file_tile');
+    }
+    const app = replace ? { ...APP_DEFAULTS, expires_at: current.expires_at, ...changes } : { ...current, ...changes };
     await checkReferences(db, app);
     return writeApp(db, id, app);
   });

@@ -1,6 +1,6 @@
 'use strict';
 
-const { createCipheriv, createDecipheriv, randomBytes } = require('node:crypto');
+const { createCipheriv, createDecipheriv, hkdfSync, randomBytes } = require('node:crypto');
 
 const ALGORITHM = 'aes-256-gcm';
 const PREFIX = 'enc:';
@@ -35,4 +35,27 @@ function decrypt(value) {
   return decipher.update(encrypted) + decipher.final('utf8');
 }
 
-module.exports = { encrypt, decrypt };
+// Pieces of a file (lib/files.js). Each file has its own key, derived from
+// APP_SECRET_KEY and the file id; "context" (the position of the piece) is
+// checked at decryption, so pieces cannot be swapped inside the database.
+// Stored as: iv (12 bytes) | tag (16 bytes) | encrypted bytes
+function fileKey(fileId) {
+  return Buffer.from(hkdfSync('sha256', getKey(), fileId, 'crispy-portal file', 32));
+}
+
+function encryptBytes(key, bytes, context) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv(ALGORITHM, key, iv);
+  cipher.setAAD(Buffer.from(context));
+  const encrypted = Buffer.concat([cipher.update(bytes), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]);
+}
+
+function decryptBytes(key, stored, context) {
+  const decipher = createDecipheriv(ALGORITHM, key, stored.subarray(0, 12), { authTagLength: 16 });
+  decipher.setAAD(Buffer.from(context));
+  decipher.setAuthTag(stored.subarray(12, 28));
+  return Buffer.concat([decipher.update(stored.subarray(28)), decipher.final()]);
+}
+
+module.exports = { encrypt, decrypt, fileKey, encryptBytes, decryptBytes };

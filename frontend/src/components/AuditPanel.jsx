@@ -26,6 +26,9 @@ function formatDetail(action, detailJson, t) {
   try { d = JSON.parse(detailJson || '{}') } catch { return detailJson || '' }
 
   if (action === 'app.access') return d.name ? `↗ ${d.name}` : ''
+  if (action === 'file.download') return `↓ ${[d.name, d.file].filter(Boolean).join(' · ')}`
+  if (action === 'file.upload') return `${d.file}${d.savedPassword ? ` · ${t('files.has_password')}` : ''}`
+  if (action === 'file.extensions') return (d.extensions || []).join(', ')
   if (action === 'app.create') return d.name ? `+ ${d.name}` : ''
   if (action === 'app.update') return d.name ? `✎ ${d.name}` : ''
   if (action === 'app.delete') return d.name ? `✕ ${d.name}` : ''
@@ -94,6 +97,9 @@ export default function AuditPanel() {
   const ACTION_LABEL = {
     'app.access':                  t('audit.actions.app_access'),
     'app.create':                  t('audit.actions.app_create'),
+    'file.download':               t('audit.actions.file_download'),
+    'file.upload':                 t('audit.actions.file_upload'),
+    'file.extensions':             t('audit.actions.file_extensions'),
     'app.update':                  t('audit.actions.app_update'),
     'app.delete':                  t('audit.actions.app_delete'),
     'app.bulk_update':             t('audit.actions.app_bulk_update'),

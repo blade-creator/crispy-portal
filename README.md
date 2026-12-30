@@ -51,7 +51,9 @@ the day-to-day operations (diagnosis, backup, update, vulnerability scan).
   verification (TOTP), recovery codes, brute-force protection
 
 **Administration in the browser**
-- Tiles: logos, categories, visibility by group, bulk actions, CSV import
+- Tiles: logos, categories, visibility by group, end date, bulk actions, CSV import
+- **File tiles**: an RDP connection or a guide in PDF to download, only for the
+  groups you choose; encrypted in the database, every download recorded
 - Appearance: name, logo, brand colours, page background, welcome banner, sign-in
   page — with a live preview; colours are adjusted to stay readable
 - **HTTPS**: upload a certificate (PEM or PFX), or get one automatically from

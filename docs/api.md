@@ -93,7 +93,10 @@ An application (a tile) looks like this:
   "sort_order": 0,
   "category_id": 3,
   "groups": ["staff"],
-  "created_at": "2026-12-15T10:00:00.000Z"
+  "created_at": "2026-12-15T10:00:00.000Z",
+  "kind": "link",
+  "expires_at": null,
+  "file": null
 }
 ```
 
@@ -107,13 +110,20 @@ An application (a tile) looks like this:
 | `sort_order` | Integer; tiles are sorted by it, then by id. | `0` |
 | `category_id` | Id of an existing category, or `null`. | `null` |
 | `groups` | Groups (from the identity provider) that see the tile, 100 at most. Empty: everyone. | `[]` |
+| `expires_at` | End of the access, for example `2027-01-31T23:00:00Z`: users no longer see the tile after it. `null`: no end. | `null` |
+
+`kind` and `file` can only be read. A tile of kind `file` gives a file to
+download ([File tiles](administration.md#file-tiles)): `file` is then
+`{ "name": "server.rdp", "size": 2048 }` and `url` is empty. The file is uploaded
+in the interface. The API can change the other fields of such a tile with
+`PATCH`, and delete it.
 
 | Request | Rights | What it does |
 |---|---|---|
 | `GET /api/v1/apps` | read | Every application, whatever its groups. `?category_id=3` for one category, `?category_id=none` for those without one. |
 | `GET /api/v1/apps/{id}` | read | One application. |
 | `POST /api/v1/apps` | write | Creates an application: `201`, the application, and its address in `Location`. |
-| `PUT /api/v1/apps/{id}` | write | **Replaces** the application: a field left out takes its default value (no `groups`: visible to everyone). |
+| `PUT /api/v1/apps/{id}` | write | **Replaces** the application: a field left out takes its default value (no `groups`: visible to everyone). Exception: without `expires_at`, the end date is kept. |
 | `PATCH /api/v1/apps/{id}` | write | Changes only the fields given. |
 | `DELETE /api/v1/apps/{id}` | write | Deletes the application: `204`. |
 | `PUT /api/v1/apps/{id}/logo` | write | Uploads its logo (`multipart/form-data`, field `logo`; PNG, JPEG, SVG, WebP or GIF, 5 MB at most). |
@@ -183,6 +193,7 @@ may want to handle, a stable `code`:
 | 403 | `address_not_allowed` | The token is limited to other addresses. The message gives the address the portal saw. |
 | 403 | `read_only_token` | A read token tried to change something. |
 | 404 | `not_found` | No such object, no such address, or **the API is switched off**. |
+| 409 | `file_tile` | `PUT`, or a change of `url`, on a tile that gives a file. |
 | 413 | `too_large` | Body over 100 KB, or logo over 5 MB. |
 | 429 | | Too many requests: wait (see the `RateLimit` headers). |
 

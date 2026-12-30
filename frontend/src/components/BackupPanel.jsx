@@ -30,9 +30,11 @@ export default function BackupPanel({ onImported }) {
       const parts = [t('backup.parts.tiles', { count: result.appsImported })]
       if (result.categoriesImported) parts.push(t('backup.parts.categories', { count: result.categoriesImported }))
       if (result.uploadsImported) parts.push(t('backup.parts.images', { count: result.uploadsImported }))
-      setMsg(t('backup.import_ok_prefix') + parts.join(', ') + t('backup.import_ok_suffix'))
+      const missing = result.filesMissing ? ` ${t('backup.files_missing', { count: result.filesMissing })}` : ''
+      setMsg(t('backup.import_ok_prefix') + parts.join(', ') + t('backup.import_ok_suffix') + missing)
       onImported?.()
-      setTimeout(() => window.location.reload(), 1200)
+      // Long enough to read which files are missing
+      setTimeout(() => window.location.reload(), missing ? 15_000 : 1200)
     } catch (err) {
       setMsg(t('common.error_prefix', { msg: err.message }))
     } finally {

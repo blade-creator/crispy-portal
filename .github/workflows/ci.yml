@@ -189,7 +189,14 @@ jobs:
 
       - name: Start the stack
         run: |
-          sudo docker compose up -d --build
+          # When it fails, the reason and the programs that hold ports 80 and 443
+          # are shown on the page of the pull request, without opening the log
+          set -o pipefail
+          if ! sudo docker compose up -d --build 2>&1 | tee /tmp/up.log; then
+            PORTS=$(sudo ss -Htanp '( sport = :80 or sport = :443 )' | tr -s ' ' | head -5 | paste -sd '|')
+            echo "::error title=Start the stack::$(grep -v '^ *$' /tmp/up.log | tail -4 | paste -sd '|') -- ports 80/443: ${PORTS:-free}"
+            exit 1
+          fi
           # "up" does not wait for health. Wait through HAProxy, as the smoke tests
           # do: it can still answer 503 after the app container turns healthy.
           for i in $(seq 1 60); do
@@ -213,6 +220,9 @@ jobs:
 
       - name: Public API (tokens, address lists, applications, categories)
         run: node .github/tests/api.js http://127.0.0.1 admin@example.com
+
+      - name: File tiles (upload, accepted types, rights, end date, export)
+        run: node .github/tests/files.js http://127.0.0.1
 
       # Pebble: the test authority of Let's Encrypt, with its DNS server
       # (pebble-challtestsrv) where the test creates the records. On the

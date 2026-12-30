@@ -14,6 +14,7 @@ const PATHS = {
   settings: <><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /></>,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
   external: <path d="M7 17 17 7M9 7h8v8" />,
+  download: <path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14" />,
   logout: <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M16 8l4 4-4 4M20 12H9" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,

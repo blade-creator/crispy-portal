@@ -20,9 +20,9 @@ const fakeDb = {
   getSettings: async (keys) => Object.fromEntries(keys.map((k) => [k, fakeDb.settings[k] ?? null])),
   pool: {
     query: async (sql, params) => {
-      if (/FROM apps WHERE id/.test(sql)) {
+      if (/FROM apps a WHERE a\.id/.test(sql)) {
         const app = fakeDb.apps.get(params[0]);
-        return { rows: app ? [{ id: app.id, name: app.name, url: app.url }] : [] };
+        return { rows: app ? [{ id: app.id, name: app.name, url: app.url, kind: 'link', available: !app.expired }] : [] };
       }
       if (/^SELECT 1 FROM user_favorites/.test(sql)) {
         return { rows: fakeDb.favorites.has(`${params[0]}:${params[1]}`) ? [{}] : [] };
@@ -68,6 +68,10 @@ test('visibility: groups, everyone, administrators', async () => {
   assert.equal((await visibleApp({ groups: ['ops'] }, 1)).name, 'Grafana');
   assert.equal((await visibleApp({ groups: [] }, 2)).name, 'Wiki');
   assert.equal(await visibleApp({ groups: ['ops'] }, 99), null);
+  // Past its end date: hidden from users, still there for administrators
+  fakeDb.apps.set(3, { id: 3, name: 'Old', url: 'https://old', groups: [], expired: true });
+  assert.equal(await visibleApp({ groups: ['ops'] }, 3), null);
+  assert.equal((await visibleApp({ isAdmin: true, groups: [] }, 3)).name, 'Old');
   assert.equal(await visibleApp({ groups: ['ops'] }, Number('abc')), null);
 });
 

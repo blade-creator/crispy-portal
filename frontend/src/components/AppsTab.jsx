@@ -3,10 +3,17 @@ import { api } from '../api'
 import { useTranslation } from 'react-i18next'
 import AppForm from './AppForm'
 import GroupPicker from './GroupPicker'
-import { StatusBanner } from './Status'
+import FileTypes from './FileTypes'
+import Icon from './Icons'
+import { StatusBanner, StatusPill } from './Status'
+import { formatSize } from '../lib/format-size'
+import { lastDay } from '../lib/files'
+
+// What a tile opens: its address, or the name of its file
+const target = (app) => (app.kind === 'file' ? app.file?.name || '' : app.url)
 
 export default function AppsTab() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [apps, setApps] = useState([])
   const [categories, setCategories] = useState([])
   const [editing, setEditing] = useState(null)
@@ -37,7 +44,7 @@ export default function AppsTab() {
   const filtered = useMemo(() => {
     let result = apps
     if (filterName) result = result.filter(a => a.name.toLowerCase().includes(filterName.toLowerCase()))
-    if (filterUrl) result = result.filter(a => a.url.toLowerCase().includes(filterUrl.toLowerCase()))
+    if (filterUrl) result = result.filter(a => target(a).toLowerCase().includes(filterUrl.toLowerCase()))
     if (filterCat === '__none__') result = result.filter(a => !a.category_id)
     else if (filterCat) result = result.filter(a => String(a.category_id) === filterCat)
 
@@ -213,7 +220,21 @@ export default function AppsTab() {
                       {app.description && <span className="text-[13px] text-text-muted truncate block">{app.description}</span>}
                     </td>
                     <td className="max-w-[240px]">
-                      <span className="truncate block tech text-[13px]">{app.url}</span>
+                      {app.kind === 'file' ? (
+                        app.file ? (
+                          <a href={`/api/files/tile/${app.id}`} title={t('files.download', { name: app.file.name })} className="flex items-center gap-1.5 text-[13px] hover:underline">
+                            <Icon name="download" size={14} />
+                            <span className="truncate">{app.file.name}</span>
+                            <span className="text-text-muted whitespace-nowrap">{formatSize(app.file.size, i18n.language)}</span>
+                          </a>
+                        ) : <StatusPill tone="danger">{t('files.missing')}</StatusPill>
+                      ) : <span className="truncate block tech text-[13px]">{app.url}</span>}
+                      {app.expires_at && (
+                        <StatusPill tone={app.expired ? 'warning' : 'neutral'} className="mt-1 !text-[11px]">
+                          {t(app.expired ? 'files.expired' : 'files.until', { date: new Date(`${lastDay(app.expires_at)}T12:00`).toLocaleDateString(i18n.language) })}
+                        </StatusPill>
+                      )}
+                      {app.file?.has_password && <StatusPill tone="warning" className="mt-1 !text-[11px]">{t('files.has_password')}</StatusPill>}
                     </td>
                     <td className="whitespace-nowrap">
                       {cat ? (
@@ -253,6 +274,8 @@ export default function AppsTab() {
           </table>
         </div>
       )}
+
+      <FileTypes />
     </div>
   )
 }

@@ -47,11 +47,19 @@ function Form() {
   })
   const [logoFile, setLogoFile] = useState(null)
   const [bgFile, setBgFile] = useState(null)
-  // Picture of the sign-in page, chosen but not sent yet: { file, url } (url: to show it)
+  // Picture of the sign-in page, chosen but not sent yet: { file, url } (url: its content, to show it)
   const [loginFile, setLoginFile] = useState(null)
-  useEffect(() => () => { if (loginFile) URL.revokeObjectURL(loginFile.url) }, [loginFile])
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState(null)   // { error, text }
+
+  // Kept once read: what the preview shows is what will be saved
+  const chooseLoginImage = (file) => {
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => { setLoginFile({ file, url: reader.result }); setMsg(null) }
+    reader.onerror = () => setMsg({ error: true, text: t('errors.image_unreadable') })
+    reader.readAsDataURL(file)
+  }
 
   const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setMsg(null) }
 
@@ -216,8 +224,8 @@ function Form() {
           <p className={labelClass}>{t('appearance.login_page.image')}</p>
           <div className="flex flex-wrap items-center gap-3">
             {/* key: a new picker once the picture is sent or removed */}
-            <FileInput key={loginImage} accept="image/*" showName={false}
-              onChange={(e) => { const file = e.target.files[0]; if (file) { setLoginFile({ file, url: URL.createObjectURL(file) }); setMsg(null) } }} />
+            <FileInput key={loginFile ? 'chosen' : form.login_image_path} accept="image/*" showName={false}
+              onChange={(e) => chooseLoginImage(e.target.files[0])} />
             {loginImage && (
               <button type="button" onClick={() => { setLoginFile(null); set('login_image_path', '') }} className={secondary}>
                 {t('appearance.login_page.remove_image')}

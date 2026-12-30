@@ -15,7 +15,7 @@ const path = require('node:path');
 // HAProxy presents, or null where there is no HAProxy
 module.exports = async function csr({ secure, expect, form, served }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'csr-e2e-'));
-  const openssl = (...args) => execFileSync('openssl', args, { cwd: dir, stdio: 'pipe' });
+  const openssl = (...args) => execFileSync('/usr/bin/openssl', args, { cwd: dir, stdio: 'pipe' });
   const read = (file) => fs.readFileSync(path.join(dir, file));
   openssl('req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'root.key', '-out', 'root.crt', '-days', '900', '-subj', '/CN=Company root');
   openssl('req', '-newkey', 'rsa:2048', '-nodes', '-keyout', 'sub.key', '-out', 'sub.csr', '-subj', '/CN=Company issuing authority');
@@ -34,7 +34,7 @@ module.exports = async function csr({ secure, expect, form, served }) {
 
   await code(secure('POST', '/api/tls/csr', { names: ['x,DNS:other.example'] }), 400, 'csr_names', 'CSR: name that would add another one refused');
   await code(secure('POST', '/api/tls/csr/cert', form({ cert: read('root.crt') })), 409, 'csr_none', 'CSR: no answer without a request');
-  const names = ['portal.company.local', 'portal', '10.20.30.40'];
+  const names = ['portal.company.local', 'portal', '192.0.2.40'];
   const subject = { organization: 'Company / R&D', country: 'fr' };
   const created = expect(await secure('POST', '/api/tls/csr', { names, subject, keyType: 'rsa2048' }), 201, 'CSR: request created').data;
   const before = await status();
@@ -48,7 +48,7 @@ module.exports = async function csr({ secure, expect, form, served }) {
   assert.deepEqual(expect(await secure('POST', '/api/tls/csr/cert', form({ cert: read('out.p7b') })), 200, 'CSR: PKCS#7 answer installed').data, { missing: [] });
   let now = await status();
   assert.deepEqual([now.certificate.source, now.certificate.names, now.certificate.issuer, now.request, now.expiry],
-    ['uploaded', ['portal.company.local', 'portal', '10.20.30.40'], 'Company issuing authority', null, null]);
+    ['uploaded', ['portal.company.local', 'portal', '192.0.2.40'], 'Company issuing authority', null, null]);
   if (inUse) assert.equal(await served(), expected, 'HAProxy serves it');
 
   // Renewal: same names, new key; the authority forgets the names this time

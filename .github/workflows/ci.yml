@@ -224,6 +224,9 @@ jobs:
       - name: File tiles (upload, accepted types, rights, end date, export)
         run: node .github/tests/files.js http://127.0.0.1
 
+      - name: Sessions of the administrators (no activity, maximum duration)
+        run: node .github/tests/session.js http://127.0.0.1
+
       # Pebble: the test authority of Let's Encrypt, with its DNS server
       # (pebble-challtestsrv) where the test creates the records. On the
       # network of the stack, so that the application reaches it as "pebble".
@@ -272,6 +275,8 @@ jobs:
           set -u
           OUT=$(sudo sh ops/doctor.sh 2>&1 || true)
           echo "$OUT"
+          echo "$OUT" | grep -q "app — healthy"
+          echo "$OUT" | grep -q "App version: [0-9]"
           echo "$OUT" | grep -q "Database volume: [0-9]"
           echo "$OUT" | grep -q "Logs of app: .*at most 3 × 10m"
 

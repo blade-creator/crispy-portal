@@ -10,7 +10,7 @@ body:
         **A security problem?** Do not open an issue: use
         [private reporting](https://github.com/blade-creator/crispy-portal/security/advisories/new).
 
-        Before you start, `sudo ops/doctor.sh` and the
+        Before you start, `sudo sh ops/doctor.sh` and the
         [troubleshooting guide](https://github.com/blade-creator/crispy-portal/blob/main/docs/troubleshooting.md)
         often point to the cause.
 

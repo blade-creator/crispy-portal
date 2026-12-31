@@ -5,8 +5,10 @@ you want to do.
 
 | I want to… | Guide |
 |---|---|
+| Choose the servers (processor, memory, disk) | [System requirements](requirements.md) |
 | Install the portal on one server | [Standalone installation](install-standalone.md) |
 | Install the portal on three servers (high availability) | [Cluster installation](install-cluster.md) |
+| Know which ports and addresses to open in the firewall | [Network flows](network.md) |
 | Use my own certificate, a reverse proxy or another HTTPS port | [HTTPS](https.md) |
 | Configure SSO, tiles, appearance, local accounts | [Administration (web interface)](administration.md) |
 | Manage tiles and categories from scripts or tools (REST API) | [Public API](api.md) |

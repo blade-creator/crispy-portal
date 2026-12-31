@@ -46,7 +46,7 @@ the day-to-day operations (diagnosis, backup, update, vulnerability scan).
 - **OIDC** (with discovery) and **SAML 2.0**: import of the identity provider's
   metadata (address or file), the portal's own SAML metadata, values to declare
   on the IdP shown with copy buttons
-- Admin rights given by SSO groups
+- Admin rights given by SSO groups; administrators signed out when they are away
 - **Local administrator accounts** for when SSO is down: mandatory two-step
   verification (TOTP), recovery codes, brute-force protection
 
@@ -55,8 +55,9 @@ the day-to-day operations (diagnosis, backup, update, vulnerability scan).
 - **File tiles**: an RDP connection or a guide in PDF to download, only for the
   groups you choose; encrypted in the database, every download recorded
 - Appearance: name, logo, brand colours, page background, welcome banner, sign-in
-  page — with a live preview; colours are adjusted to stay readable
-- **HTTPS**: upload a certificate (PEM or PFX), or get one automatically from
+  page with your own picture — with a live preview; colours are adjusted to stay readable
+- **HTTPS**: upload a certificate (PEM or PFX), prepare a request (CSR) for the
+  internal authority of your company, or get a certificate automatically from
   Let's Encrypt or another ACME authority, proven by a DNS record that you
   create (no access to your DNS) or that the portal creates through your domain
   host (OVHcloud, Cloudflare, Gandi, IONOS), no port to open; applied to every node without
@@ -170,7 +171,8 @@ script, the archive can still be installed by hand: see
 | Guide | What you will find |
 |-------|--------------------|
 | [Documentation index](docs/README.md) | How it works, and where to look |
-| [System requirements](docs/requirements.md) | Processor, memory, disk, outgoing network access, per server |
+| [System requirements](docs/requirements.md) | Processor, memory, disk, per server |
+| [Network flows](docs/network.md) | Ports and addresses to open: users, identity provider, updates, between the nodes |
 | [Standalone installation](docs/install-standalone.md) | One server, `.env` reference, first login |
 | [Cluster installation](docs/install-cluster.md) | Three servers, virtual IP, firewall, failover test |
 | [HTTPS](docs/https.md) | Your certificate, automatic certificate (ACME), another port, reverse proxy |
@@ -198,8 +200,9 @@ yet:
 | Vulnerability scan | `ops/scan.sh` on a cluster node, on a node that does not hold the virtual IP |
 | Server size | Nodes with 1 vCPU and 2 GB: the portal runs, but a scan on the node holding the virtual IP made it move (hence the [2 vCPU minimum](docs/requirements.md)) |
 
-Feedback on Entra ID, Authentik, Okta or ADFS, and on the automatic certificate
-with OVHcloud, Cloudflare or Gandi, is welcome: open an issue.
+Feedback on Entra ID, Authentik, Okta or ADFS, on a certificate signed by Windows
+AD CS or EJBCA, and on the automatic certificate with OVHcloud, Cloudflare or
+Gandi, is welcome: open an issue.
 
 ### Checked on every change
 
@@ -210,7 +213,7 @@ Each pull request goes through these checks, and is merged only when they pass:
 | Check | What it covers |
 |---|---|
 | Unit tests | Backend logic, with imitations of the database and of the DNS host APIs |
-| Real stack tests | A fresh installation started in the CI: health, local administrator sign-in and OTP, HTTPS and an automatic certificate from a test authority, the public API and its tokens, backup and restore, `doctor.sh`, log limits, secrets kept out of the containers that do not need them |
+| Real stack tests | A fresh installation started in the CI: health, local administrator sign-in and OTP, HTTPS, a certificate request (CSR) and an automatic certificate from a test authority, the public API and its tokens, file tiles, the end of administrators' sessions, backup and restore, `doctor.sh`, log limits, secrets kept out of the containers that do not need them |
 | Code analysis | CodeQL and SonarQube Cloud (JavaScript, workflows); Aikido when its free quota allows |
 | Scripts and images | ShellCheck on every shell script, Hadolint on the Dockerfiles |
 | Dependencies and images | `npm audit`, Trivy on the built images (no fixable CRITICAL vulnerability) |

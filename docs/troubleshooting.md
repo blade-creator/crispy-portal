@@ -34,7 +34,7 @@ sudo sh ops/doctor.sh
 ```
 
 This script checks everything (containers, database, Patroni cluster, the
-`APP_BASE_URL` in use, TLS certificate, disk space, last backup) and shows ✅/❌
+`APP_BASE_URL` in use, TLS certificate, disk space, last backup) and shows ✅/✘
 with, for each problem, the exact command to run. Details:
 [`ops/doctor.sh`](scripts.md#opsdoctorsh--full-diagnosis).
 
@@ -84,14 +84,16 @@ sudo docker compose up -d --force-recreate app
 | Groups are not received | Wrong claim or attribute name. With OIDC, set `OIDC_DEBUG_CLAIMS=1` to see the received claims in the logs; also check the mapper on the IdP side. |
 | Immediate logout / login loop | `SECURE_COOKIES=true` in `.env` while the page is on HTTP: remove the line. Behind a reverse proxy, it must send `X-Forwarded-Proto`. |
 | Browser blocks the page with an HSTS error, no way to continue | HSTS applies to a name on **every port**: another application on that name (or the parent domain) enabled it. Install a certificate the browser trusts for that name, or use another name. |
+| An administrator is signed out while using the portal | Normal: 30 minutes without activity (adjustable), and 4 hours after the sign-in in all cases. See [Administrators' session](administration.md#administrators-session). |
 | SSO sign-in fails after switching to HTTPS | Set `APP_BASE_URL` to the `https://` address, declare that callback URL on the IdP and enable the redirect. |
 | SSO callback error (invalid URL) | Set `APP_BASE_URL` and declare the exact callback URL on the IdP side. |
 | SSO sends the browser back to the old name or to port 443 | `APP_BASE_URL` must hold the exact public address, port included (`https://name:8443`), and the container must be recreated: `sudo docker compose up -d --force-recreate app` (a `restart` does not re-read `.env`). |
 | SAML: `InResponseTo is not valid` in the logs | The same response was sent twice (page reloaded, back button). Sign in again from the start, in a new window. |
+| SAML: `Invalid signature` in the logs | The identity provider does not sign the assertion, or its certificate has changed. Turn on the signature of the assertions on the IdP (Keycloak: *Sign assertions*), or import its metadata again. |
 | SAML: `Responder error` in the logs | The identity provider refused the request: its message follows (for example `InvalidNameIDPolicy`). Check the client configuration on the IdP. |
 | Behind a reverse proxy, the audit log shows the proxy's address for everyone, or everyone gets "Too many login attempts" together | Since 1.15.0 the portal believes `X-Forwarded-For` only from the proxies it knows: set `TRUSTED_PROXIES` (see [HTTPS — Behind a reverse proxy](https.md#behind-a-reverse-proxy-nginx-traefik-f5)). |
 | Public API: 404, 401 or 403 | See [Public API — Troubleshooting](api.md#troubleshooting). |
-| "File too large" on upload | Limits: logos 5 MB, background 25 MB, certificate files 64 KB. |
+| "File too large" on upload | Limits: logos 5 MB, page background and sign-in picture 25 MB, files of the tiles 100 MB, CSV import 1 MB, certificate files 64 KB. |
 
 ### Login: "Too many login attempts"
 

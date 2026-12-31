@@ -452,11 +452,11 @@ restore_point() {
 rollback_help() {
   err "$1"
   info "To go back to $CURRENT on this node:"
-  info "  cd $DIR && docker compose down          # WITHOUT -v"
-  info "  cd $PARENT && tar xzf $_name"
-  info "  docker tag crispy-portal:previous crispy-portal:latest"
-  info "  docker tag crispy-portal-patroni:previous crispy-portal-patroni:latest"
-  info "  cd $DIR && docker compose up -d"
+  info "  cd $DIR && sudo docker compose down          # WITHOUT -v"
+  info "  cd $PARENT && sudo tar xzf $_name"
+  info "  sudo docker tag crispy-portal:previous crispy-portal:latest"
+  info "  sudo docker tag crispy-portal-patroni:previous crispy-portal-patroni:latest"
+  info "  cd $DIR && sudo docker compose up -d"
   info "Or fix the cause and run this command again: it resumes the update."
   exit 1
 }
@@ -603,7 +603,7 @@ next_nodes() {
     info "Run the same command on:$LEFT (the leader last)."
   else
     ok "All nodes run $VERSION"
-    info "Check everything: sh ops/doctor.sh, and the System screen."
+    info "Check everything: sudo sh ops/doctor.sh, and the System screen."
   fi
 }
 

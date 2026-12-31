@@ -64,8 +64,8 @@ scripts slow the portal down enough for keepalived to move the virtual IP.
 curl -fsSL https://get.docker.com -o get-docker.sh
 sudo sh get-docker.sh
 
-# keepalived — installed on the host (not in Docker)
-sudo apt-get install -y keepalived curl
+# keepalived — installed on the host (not in Docker); python3 is for ops/scan.sh
+sudo apt-get install -y keepalived curl python3
 
 # Check that ports 80 and 443 are free
 sudo ss -tlnp | grep -E ':(80|443) ' || echo "ports 80 and 443 are free"
@@ -87,6 +87,9 @@ Patroni and etcd act on the database for anyone who can reach them. Docker
 publishes these ports **around** `ufw` and the host's usual rules, so a host
 firewall does not protect them: use `sudo sh ops/install.sh firewall` (see
 [Firewall for the cluster ports](#firewall-for-the-cluster-ports)).
+
+The other flows (users, identity provider, Internet for the updates):
+[Network flows](network.md).
 
 ## Create the configuration
 
@@ -325,7 +328,7 @@ Two other protections need no action:
 # Stop the primary (e.g. node2)
 sudo docker compose stop patroni               # on node2
 
-# Another node is promoted within about 30 s
+# On another node: one of them is promoted within about 30 s
 sudo docker compose exec patroni patronictl -c /tmp/patroni.yml list
 
 # The app keeps answering through the VIP

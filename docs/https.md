@@ -8,10 +8,13 @@ the web interface is described in
 ## Contents
 
 - [With your own certificate (no reverse proxy)](#with-your-own-certificate-no-reverse-proxy)
+- [With a certificate from your internal authority (CSR)](#with-a-certificate-from-your-internal-authority-csr)
+  - [Renewal and reminders](#renewal-and-reminders)
 - [Automatic certificate (Let's Encrypt or another ACME authority)](#automatic-certificate-lets-encrypt-or-another-acme-authority)
   - [Before you start](#before-you-start)
   - [Getting the first certificate](#getting-the-first-certificate)
   - [Renewal](#renewal)
+  - [Records created by the portal](#records-created-by-the-portal)
   - [Internal authority, ZeroSSL (EAB)](#internal-authority-zerossl-eab)
 - [HTTPS published on another port](#https-published-on-another-port)
 - [Behind a reverse proxy (NGINX, Traefik, F5…)](#behind-a-reverse-proxy-nginx-traefik-f5)
@@ -45,6 +48,53 @@ redirected.
 
 If the redirect locks you out: `sudo sh ops/admin.sh https-redirect off` on any node.
 Browsers that received HSTS keep requiring HTTPS: repair the certificate.
+
+When it is about to expire, see [Renewal and reminders](#renewal-and-reminders).
+
+## With a certificate from your internal authority (CSR)
+
+For a company with its own certification authority (Windows AD CS, EJBCA,
+openssl…) whose root certificate is already trusted by its computers. The portal
+makes the private key and a **certificate request** (CSR): only the request
+leaves the portal, never the key. If your authority speaks ACME (step-ca…), the
+[automatic certificate](#internal-authority-zerossl-eab) is simpler: it renews
+itself.
+
+1. **HTTPS / Certificate** screen, card **Certificate from your internal
+   authority (CSR)**: **Create a request**.
+2. Enter **every name or address typed in the browser** to open the portal:
+   `portal.company.local`, `portal`, the virtual IP… **Options** holds the
+   organisation, the city, the country and the type of key, for the authorities
+   that require them.
+3. **Download the request (.csr)** and send it to your authority, for a **web
+   server** certificate. With Windows AD CS: web page
+   `https://<authority>/certsrv` → **Request a certificate** → **advanced
+   certificate request**, paste the content of the file and choose the template
+   **Web Server**; or, on a Windows machine:
+   `certreq -submit -attrib "CertificateTemplate:WebServer" portal.csr`.
+4. Upload the certificate you received: `.cer`, `.crt`, `.pem` or `.p7b`. Prefer the
+   file with the whole chain (**Download certificate chain** in AD CS, `.p7b`), or
+   add the intermediate certificates in the second field.
+
+The current certificate keeps working until step 4, and the page can be closed
+in between: the request waits in the portal, on every node. A new request
+replaces the one that was waiting: a certificate made from the former one can no
+longer be installed.
+
+If the authority leaves out some of the names, the portal says which ones:
+browsers show a warning at these addresses. The names are in the request as
+*subject alternative names* (SAN); the authority must accept them.
+
+### Renewal and reminders
+
+A certificate from an internal authority, or uploaded by hand, does not renew
+itself. The portal announces its end 30, 14, 7, 3 and 1 day(s) before (from 14
+days or less for a certificate made for less than two months): a banner on every
+administration screen, and an event in the audit log and in **Syslog** when it is
+enabled (`tls.cert_reminder`, then `tls.cert_expired`).
+
+**Prepare the renewal**, under the current certificate, makes a new request with
+the same names, organisation and type of key. Continue at step 3.
 
 ## Automatic certificate (Let's Encrypt or another ACME authority)
 
@@ -113,7 +163,7 @@ usually wants **new values**, so an administrator must create the new record:
 - an event goes to the audit log, and to **Syslog** when it is enabled
   (`tls.acme_action_required`, then `tls.acme_reminder` 14, 7, 3 and 1 day(s)
   before expiry, `tls.acme_expired`): a monitoring tool can alert on them;
-- `sudo sh ops/doctor.sh` shows ❌ until it is done.
+- `sudo sh ops/doctor.sh` shows ✘ until it is done.
 
 The portal checks every hour: as soon as it sees the new record, it gets the
 certificate without a click. Until then, the current certificate stays in place.
@@ -165,7 +215,8 @@ settings and paste its key **before the next renewal**; the expiry date of the
 certificate is shown on the card.
 
 The node needs outgoing HTTPS to the host API: `eu.api.ovh.com` (or the other
-region), `api.cloudflare.com`, `api.gandi.net`, `api.hosting.ionos.com`.
+region), `api.cloudflare.com`, `api.gandi.net`, `api.hosting.ionos.com`. All
+the flows of the portal: [Network flows](network.md).
 
 ### Internal authority, ZeroSSL (EAB)
 
@@ -226,6 +277,8 @@ portal's HAProxy saw, that is the proxy's.
 
 | Symptom | What to do |
 |---------|------------|
+| CSR: "This certificate does not answer the request" | The file is the certificate of the authority, or answers an earlier request. Take the certificate of the portal, or create a new request and have it signed. |
+| Certificate from the internal authority installed, but browsers still show a warning | The computer does not trust the root certificate of the authority (deploy it, by group policy for example), a name is missing from the certificate, or the intermediate certificates were not uploaded. |
 | Browser blocks the page with an HSTS error, no way to continue | HSTS applies to a name on **every port**: another application on that name (or the parent domain) enabled it. Install a certificate the browser trusts for that name, or use another name. |
 | SSO sends the browser back to the old name or to port 443 | `APP_BASE_URL` must hold the exact public address, port included, and the container must be recreated (see above). |
 | Everyone is locked out after enabling the redirect | `sudo sh ops/admin.sh https-redirect off` on any node. |

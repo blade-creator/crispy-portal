@@ -175,7 +175,11 @@
   "appearance": {
     "login_page": {
       "btn_text": "Texte du bouton SSO",
-      "subtitle": "Sous-titre"
+      "subtitle": "Sous-titre",
+      "image": "Image",
+      "image_hint": "Remplit la moitié droite de la page (masquée sur téléphone). Une image en hauteur ou carrée convient le mieux, environ 1000 × 1100 pixels ; les bords peuvent être coupés pour s’adapter à l’écran. 25 Mo au maximum.",
+      "remove_image": "Retirer l’image",
+      "image_text": "Afficher le titre sur l’image"
     },
     "look": {
       "identity": "Identité",
@@ -229,7 +233,7 @@
     "admin_groups_label": "Groupes administrateurs (un par ligne)",
     "saml": {
       "sign_label": "Exiger la signature des assertions SAML",
-      "sign_warning": "⚠️ La vérification de signature est désactivée. À n'utiliser qu'avec un IdP de confiance qui ne signe pas ses assertions.",
+      "sign_warning": "⚠️ Une signature de la réponse entière est acceptée à la place de celle de l'assertion. À n'utiliser que si votre fournisseur d'identité ne peut pas signer l'assertion. Une réponse sans aucune signature est toujours refusée : le certificat reste obligatoire.",
       "import_title": "Importer les métadonnées du fournisseur d'identité",
       "import_hint": "Renseigne l'adresse de connexion et le certificat de signature ci-dessous. Vous pouvez toujours les saisir ou les corriger à la main.",
       "import_url": "Adresse des métadonnées (descriptor)",
@@ -248,7 +252,9 @@
     "breakglass_title": "Accès de secours (breakglass)",
     "breakglass_desc": "En cas de panne SSO, la connexion admin locale reste disponible à /debug-admin. À noter dans votre runbook.",
     "saving": "Enregistrement…",
-    "saved": "Enregistré."
+    "saved": "Enregistré.",
+    "idle_label": "Déconnecter les administrateurs après (minutes sans activité)",
+    "idle_hint": "De 5 à 240 minutes, pour les administrateurs locaux et SSO. Un message les prévient une minute avant. Dans tous les cas, leur session se termine 4 heures après la connexion."
   },
   "backup": {
     "export_title": "Exporter la configuration",
@@ -392,6 +398,49 @@
       "renewal_api": "Prochain renouvellement le {{date}} : le portail créera lui-même l’enregistrement DNS chez {{provider}} et installera le nouveau certificat sur tous les nœuds. Rien à faire.",
       "dns_field_prefix": "Préfixe public",
       "dns_field_secret": "Secret"
+    },
+    "expiry": {
+      "soon_one": "Le certificat HTTPS expire dans {{count}} jour.",
+      "soon_other": "Le certificat HTTPS expire dans {{count}} jours.",
+      "expired": "Le certificat HTTPS a expiré : les navigateurs bloquent le portail ou affichent un avertissement.",
+      "todo": "Il ne se renouvelle pas tout seul : préparez le renouvellement, ou déposez un nouveau certificat."
+    },
+    "csr": {
+      "title": "Certificat de votre autorité interne (CSR)",
+      "intro": "Pour les entreprises qui ont leur propre autorité de certification (Windows AD CS, EJBCA…). Le portail prépare une demande, vous la faites signer par votre autorité, puis vous déposez le certificat reçu. La clé privée reste dans le portail, chiffrée.",
+      "waiting": "En attente du certificat",
+      "new_btn": "Créer une demande",
+      "names": "Noms du certificat (un par ligne)",
+      "names_hint": "Tous les noms ou adresses IP saisis dans le navigateur pour ouvrir le portail. Les noms internes sont acceptés.",
+      "options": "Options : organisation, type de clé",
+      "options_hint": "À laisser vide, sauf si votre autorité les exige.",
+      "organization": "Organisation",
+      "unit": "Service",
+      "city": "Ville",
+      "state": "Région ou département",
+      "country": "Pays (2 lettres)",
+      "key_type": "Type de clé",
+      "key_rsa2048": "RSA 2048 (habituel)",
+      "key_rsa4096": "RSA 4096",
+      "key_ec256": "ECDSA P-256",
+      "create_btn": "Créer la demande",
+      "creating": "Création…",
+      "step_send": "1. Envoyez la demande à votre autorité",
+      "step_send_hint": "Demandez un certificat de serveur web. Le certificat actuel reste en place en attendant, et vous pouvez fermer cette page.",
+      "created": "Créée le {{date}} par {{user}}",
+      "download": "Télécharger la demande (.csr)",
+      "copy": "Copier",
+      "copied": "Copié",
+      "step_answer": "2. Déposez le certificat reçu",
+      "answer": "Certificat",
+      "answer_hint": "Fichier .cer, .crt, .pem ou .p7b. Si vous avez le choix, prenez celui qui contient toute la chaîne (.p7b).",
+      "chain": "Certificats intermédiaires (facultatif)",
+      "chain_hint": "Seulement si votre autorité les a fournis dans un fichier à part.",
+      "cancel_btn": "Annuler la demande",
+      "cancel_confirm": "Annuler cette demande ? Un certificat créé à partir d’elle ne pourra plus être installé.",
+      "replace_confirm": "Une demande est déjà en attente. La remplacer ? Un certificat créé à partir de l’ancienne ne pourra plus être installé.",
+      "renew_btn": "Préparer le renouvellement",
+      "missing_names": "Votre autorité n’a pas repris certains noms : {{names}}. Les navigateurs affichent un avertissement à ces adresses. Demandez-lui d’accepter les noms de la demande (autres noms de l’objet, ou SAN)."
     }
   },
   "audit": {
@@ -460,7 +509,13 @@
       "api_token_delete": "Jeton d’API supprimé",
       "file_download": "Fichier téléchargé",
       "file_upload": "Fichier déposé",
-      "file_extensions": "Fichiers acceptés"
+      "file_extensions": "Fichiers acceptés",
+      "settings_login_image_upload": "Image de la page de connexion",
+      "tls_csr_create": "Demande de certificat créée",
+      "tls_csr_cancel": "Demande de certificat annulée",
+      "tls_cert_reminder": "Certificat : expire bientôt",
+      "tls_cert_expired": "Certificat : expiré",
+      "auth_timeout": "Session terminée"
     },
     "detail": {
       "bulk_update": "{{count}} vignette(s) — {{fields}}",
@@ -478,7 +533,9 @@
       "acme_days_one": "expire dans {{count}} jour",
       "acme_days_other": "expire dans {{count}} jours",
       "purge": "{{count}} événements de plus de {{days}} jours supprimés",
-      "retention": "Conservation : {{label}}"
+      "retention": "Conservation : {{label}}",
+      "session_idle": "sans activité",
+      "session_max": "durée maximale atteinte"
     },
     "retention": {
       "title": "Conservation du journal",
@@ -832,6 +889,25 @@
     "file_ext_blocked": "Toujours refusés : {{values}}",
     "file_ext_invalid": "Ce n’est pas une extension : {{values}}",
     "file_ext_count": "Saisissez entre 1 et 50 extensions",
-    "unknown": "La demande a échoué"
+    "csr_names": "Nom invalide : saisissez des noms (portail.entreprise.local, portail) ou des adresses IP, 20 au plus",
+    "csr_country": "Le pays est un code de deux lettres, par exemple FR",
+    "csr_subject": "Une des options est inutilisable (trop longue, ou caractère non autorisé)",
+    "csr_none": "Aucune demande en attente : rechargez la page",
+    "csr_file": "Choisissez le certificat reçu",
+    "csr_mismatch": "Ce certificat ne répond pas à la demande affichée ici. Vérifiez que vous avez choisi le certificat du portail, pas celui de l’autorité, et qu’aucune demande plus récente n’a été créée depuis.",
+    "image_unreadable": "Cette image est illisible : utilisez un fichier PNG, JPEG, WebP, GIF ou SVG",
+    "unknown": "La demande a échoué",
+    "admin_idle": "Session des administrateurs : indiquez un nombre de minutes entre {{values}}"
+  },
+  "session": {
+    "idle_title": "Toujours là ?",
+    "idle_text": "Sans activité de votre part, vous serez déconnecté par sécurité. Ce qui n’est pas enregistré sera perdu.",
+    "seconds_one": "{{count}} seconde",
+    "seconds_other": "{{count}} secondes",
+    "stay": "Rester connecté",
+    "max_text_one": "Votre session se termine dans {{count}} minute (4 heures au maximum) : enregistrez votre travail, puis reconnectez-vous.",
+    "max_text_other": "Votre session se termine dans {{count}} minutes (4 heures au maximum) : enregistrez votre travail, puis reconnectez-vous.",
+    "ended_idle": "Vous avez été déconnecté après une période sans activité.",
+    "ended_max": "Vous avez été déconnecté : une session d’administrateur dure 4 heures au maximum."
   }
 }

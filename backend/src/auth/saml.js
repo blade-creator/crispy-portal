@@ -41,6 +41,8 @@ async function buildSamlInstance(callbackUrl, { metadataOnly = false } = {}) {
     audience: issuer,
     // A signed assertion is required; a signature on the whole response is
     // checked when present (many IdPs, Entra ID among them, sign only the assertion)
+    // Option turned off: a signed response is accepted instead. The library never
+    // accepts a response with no signature at all.
     wantAssertionsSigned: wantSigned,
     wantAuthnResponseSigned: false,
     // Each response must answer a request sent by this portal, and only once

@@ -23,7 +23,7 @@ const bgUpload   = makeUpload(LOGO_MIMES, 25 * 1024 * 1024);
 const certUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 64 * 1024, files: 3, fields: 1 },
-}).fields([{ name: 'cert', maxCount: 1 }, { name: 'key', maxCount: 1 }, { name: 'pfx', maxCount: 1 }]);
+}).fields(['cert', 'key', 'pfx', 'chain'].map((name) => ({ name, maxCount: 1 })));
 
 // Stores a file in the database; it is then served at the returned path
 async function saveUpload(buffer, mime) {

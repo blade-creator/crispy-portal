@@ -122,26 +122,15 @@ anything (see [No disk space left](troubleshooting.md#no-disk-space-left)).
 
 ## Outgoing network access
 
-The portal does not need to be reachable from the Internet. It needs outgoing
-HTTPS (443) to:
-
-| Destination | When |
-|---|---|
-| `registry-1.docker.io`, `quay.io` and the Docker Hub storage | Install and update: base images |
-| `github.com`, `release-assets.githubusercontent.com`, `crispyportal.com` | Install and update with `install.sh`: the release archive |
-| `registry.npmjs.org` | Install and update (build); `ops/scan.sh` (npm audit) |
-| `dl-cdn.alpinelinux.org` | Install and update (build of the application image) |
-| `deb.debian.org`, `security.debian.org`, `apt.postgresql.org`, `pypi.org`, `files.pythonhosted.org` | Install and update (build of the database image) |
-| `github.com`, `release-assets.githubusercontent.com` | `ops/scan.sh`: Trivy download, once |
-| `mirror.gcr.io`, `ghcr.io` | `ops/scan.sh`: Trivy vulnerability database |
-| Your identity provider (OIDC / SAML) | Sign-in |
-| `acme-v02.api.letsencrypt.org` (or your ACME authority) | Automatic certificate, if used |
-| API of your domain host | Automatic certificate with records created by the portal, if used ([HTTPS](https.md#records-created-by-the-portal)) |
-
-Between the nodes of a cluster: see
-[Ports between the nodes](install-cluster.md#ports-between-the-nodes).
+The portal does not need to be reachable from the Internet. A node needs outgoing
+access to the Internet to install and update (images and packages: HTTPS, and
+port 80 for the Debian and PostgreSQL packages), and access to your identity
+provider. The complete list, with names and ports, to give to whoever manages
+your firewall: [Network flows](network.md).
 
 ## Operating system
 
 A 64-bit Linux (x86-64 or ARM64) with Docker Engine and Docker Compose v2;
-tested on Debian. keepalived, `curl` and `iproute2` on the host for a cluster.
+tested on Debian. On the host: `sudo`, `curl` and `iproute2`; `python3` for
+`ops/scan.sh`; keepalived when the nodes of a cluster manage the virtual IP (the
+assistant installs it).

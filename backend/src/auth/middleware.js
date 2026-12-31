@@ -4,6 +4,8 @@
 //
 // - checkLocalSession: a local administrator's session ends when the account is
 //   deleted or its password or OTP is reset (session_version in local_admins).
+// - checkAdminSession (lib/admin-session.js): end of an administrator's session,
+//   without activity or after its maximum duration.
 // - checkSsoAdmin: the admin right of an SSO session is only trusted for
 //   ADMIN_RECHECK_MS after the sign-in. The groups come from the identity
 //   provider at sign-in time; someone removed from the admin group there would
@@ -51,7 +53,7 @@ function checkSsoAdmin(req, _res, next) {
 function requireAuth(req, res, next) {
   if (req.session && req.session.user) return next();
   if (req.originalUrl.startsWith('/api/')) {
-    return res.status(401).json({ error: 'Not authenticated' });
+    return res.status(401).json(req.sessionEnded || { error: 'Not authenticated' });
   }
   res.redirect('/login');
 }
@@ -59,6 +61,7 @@ function requireAuth(req, res, next) {
 function requireAdmin(req, res, next) {
   if (req.session && req.session.user && req.session.user.isAdmin) return next();
   if (req.originalUrl.startsWith('/api/')) {
+    if (req.sessionEnded) return res.status(401).json(req.sessionEnded);
     // The interface signs the administrator in again when it gets this code
     if (req.session?.user?.adminRecheck) {
       return res.status(403).json({ error: 'Sign in again to confirm your admin rights', code: 'admin_recheck' });

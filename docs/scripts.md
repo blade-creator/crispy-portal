@@ -23,6 +23,8 @@ coloured output with ✅ / ✘ and return 0 (OK) or 1 (error).
 they are shared by the other scripts (database access, folder permissions,
 processor check).
 
+`scan.sh` needs `python3` on the server (`sudo apt-get install python3` on a
+minimal Debian).
 
 ---
 
@@ -95,13 +97,18 @@ sudo sh ops/check-env.sh /path/to/.env    # checks a specific file
 
 Checks performed:
 - Malformed lines (neither a `#` comment nor `KEY=value`)
+- Invisible characters in a value (a Backspace or an arrow key that was stored)
 - Duplicate keys
 - Placeholder values left unchanged (`CHANGE_ME`, `your-secret`…)
 - `SESSION_SECRET` and `APP_SECRET_KEY`: present, ≥ 32 characters, different from
   each other
-- `ADMIN_BOOTSTRAP_EMAIL`: valid email format
+- `ADMIN_BOOTSTRAP_EMAIL` and `APP_BASE_URL`, when set: valid format
 - `NODE_IP`, `NODE_NAME`, `ETCD_INITIAL_CLUSTER`, `PATRONI_ETCD3_HOSTS`: present
-- Postgres passwords: present; a warning below 12 characters
+- Postgres passwords: present; a warning below 12 characters. The application and
+  replication ones must not hold the characters that break the configuration
+  (space, quotes, `/`, `#`, `%`…)
+- Names and addresses of the nodes: the same in `NODE_*`, `NODEx_*`,
+  `ETCD_INITIAL_CLUSTER` and `PATRONI_ETCD3_HOSTS`
 
 Returns 0 even with warnings, 1 if there are blocking errors.
 
@@ -116,7 +123,7 @@ sudo sh ops/doctor.sh
 ```
 
 Checks, in order:
-1. System prerequisites (Docker, Docker Compose v2)
+1. System prerequisites (Docker, Docker Compose v2, [processor](requirements.md#processor))
 2. Validity of `.env` (calls `check-env.sh`)
 3. Permissions: the folder and its files belong to root and only root can
    change them, so do the parent folders; `.env`, its copies and the backups
@@ -136,7 +143,8 @@ Checks, in order:
    and the size of its log files, with a warning when a container still has no
    size limit (created before 1.14.0: the limit applies once it is recreated)
 10. Certificate presented on port 443 (warning < 30 days, error when expired
-    or when HTTPS does not answer)
+    or when HTTPS does not answer), and the automatic certificate when it is on
+    (error when it waits for a DNS record or failed)
 11. Last recorded backup: date, node that holds the file, and its path. The same
     answer is given on every node (the information is stored in the database)
 
@@ -215,7 +223,8 @@ What the script does:
    (`settings.last_backup_at`, `last_backup_node`, `last_backup_file`) → shown by
    `ops/doctor.sh`, and the date in the **System** screen
 
-Name of the produced file: `backup_dashboard_YYYYMMDD_HHMMSS.sql.gz`
+Name of the produced file: `backup_dashboard_YYYYMMDD_HHMMSS.sql.gz`, with the
+date and time in UTC (a backup made at 02:00 in Paris in winter is named `…_010000`).
 
 > **Note:** the script uses `DB=dashboard` directly without
 > loading `.env`. Reason: in `sh`, `. .env` looks for the file in the `PATH` and
@@ -236,7 +245,8 @@ sudo sh ops/install-cron.sh 03 30   # backup at 03:30
 Installs an entry in **root**'s crontab (cron execution does not depend on the
 docker group). Since the backup then runs as root, it refuses a folder whose
 files, or a parent folder, another account can change (see
-[Moving the installation to a safe folder](updating.md#moving-the-installation-to-a-safe-folder)). Logs are in `backups/backup-cron.log`.
+[Moving the installation to a safe folder](updating.md#moving-the-installation-to-a-safe-folder)).
+Logs are in `backups/backup-cron.log`.
 
 ```bash
 sudo crontab -l | grep backup          # check the installed entry

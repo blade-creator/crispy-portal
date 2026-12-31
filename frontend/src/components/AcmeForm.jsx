@@ -67,7 +67,7 @@ export default function AcmeForm({ acme, defaultNames, onChange }) {
   // Records created by the portal: the certificate arrives by itself, show it
   useEffect(() => {
     if (!automatic) return undefined
-    const timer = setInterval(() => { void onChange() }, 30_000)
+    const timer = setInterval(() => { void onChange(true) }, 30_000)
     return () => clearInterval(timer)
   }, [automatic, onChange])
 

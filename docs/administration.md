@@ -15,6 +15,7 @@ menu (route `/admin`).
   - [OIDC (Keycloak, Azure AD, Okta…)](#oidc-keycloak-azure-ad-okta)
   - [SAML 2.0](#saml-20)
   - [Admin groups](#admin-groups)
+  - [Administrators' session](#administrators-session)
 - [Tiles](#tiles)
   - [File tiles](#file-tiles)
 - [Categories](#categories)
@@ -22,6 +23,7 @@ menu (route `/admin`).
 - [Backup](#backup)
 - [HTTPS / Certificate](#https--certificate)
 - [Audit](#audit)
+  - [Log retention](#log-retention)
 - [System](#system)
 - [Local accounts](#local-accounts)
 - [API](#api)
@@ -69,9 +71,9 @@ warning and SAML sign-in is refused.
 |-------|-------------|
 | Entry point | SSO URL of the IdP (destination of the `AuthnRequest` messages). |
 | Issuer (SP) | Identifier of this service (entityID), e.g. `crispy-portal`. |
-| IdP certificate | Public X.509 certificate of the IdP (signature verification). |
+| IdP certificate | Public X.509 certificate of the IdP (signature verification). Always required. |
 | Groups attribute | SAML attribute carrying the groups (default `groups`). |
-| Require SAML assertion signing | **Checked by default (recommended).** Uncheck only if the IdP does not sign — a warning is then displayed. |
+| Require SAML assertion signing | **Checked by default (recommended).** Uncheck only if the IdP signs the whole response and cannot sign the assertion. |
 
 **Import the IdP metadata.** Instead of typing the entry point and the
 certificate, enter the address of the IdP metadata (for Keycloak:
@@ -88,7 +90,7 @@ the Entity ID / audience, which is the Issuer field. Any Name ID format
 is accepted (the portal does not impose one). The user's e-mail is read from the
 `email` (or `mail`) attribute, so add an attribute mapper for it (Keycloak: *User
 Property*, property `email`), plus a group mapper named like the Groups attribute.
-Sign the assertions.
+**Sign the assertions** (Keycloak: *Sign assertions*, in the settings of the client).
 
 **Portal metadata.** The portal also publishes its own SAML metadata (SP) at
 `https://<your-domain>/auth/saml/metadata`, without sign-in. Give this address to
@@ -101,8 +103,9 @@ Import the metadata from an `https://` address, or from the file: over
 could be changed on the way.
 
 > **Security:** keep "Require SAML assertion signing" enabled. When it is
-> disabled, assertions are no longer verified cryptographically. In that case the
-> IdP certificate can be left empty.
+> disabled, a signature on the whole response is accepted instead of one on the
+> assertion. A response with no signature at all is **always refused**, and the IdP
+> certificate is needed in both cases.
 
 ### Admin groups
 
@@ -129,6 +132,31 @@ affected.
 
 The **Discover** button refuses addresses of the server itself (loopback),
 link-local and cloud metadata addresses. Private network addresses are allowed.
+
+### Administrators' session
+
+An administrator, local or SSO, is signed out:
+
+- after **30 minutes without activity**. The time is set in this screen, from 5 to
+  240 minutes. A message warns them one minute before, with a button to stay
+  signed in;
+- **4 hours after the sign-in** in all cases, even while working. A message warns
+  them five minutes before.
+
+Clicking, scrolling or typing in the portal counts as activity; a page left open
+does not, even one that refreshes itself. The limits apply to all the screens of
+the portal, home page included, and each end is recorded in the audit log
+(`auth.timeout`). They are checked by the server: closing the browser or the
+computer changes nothing.
+
+> **SSO administrators:** the portal closes its own session, not the one of the
+> identity provider. As long as that one is open, **Sign in with SSO** may let
+> them back in without a password. To ask for it more often, shorten the session
+> on the identity provider.
+
+Plain users keep the general limit, 8 hours without activity
+(`SESSION_MAX_AGE_HOURS`, see
+[Optional variables](install-standalone.md#optional-variables)).
 
 ---
 
@@ -212,6 +240,10 @@ own design.
   title and text (the title also appears on the sign-in page); subtitle and label
   of the SSO button of the sign-in page. The sign-in page uses the name, logo
   and brand colours above; the page background does not apply to it.
+- **Picture of the sign-in page** (≤ 25 MB): replaces the drawing and fills the
+  right half of the page, which phones do not show. The preview shows it before
+  you save. The title can be hidden, for a picture that already holds text. Like
+  the logo, **anyone who can reach the portal can see it**, without signing in.
 
 Texts left empty are shown in the visitor's language.
 
@@ -232,11 +264,12 @@ its initial colour gets one of the portal's own tints.
   the file tiles are created without their file, hidden from users, until you
   upload it again.
 
-The export also carries the Syslog destination, the audit log retention and the
-lock policy of the local accounts. It contains neither the local accounts nor
-the audit log, nor the API tokens and the API switch, nor the date of the last backup and vulnerability scan, which
-belong to each installation. The HTTPS certificate is not exported and an import does not
-change the HTTPS options.
+The export also carries the Syslog destination, the audit log retention, the
+time limit of the administrators' session and the lock policy of the local
+accounts. It contains neither the local accounts nor the audit log, nor the API
+tokens and the API switch, nor the date of the last backup and vulnerability
+scan, which belong to each installation. The HTTPS certificate is not exported
+and an import does not change the HTTPS options.
 
 See [Backup and restore](backup-restore.md) for the complete strategy.
 
@@ -256,6 +289,12 @@ See [Backup and restore](backup-restore.md) for the complete strategy.
   (a banner asks for the new ones at each renewal), or the portal creates them
   through your domain host (OVHcloud, Cloudflare, Gandi, IONOS). See
   [HTTPS — Automatic certificate](https.md#automatic-certificate-lets-encrypt-or-another-acme-authority).
+- **Certificate from your internal authority (CSR)**: the portal prepares a
+  request, your authority signs it, you upload the answer. See
+  [HTTPS — Internal authority (CSR)](https.md#with-a-certificate-from-your-internal-authority-csr).
+- **Prepare the renewal**: the same request again, from the certificate in use.
+- **Reminders**: a certificate that nothing renews automatically is announced 30
+  days before it expires (banner, audit log, Syslog).
 - **Back to the self-signed certificate**: removes yours (and stops the automatic
   renewal).
 - **Public HTTPS port**: the port on which browsers reach the portal over HTTPS.
@@ -279,7 +318,8 @@ Over HTTPS you sign in separately from HTTP: the session cookies differ.
 
 **Audit** screen: the last 500 actions (who / what / when). The same
 events are written as JSON to the container's standard output and can be forwarded
-to a **syslog** collector (host, port, UDP/TCP). Loopback, link-local and cloud
+to a **syslog** collector (host, port, UDP/TCP; see
+[Network flows](network.md#from-the-portal-in-daily-use)). Loopback, link-local and cloud
 metadata addresses are refused as a destination.
 
 Recorded actions:
@@ -287,19 +327,23 @@ Recorded actions:
 - tiles opened by users, and creation, change, deletion, bulk change and CSV
   import of tiles;
 - files: upload, download by a user, change of the accepted extensions;
-- categories, settings, logo and background changes;
-- certificate upload and removal, HTTPS options, configuration export and import;
+- categories, settings, logo, background and sign-in picture changes;
+- certificate upload and removal, certificate requests, reminders before a
+  certificate expires, HTTPS options, configuration export and import;
 - automatic certificate: settings, certificate obtained, failures, records to
   create or created through the domain host (details in
   [HTTPS — Renewal](https.md#renewal));
 - the audit log itself: retention changes and purges (see below);
-- SSO and local sign-ins, sign-outs;
+- SSO and local sign-ins, sign-outs, and administrators' sessions ended by a
+  [time limit](#administrators-session);
 - local accounts: failed sign-ins, locks, recovery code used, verification set
   up, and every management action (including `ops/admin.sh`);
 - API: switched on or off, token created or deleted; the changes made through
   the API appear under the token's name (see [API](#api)).
 
-The columns can be sorted and searched.
+The columns can be sorted. The search looks in the user, the detail and the
+technical name of the action (`auth.timeout`, `tls.cert_upload`, `app.delete`…),
+not in the label shown on the screen.
 
 ### Log retention
 
@@ -319,8 +363,8 @@ of the whole database.
 Data protection rules (the GDPR in the European Union, for example) usually
 ask to keep access logs no longer than needed; 6 months to 1 year is a common
 practice. Check the rules that apply to your organisation. To keep them longer
-without weighing down the database, turn on **Syslog**: each event is sent to the collector as it
-happens, the purge does not touch what the collector received.
+without weighing down the database, turn on **Syslog**: each event is sent to the
+collector as it happens, the purge does not touch what the collector received.
 
 ---
 
@@ -367,8 +411,9 @@ the identity provider is down. They sign in at `/debug-admin` with a password
   lock at once. A limit on attempts per address always applies as well.
 
 If nobody can sign in, use the server (any node): `sudo sh ops/admin.sh` (see the
-[script reference](scripts.md#opsadminsh--recover-the-access-to-the-administration)). Local accounts are not part of the configuration export; they
-are included in database backups (`ops/backup.sh`).
+[script reference](scripts.md#opsadminsh--recover-the-access-to-the-administration)).
+Local accounts are not part of the configuration export; they are included in
+database backups (`ops/backup.sh`).
 
 ---
 

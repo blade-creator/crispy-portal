@@ -74,10 +74,12 @@ Continuous integration (`.github/workflows/ci.yml`) runs on each pull request:
   database and of the domain host APIs);
 - the build and the vulnerability scan of the images (Trivy);
 - on a fresh stack: `ops/smoke.sh`, `.github/tests/local-admins.js` (local
-  administrator accounts), `.github/tests/https.js` (certificates, redirect,
-  automatic certificate against a test authority), `.github/tests/api.js`
-  (public API: tokens, address lists, rights, tiles and categories), a backup and its restore
-  test, `ops/doctor.sh`, the log limits and the audit retention, and checks that
+  administrator accounts), `.github/tests/https.js` (certificates, certificate
+  request with `csr.js`, redirect, automatic certificate against a test
+  authority), `.github/tests/api.js` (public API: tokens, address lists, rights,
+  tiles and categories), `.github/tests/files.js` (file tiles),
+  `.github/tests/session.js` (end of administrators' sessions), a backup and its
+  restore test, `ops/doctor.sh`, the log limits and the audit retention, and checks that
   the secrets stay out of the containers that do not need them.
 
 OpenSSF Scorecard (`.github/workflows/scorecard.yml`) rates the practices of
@@ -96,11 +98,11 @@ In dev mode there is no HAProxy: certificate handling is inactive unless
 |-----------|----------|
 | `backend/src/routes/` | Express route handlers |
 | `backend/src/auth/` | OIDC and SAML providers |
-| `backend/src/lib/` | Crypto, audit, rate limits, local accounts, TOTP, HTTPS certificates, outbound address checks, API tokens, visitor address behind HAProxy |
+| `backend/src/lib/` | Crypto, audit, rate limits, local accounts, TOTP, end of administrators' sessions, HTTPS certificates and requests (CSR), files of the tiles, outbound address checks, API tokens, visitor address behind HAProxy |
 | `backend/src/db/migrations/` | SQL migrations, applied in order at startup |
 | `frontend/src/pages/` | Login, Dashboard, Admin, DebugAdmin |
 | `frontend/src/components/` | Reusable UI components |
-| `frontend/src/locales/` | i18n catalogs (en.json, fr.json) |
+| `frontend/src/locales/` | i18n catalogues (en.json, fr.json) |
 | `ops/` | Shell scripts for backup, scan, update, doctor |
 | `docs/` | User and operator documentation (index: `docs/README.md`) |
 | `ha/` | Patroni / HAProxy / keepalived config templates |

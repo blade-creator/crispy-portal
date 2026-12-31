@@ -175,7 +175,11 @@
   "appearance": {
     "login_page": {
       "btn_text": "SSO button text",
-      "subtitle": "Subtitle"
+      "subtitle": "Subtitle",
+      "image": "Picture",
+      "image_hint": "Fills the right half of the page (hidden on phones). Upright or square pictures suit best, about 1000 × 1100 pixels; the edges may be cut to fit the screen. 25 MB at most.",
+      "remove_image": "Remove the picture",
+      "image_text": "Show the title on the picture"
     },
     "look": {
       "identity": "Identity",
@@ -229,7 +233,7 @@
     "admin_groups_label": "Admin groups (one per line)",
     "saml": {
       "sign_label": "Require SAML assertion signing",
-      "sign_warning": "⚠️ Signature verification is disabled. Use only with a trusted IdP that does not sign assertions.",
+      "sign_warning": "⚠️ A signature on the whole response is accepted instead of one on the assertion. Use only if your identity provider cannot sign the assertion. A response with no signature is always refused: the certificate is still required.",
       "import_title": "Import the identity provider's metadata",
       "import_hint": "Fills the sign-in address and the signing certificate below. You can still enter or correct them by hand.",
       "import_url": "Metadata address (descriptor)",
@@ -248,7 +252,9 @@
     "breakglass_title": "Emergency access (breakglass)",
     "breakglass_desc": "If SSO is unavailable, local admin login remains available at /debug-admin. Note this in your runbook.",
     "saving": "Saving…",
-    "saved": "Saved."
+    "saved": "Saved.",
+    "idle_label": "Sign administrators out after (minutes without activity)",
+    "idle_hint": "From 5 to 240 minutes, for local and SSO administrators. A message warns them one minute before. In all cases, their session ends 4 hours after the sign-in."
   },
   "backup": {
     "export_title": "Export configuration",
@@ -392,6 +398,49 @@
       "renewal_api": "Next renewal on {{date}}: the portal will create the DNS record at {{provider}} itself and install the new certificate on every node. Nothing to do.",
       "dns_field_prefix": "Public prefix",
       "dns_field_secret": "Secret"
+    },
+    "expiry": {
+      "soon_one": "The HTTPS certificate expires in {{count}} day.",
+      "soon_other": "The HTTPS certificate expires in {{count}} days.",
+      "expired": "The HTTPS certificate has expired: browsers block the portal or show a warning.",
+      "todo": "It is not renewed automatically: prepare the renewal, or upload a new certificate."
+    },
+    "csr": {
+      "title": "Certificate from your internal authority (CSR)",
+      "intro": "For companies with their own certification authority (Windows AD CS, EJBCA…). The portal prepares a request, you have it signed by your authority, then you upload the certificate it returns. The private key stays in the portal, encrypted.",
+      "waiting": "Waiting for the certificate",
+      "new_btn": "Create a request",
+      "names": "Names of the certificate (one per line)",
+      "names_hint": "Every name or IP address typed in the browser to open the portal. Internal names are accepted.",
+      "options": "Options: organisation, type of key",
+      "options_hint": "Leave empty, unless your authority requires them.",
+      "organization": "Organisation",
+      "unit": "Department",
+      "city": "City",
+      "state": "State or region",
+      "country": "Country (2 letters)",
+      "key_type": "Type of key",
+      "key_rsa2048": "RSA 2048 (usual)",
+      "key_rsa4096": "RSA 4096",
+      "key_ec256": "ECDSA P-256",
+      "create_btn": "Create the request",
+      "creating": "Creating…",
+      "step_send": "1. Send the request to your authority",
+      "step_send_hint": "Ask for a web server certificate. The current certificate stays in place meanwhile, and you can close this page.",
+      "created": "Created on {{date}} by {{user}}",
+      "download": "Download the request (.csr)",
+      "copy": "Copy",
+      "copied": "Copied",
+      "step_answer": "2. Upload the certificate you received",
+      "answer": "Certificate",
+      "answer_hint": ".cer, .crt, .pem or .p7b file. With a choice, take the file that contains the whole chain (.p7b).",
+      "chain": "Intermediate certificates (optional)",
+      "chain_hint": "Only if your authority gave them in a separate file.",
+      "cancel_btn": "Cancel the request",
+      "cancel_confirm": "Cancel this request? A certificate made from it can then no longer be installed.",
+      "replace_confirm": "A request is already waiting. Replace it? A certificate made from the former one can then no longer be installed.",
+      "renew_btn": "Prepare the renewal",
+      "missing_names": "Your authority left out some names: {{names}}. Browsers show a warning at these addresses. Ask it to accept the names of the request (subject alternative names)."
     }
   },
   "audit": {
@@ -460,7 +509,13 @@
       "api_token_delete": "API token deleted",
       "file_download": "File downloaded",
       "file_upload": "File uploaded",
-      "file_extensions": "Accepted files"
+      "file_extensions": "Accepted files",
+      "settings_login_image_upload": "Sign-in page picture",
+      "tls_csr_create": "Certificate request created",
+      "tls_csr_cancel": "Certificate request cancelled",
+      "tls_cert_reminder": "Certificate: expires soon",
+      "tls_cert_expired": "Certificate: expired",
+      "auth_timeout": "Session ended"
     },
     "detail": {
       "bulk_update": "{{count}} tile(s) — {{fields}}",
@@ -478,7 +533,9 @@
       "acme_days_one": "expires in {{count}} day",
       "acme_days_other": "expires in {{count}} days",
       "purge": "{{count}} events older than {{days}} days deleted",
-      "retention": "Retention: {{label}}"
+      "retention": "Retention: {{label}}",
+      "session_idle": "no activity",
+      "session_max": "maximum duration reached"
     },
     "retention": {
       "title": "Log retention",
@@ -832,6 +889,25 @@
     "file_ext_blocked": "Always refused: {{values}}",
     "file_ext_invalid": "Not an extension: {{values}}",
     "file_ext_count": "Enter between 1 and 50 extensions",
-    "unknown": "The request failed"
+    "csr_names": "Invalid name: enter names (portal.company.local, portal) or IP addresses, 20 at most",
+    "csr_country": "The country is a two-letter code, for example FR",
+    "csr_subject": "One of the options cannot be used (too long, or a character that is not allowed)",
+    "csr_none": "No request is waiting: reload the page",
+    "csr_file": "Choose the certificate you received",
+    "csr_mismatch": "This certificate does not answer the request shown here. Check that you chose the certificate of the portal, not that of the authority, and that no newer request was made since.",
+    "image_unreadable": "This picture cannot be read: use a PNG, JPEG, WebP, GIF or SVG file",
+    "unknown": "The request failed",
+    "admin_idle": "Administrators’ session: enter a number of minutes between {{values}}"
+  },
+  "session": {
+    "idle_title": "Still there?",
+    "idle_text": "Without activity, you will be signed out for security. What you have not saved will be lost.",
+    "seconds_one": "{{count}} second",
+    "seconds_other": "{{count}} seconds",
+    "stay": "Stay signed in",
+    "max_text_one": "Your session ends in {{count}} minute (4 hours at most): save your work, then sign in again.",
+    "max_text_other": "Your session ends in {{count}} minutes (4 hours at most): save your work, then sign in again.",
+    "ended_idle": "You were signed out after a period without activity.",
+    "ended_max": "You were signed out: an administrator’s session lasts 4 hours at most."
   }
 }

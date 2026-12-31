@@ -360,6 +360,14 @@ export default function AuthForm() {
         />
       </section>
 
+      <section className="card">
+        <label htmlFor="admin_idle_minutes" className="field-label">{t('auth.idle_label')}</label>
+        <input id="admin_idle_minutes" type="number" min="5" max="240" step="1" required
+          value={settings.admin_idle_minutes ?? '30'} onChange={(e) => set('admin_idle_minutes', e.target.value)}
+          className="field w-32" aria-describedby="admin_idle_hint" />
+        <p id="admin_idle_hint" className="hint mt-1.5">{t('auth.idle_hint')}</p>
+      </section>
+
       {mode === 'saml' && (
         <StatusBanner tone="warning">
           <div className="flex items-start gap-3">

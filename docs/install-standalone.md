@@ -33,9 +33,15 @@ curl -fsSL https://get.docker.com -o get-docker.sh
 sudo sh get-docker.sh
 ```
 
-`curl` and `iproute2` must be present on the host (used by `ops/install.sh`).
+`curl` and `iproute2` must be present on the host (used by `ops/install.sh`), and
+`python3` for the vulnerability scan (`ops/scan.sh`).
 Docker commands are run with `sudo` (see
 [Commands are run with sudo](README.md#commands-are-run-with-sudo)).
+
+> **Behind a firewall?** The addresses and ports to open are listed in
+> [Network flows](network.md). Ports 2379, 2380, 5432, 8008 and 3000 of the server
+> must not be reachable from the network: see
+> [Ports to keep closed](network.md#ports-to-keep-closed).
 
 ## Installation with one command (recommended)
 
@@ -148,7 +154,7 @@ Settings you may change, on every node:
 
 | Variable | Default | Role |
 |----------|---------|------|
-| `SESSION_MAX_AGE_HOURS` | `8` | A session ends after this many hours without activity (each request starts the count again) |
+| `SESSION_MAX_AGE_HOURS` | `8` | A session ends after this many hours without activity (each request starts the count again). Administrators have shorter limits, set in the interface: see [Administrators' session](administration.md#administrators-session) |
 | `NODE1_NAME` … `NODE3_NAME` | empty | Names of the nodes shown in the **System** screen, above their address (written by the assistant) |
 | `OIDC_DEBUG_CLAIMS` | off | `1` writes the groups received from the OIDC provider in the application logs. For troubleshooting only, then remove it |
 | `TRUSTED_PROXIES` | empty | Behind a reverse proxy: its addresses or networks, comma-separated, so that the portal sees the visitors' addresses (see [HTTPS](https.md#behind-a-reverse-proxy-nginx-traefik-f5)) |

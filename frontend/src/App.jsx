@@ -2,6 +2,8 @@ import { useState, useEffect, createContext, useContext, lazy, Suspense } from '
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { api } from './api'
 import { applyBrand } from './lib/theme'
+import { showsAdmin } from './lib/admin-rights'
+import SessionGuard from './components/SessionGuard'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 
@@ -53,6 +55,7 @@ export default function App() {
   return (
     <SettingsContext.Provider value={{ settings, reload: () => api.getPublicSettings().then(setSettings) }}>
       <UserContext.Provider value={{ user, setUser }}>
+        {showsAdmin(user) && <SessionGuard local={Boolean(user.local)} />}
         <BrowserRouter>
           <Suspense fallback={<Spinner />}>
             <Routes>

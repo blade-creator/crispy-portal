@@ -40,15 +40,20 @@ function formatDetail(action, detailJson, t) {
   }
   if (action === 'backup.import') {
     const parts = []
-    if (d.appsImported != null) parts.push(t('audit.detail.parts.tiles', { count: d.appsImported }))
-    if (d.categoriesImported) parts.push(t('audit.detail.parts.categories', { count: d.categoriesImported }))
-    if (d.uploadsImported) parts.push(t('audit.detail.parts.images', { count: d.uploadsImported }))
+    // Names written by routes/backup.js in the audit log (not those of its answer)
+    if (d.appsCount != null) parts.push(t('audit.detail.parts.tiles', { count: d.appsCount }))
+    if (d.categoriesCount) parts.push(t('audit.detail.parts.categories', { count: d.categoriesCount }))
+    if (d.uploadsCount) parts.push(t('audit.detail.parts.images', { count: d.uploadsCount }))
     return parts.join(', ')
   }
   if (action === 'backup.export') return ''
   if (action === 'audit.purge') return t('audit.detail.purge', { count: d.deleted, days: d.days })
   if (action === 'audit.retention') return t('audit.detail.retention', { label: t(`audit.retention.choice_${d.days}`) })
   if (action === 'tls.cert_upload') return d.subject || ''
+  if (action === 'tls.csr_create') return (d.names || []).join(', ')
+  if (action === 'tls.csr_cancel') return ''
+  if (action === 'tls.cert_reminder') return [d.subject, t('audit.detail.acme_days', { count: d.daysLeft })].filter(Boolean).join(' · ')
+  if (action === 'tls.cert_expired') return d.subject || ''
   if (action === 'tls.acme_issued' || action === 'tls.acme_settings') return (d.names || []).join(', ')
   if (action === 'tls.acme_action_required') return (d.records || []).map((r) => r.record).join(', ')
   if (action === 'tls.acme_reminder' || action === 'tls.acme_expired') return t('audit.detail.acme_days', { count: d.daysLeft })
@@ -66,7 +71,8 @@ function formatDetail(action, detailJson, t) {
     const keys = d.keys || []
     return keys.length ? keys.join(', ') : ''
   }
-  if (action === 'settings.logo_upload' || action === 'settings.background_upload') return ''
+  if (action === 'settings.logo_upload' || action === 'settings.background_upload' || action === 'settings.login_image_upload') return ''
+  if (action === 'auth.timeout') return t(d.reason === 'max' ? 'audit.detail.session_max' : 'audit.detail.session_idle')
   if (action?.startsWith('auth.')) return ''
   if (action?.startsWith('admin.local.')) return d.account || ''
   // Fallback: truncated raw JSON
@@ -109,14 +115,20 @@ export default function AuditPanel() {
     'settings.update':             t('audit.actions.settings_update'),
     'settings.logo_upload':        t('audit.actions.settings_logo_upload'),
     'settings.background_upload':  t('audit.actions.settings_background_upload'),
+    'settings.login_image_upload': t('audit.actions.settings_login_image_upload'),
     'auth.oidc.login':             t('audit.actions.auth_oidc_login'),
     'auth.saml.login':             t('audit.actions.auth_saml_login'),
     'auth.local.login':            t('audit.actions.auth_local_login'),
     'auth.local_login':            t('audit.actions.auth_local_login'),
     'auth.local.failed':           t('audit.actions.auth_local_failed'),
     'auth.logout':                 t('audit.actions.auth_logout'),
+    'auth.timeout':                t('audit.actions.auth_timeout'),
     'tls.cert_upload': t('audit.actions.tls_cert_upload'),
     'tls.cert_reset': t('audit.actions.tls_cert_reset'),
+    'tls.csr_create': t('audit.actions.tls_csr_create'),
+    'tls.csr_cancel': t('audit.actions.tls_csr_cancel'),
+    'tls.cert_reminder': t('audit.actions.tls_cert_reminder'),
+    'tls.cert_expired': t('audit.actions.tls_cert_expired'),
     'tls.options': t('audit.actions.tls_options'),
     'tls.acme_settings': t('audit.actions.tls_acme_settings'),
     'tls.acme_action_required': t('audit.actions.tls_acme_action_required'),

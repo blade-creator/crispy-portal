@@ -1,6 +1,7 @@
 # Updating
 
-How to install a new version of the portal and act on security alerts (CVE). The version history and the upgrade notes of each version are in
+How to install a new version of the portal and act on security alerts (CVE). The
+version history and the upgrade notes of each version are in
 [CHANGELOG.md](../CHANGELOG.md): read them before updating.
 
 ## Contents
@@ -26,7 +27,8 @@ How to install a new version of the portal and act on security alerts (CVE). The
 ## Updating with one command (recommended)
 
 Read the upgrade notes of the new version in [CHANGELOG.md](../CHANGELOG.md),
-then, on the server (or on each node, one at a time):
+then, on the server (or on each node, one at a time; it needs access to the
+Internet, see [Network flows](network.md#to-install-and-update)):
 
 ```bash
 curl -fsSL https://crispyportal.com/install.sh | sudo sh
@@ -70,8 +72,9 @@ resumes the update (a `.crispy-update` file in the folder marks it as
 unfinished) instead of saying the version is already installed.
 
 So: run it on one replica, then the other, then the leader. A node already on
-the version says so and only applies its firewall again (if it has one). If a step fails, the script stops and
-prints the commands to go back (same as [Rollback](#rollback)).
+the version says so and only applies its firewall again (if it has one). If a
+step fails, the script stops and prints the commands to go back (same as
+[Rollback](#rollback)).
 
 > After updating every node, check with `sudo sh ops/doctor.sh` and the **System**
 > screen. The firewall of each node is already up to date (step 5).

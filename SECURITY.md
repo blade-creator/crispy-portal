@@ -55,7 +55,7 @@ Out of scope:
   Patroni, etcd, HAProxy or Docker themselves: report them to their projects
   (we will update as soon as a fix is published);
 - an installation whose documented security settings were disabled (for example
-  SAML assertion signing turned off, or the cluster ports opened to everyone);
+  the cluster ports opened to everyone);
 - denial of service by sheer volume of traffic, and social engineering.
 
 ## For administrators

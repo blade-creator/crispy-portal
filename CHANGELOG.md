@@ -12,7 +12,7 @@ The version shown by the application comes from `backend/package.json`
 (`frontend/package.json` carries the same number). Each release is delivered as
 `crispy-portal-<version>.tar.gz`.
 
-## 1.17.0 — unreleased
+## 1.17.0 — 2026-12-31
 
 **Certificates from an internal authority, a picture on the sign-in page, and
 administrators signed out when they are away.** Usual update; the database gets

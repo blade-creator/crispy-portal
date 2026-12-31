@@ -23,9 +23,8 @@ coloured output with ✅ / ✘ and return 0 (OK) or 1 (error).
 they are shared by the other scripts (database access, folder permissions,
 processor check).
 
-`doctor.sh` and `scan.sh` need `python3` on the server (`sudo apt-get install
-python3` on a minimal Debian). Without it, `doctor.sh` shows running containers as
-"not started".
+`scan.sh` needs `python3` on the server (`sudo apt-get install python3` on a
+minimal Debian).
 
 ---
 

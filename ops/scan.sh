@@ -39,6 +39,13 @@ add_component() {
   fi
 }
 
+# The reports are read with python3: say so now, not after minutes of scan
+if ! command -v python3 >/dev/null 2>&1; then
+  printf '%b\n' "${RED}✘  python3 is missing: nothing was scanned${NC}"
+  echo "   → sudo apt-get install python3"
+  exit 2
+fi
+
 # In a cluster, the node holding the virtual IP must stay responsive: the scan
 # takes the processor for minutes, and one node is enough (the result is shared)
 if holds_vip; then

@@ -275,6 +275,8 @@ jobs:
           set -u
           OUT=$(sudo sh ops/doctor.sh 2>&1 || true)
           echo "$OUT"
+          echo "$OUT" | grep -q "app — healthy"
+          echo "$OUT" | grep -q "App version: [0-9]"
           echo "$OUT" | grep -q "Database volume: [0-9]"
           echo "$OUT" | grep -q "Logs of app: .*at most 3 × 10m"
 

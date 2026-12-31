@@ -40,9 +40,10 @@ function formatDetail(action, detailJson, t) {
   }
   if (action === 'backup.import') {
     const parts = []
-    if (d.appsImported != null) parts.push(t('audit.detail.parts.tiles', { count: d.appsImported }))
-    if (d.categoriesImported) parts.push(t('audit.detail.parts.categories', { count: d.categoriesImported }))
-    if (d.uploadsImported) parts.push(t('audit.detail.parts.images', { count: d.uploadsImported }))
+    // Names written by routes/backup.js in the audit log (not those of its answer)
+    if (d.appsCount != null) parts.push(t('audit.detail.parts.tiles', { count: d.appsCount }))
+    if (d.categoriesCount) parts.push(t('audit.detail.parts.categories', { count: d.categoriesCount }))
+    if (d.uploadsCount) parts.push(t('audit.detail.parts.images', { count: d.uploadsCount }))
     return parts.join(', ')
   }
   if (action === 'backup.export') return ''

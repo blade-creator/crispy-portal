@@ -96,19 +96,16 @@ fi
 # ── Docker containers ─────────────────────────────────────────────────────────
 section "Docker containers"
 for SVC in etcd patroni haproxy app; do
-  STATUS=$(sudo docker compose ps --format json "$SVC" 2>/dev/null | python3 -c "
-import sys,json
-lines = [l.strip() for l in sys.stdin if l.strip()]
-if not lines: print('absent'); raise SystemExit
-try:
-    d = json.loads(lines[0])
-    print(d.get('Health', d.get('State','?')))
-except: print('absent')
-" 2>/dev/null || echo "absent")
+  # Read with Docker's own format, not with python3: a minimal Debian does not
+  # have it, and every running container was then reported as not started
+  CID=$(sudo docker compose ps -q "$SVC" 2>/dev/null | head -n 1)
+  STATUS=absent
+  [ -z "$CID" ] || STATUS=$(sudo docker inspect \
+    -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$CID" 2>/dev/null || echo unknown)
   case "$STATUS" in
     healthy)       ok "${SVC} — healthy" ;;
     running)       warn "${SVC} — running (no healthcheck)" ;;
-    absent|"")     err "${SVC} — not started"; hint "sudo docker compose up -d --build" ;;
+    absent)        err "${SVC} — not started"; hint "sudo docker compose up -d --build" ;;
     *)             err "${SVC} — ${STATUS}"; hint "sudo docker compose logs ${SVC}" ;;
   esac
 done
@@ -239,8 +236,8 @@ if echo "$HEALTH" | grep -q '"ok":true'; then ok "/healthz → OK"; else err "/h
 READYZ=$(curl -s --max-time 5 "http://${NODE_IP}/readyz" 2>/dev/null)
 if echo "$READYZ" | grep -q '"ok":true'; then ok "/readyz → DB reachable"; else err "/readyz → DB unreachable"; hint "sudo docker compose logs app | grep -i 'database\|error'"; fi
 
-VER=$(curl -sL --max-time 5 "http://${NODE_IP}/version" 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('version','?'))" 2>/dev/null || echo "?")
-ok "App version: ${VER}"
+VER=$(curl -sL --max-time 5 "http://${NODE_IP}/version" 2>/dev/null | sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' | head -n 1)
+ok "App version: ${VER:-?}"
 
 # The container reads .env only when it is created: after editing APP_BASE_URL a
 # plain "restart" keeps the old value (SSO then keeps redirecting to the old name)

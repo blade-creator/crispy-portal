@@ -34,8 +34,7 @@ sudo sh get-docker.sh
 ```
 
 `curl` and `iproute2` must be present on the host (used by `ops/install.sh`), and
-`python3` for the diagnosis and the vulnerability scan (`ops/doctor.sh`,
-`ops/scan.sh`).
+`python3` for the vulnerability scan (`ops/scan.sh`).
 Docker commands are run with `sudo` (see
 [Commands are run with sudo](README.md#commands-are-run-with-sudo)).
 

@@ -53,11 +53,17 @@ one new table and three new columns.
   SAML assertion signing**, the documentation and the screen said that signatures
   were no longer checked. They are: a signature on the whole response is accepted
   instead, and an unsigned response is always refused. Added: `python3` is needed
-  by `ops/doctor.sh` and `ops/scan.sh`.
+  by `ops/scan.sh`.
 
 ### Changed
 - The certificates of an uploaded chain are put in the order browsers expect.
 - Page background: a photo taken with a phone is no longer shown on its side.
+
+### Fixed
+- `ops/doctor.sh` no longer needs `python3`: without it, running containers were
+  reported as not started. `ops/scan.sh`, which does need it, says so at once.
+- Audit log: the detail of a configuration import (number of tiles, categories
+  and images) was empty.
 
 ## 1.16.0 — 2026-12-30
 

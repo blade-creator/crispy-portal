@@ -64,7 +64,7 @@ scripts slow the portal down enough for keepalived to move the virtual IP.
 curl -fsSL https://get.docker.com -o get-docker.sh
 sudo sh get-docker.sh
 
-# keepalived — installed on the host (not in Docker); python3 is for ops/doctor.sh
+# keepalived — installed on the host (not in Docker); python3 is for ops/scan.sh
 sudo apt-get install -y keepalived curl python3
 
 # Check that ports 80 and 443 are free

@@ -131,4 +131,6 @@ your firewall: [Network flows](network.md).
 ## Operating system
 
 A 64-bit Linux (x86-64 or ARM64) with Docker Engine and Docker Compose v2;
-tested on Debian. keepalived, `curl` and `iproute2` on the host for a cluster.
+tested on Debian. On the host: `sudo`, `curl` and `iproute2`; `python3` for
+`ops/doctor.sh` and `ops/scan.sh`; keepalived when the nodes of a cluster manage
+the virtual IP (the assistant installs it).

@@ -49,6 +49,11 @@ one new table and three new columns.
   the users, the identity provider, the updates and between the nodes. Two were
   missing: port 80 to the Debian and PostgreSQL repositories, and the current
   storage of Docker Hub.
+- Whole documentation read again against the code. Corrected: without **Require
+  SAML assertion signing**, the documentation and the screen said that signatures
+  were no longer checked. They are: a signature on the whole response is accepted
+  instead, and an unsigned response is always refused. Added: `python3` is needed
+  by `ops/doctor.sh` and `ops/scan.sh`.
 
 ### Changed
 - The certificates of an uploaded chain are put in the order browsers expect.

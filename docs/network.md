@@ -17,6 +17,7 @@ In short, for a portal used inside a company:
 - [Diagram](#diagram)
 - [To the portal](#to-the-portal)
 - [From the portal, in daily use](#from-the-portal-in-daily-use)
+  - [Automatic certificate, if you use it](#automatic-certificate-if-you-use-it)
 - [To install and update](#to-install-and-update)
 - [Between the nodes of a cluster](#between-the-nodes-of-a-cluster)
 - [Ports to keep closed](#ports-to-keep-closed)

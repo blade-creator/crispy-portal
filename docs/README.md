@@ -5,6 +5,7 @@ you want to do.
 
 | I want to… | Guide |
 |---|---|
+| Choose the servers (processor, memory, disk) | [System requirements](requirements.md) |
 | Install the portal on one server | [Standalone installation](install-standalone.md) |
 | Install the portal on three servers (high availability) | [Cluster installation](install-cluster.md) |
 | Know which ports and addresses to open in the firewall | [Network flows](network.md) |

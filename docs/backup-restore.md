@@ -80,12 +80,12 @@ Details: [`ops/restore.sh`](scripts.md#opsrestoresh--restore-from-a-backup).
 
 **Backup** screen of the interface: produces a `.json.enc` file encrypted with
 `APP_SECRET_KEY` (tiles, categories, groups, appearance, SSO configuration,
-Syslog, audit retention, lock policy of the local accounts).
-Restoring it requires **the same `APP_SECRET_KEY`**. It contains neither the local
-accounts, nor the audit log, nor the HTTPS certificate, nor the API tokens, nor
-the files of the [file tiles](administration.md#file-tiles): only the database backup
-above saves those files. See
-[Administration — Backup](administration.md#backup).
+Syslog, audit retention, time limit of the administrators' session, lock policy
+of the local accounts). Restoring it requires **the same `APP_SECRET_KEY`**. It
+contains neither the local accounts, nor the audit log, nor the HTTPS
+certificate, nor the API tokens, nor the files of the
+[file tiles](administration.md#file-tiles): only the database backup above saves
+those files. See [Administration — Backup](administration.md#backup).
 
 ## Volume snapshot
 

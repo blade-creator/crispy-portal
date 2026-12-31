@@ -9,10 +9,12 @@ the web interface is described in
 
 - [With your own certificate (no reverse proxy)](#with-your-own-certificate-no-reverse-proxy)
 - [With a certificate from your internal authority (CSR)](#with-a-certificate-from-your-internal-authority-csr)
+  - [Renewal and reminders](#renewal-and-reminders)
 - [Automatic certificate (Let's Encrypt or another ACME authority)](#automatic-certificate-lets-encrypt-or-another-acme-authority)
   - [Before you start](#before-you-start)
   - [Getting the first certificate](#getting-the-first-certificate)
   - [Renewal](#renewal)
+  - [Records created by the portal](#records-created-by-the-portal)
   - [Internal authority, ZeroSSL (EAB)](#internal-authority-zerossl-eab)
 - [HTTPS published on another port](#https-published-on-another-port)
 - [Behind a reverse proxy (NGINX, Traefik, F5…)](#behind-a-reverse-proxy-nginx-traefik-f5)
@@ -161,7 +163,7 @@ usually wants **new values**, so an administrator must create the new record:
 - an event goes to the audit log, and to **Syslog** when it is enabled
   (`tls.acme_action_required`, then `tls.acme_reminder` 14, 7, 3 and 1 day(s)
   before expiry, `tls.acme_expired`): a monitoring tool can alert on them;
-- `sudo sh ops/doctor.sh` shows ❌ until it is done.
+- `sudo sh ops/doctor.sh` shows ✘ until it is done.
 
 The portal checks every hour: as soon as it sees the new record, it gets the
 certificate without a click. Until then, the current certificate stays in place.

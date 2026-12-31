@@ -1,6 +1,7 @@
 # Updating
 
-How to install a new version of the portal and act on security alerts (CVE). The version history and the upgrade notes of each version are in
+How to install a new version of the portal and act on security alerts (CVE). The
+version history and the upgrade notes of each version are in
 [CHANGELOG.md](../CHANGELOG.md): read them before updating.
 
 ## Contents
@@ -71,8 +72,9 @@ resumes the update (a `.crispy-update` file in the folder marks it as
 unfinished) instead of saying the version is already installed.
 
 So: run it on one replica, then the other, then the leader. A node already on
-the version says so and only applies its firewall again (if it has one). If a step fails, the script stops and
-prints the commands to go back (same as [Rollback](#rollback)).
+the version says so and only applies its firewall again (if it has one). If a
+step fails, the script stops and prints the commands to go back (same as
+[Rollback](#rollback)).
 
 > After updating every node, check with `sudo sh ops/doctor.sh` and the **System**
 > screen. The firewall of each node is already up to date (step 5).

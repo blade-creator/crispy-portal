@@ -233,7 +233,7 @@
     "admin_groups_label": "Groupes administrateurs (un par ligne)",
     "saml": {
       "sign_label": "Exiger la signature des assertions SAML",
-      "sign_warning": "⚠️ La vérification de signature est désactivée. À n'utiliser qu'avec un IdP de confiance qui ne signe pas ses assertions.",
+      "sign_warning": "⚠️ Une signature de la réponse entière est acceptée à la place de celle de l'assertion. À n'utiliser que si votre fournisseur d'identité ne peut pas signer l'assertion. Une réponse sans aucune signature est toujours refusée : le certificat reste obligatoire.",
       "import_title": "Importer les métadonnées du fournisseur d'identité",
       "import_hint": "Renseigne l'adresse de connexion et le certificat de signature ci-dessous. Vous pouvez toujours les saisir ou les corriger à la main.",
       "import_url": "Adresse des métadonnées (descriptor)",

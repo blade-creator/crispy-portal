@@ -23,6 +23,7 @@ menu (route `/admin`).
 - [Backup](#backup)
 - [HTTPS / Certificate](#https--certificate)
 - [Audit](#audit)
+  - [Log retention](#log-retention)
 - [System](#system)
 - [Local accounts](#local-accounts)
 - [API](#api)
@@ -70,9 +71,9 @@ warning and SAML sign-in is refused.
 |-------|-------------|
 | Entry point | SSO URL of the IdP (destination of the `AuthnRequest` messages). |
 | Issuer (SP) | Identifier of this service (entityID), e.g. `crispy-portal`. |
-| IdP certificate | Public X.509 certificate of the IdP (signature verification). |
+| IdP certificate | Public X.509 certificate of the IdP (signature verification). Always required. |
 | Groups attribute | SAML attribute carrying the groups (default `groups`). |
-| Require SAML assertion signing | **Checked by default (recommended).** Uncheck only if the IdP does not sign — a warning is then displayed. |
+| Require SAML assertion signing | **Checked by default (recommended).** Uncheck only if the IdP signs the whole response and cannot sign the assertion. |
 
 **Import the IdP metadata.** Instead of typing the entry point and the
 certificate, enter the address of the IdP metadata (for Keycloak:
@@ -89,7 +90,7 @@ the Entity ID / audience, which is the Issuer field. Any Name ID format
 is accepted (the portal does not impose one). The user's e-mail is read from the
 `email` (or `mail`) attribute, so add an attribute mapper for it (Keycloak: *User
 Property*, property `email`), plus a group mapper named like the Groups attribute.
-Sign the assertions.
+**Sign the assertions** (Keycloak: *Sign assertions*, in the settings of the client).
 
 **Portal metadata.** The portal also publishes its own SAML metadata (SP) at
 `https://<your-domain>/auth/saml/metadata`, without sign-in. Give this address to
@@ -102,8 +103,9 @@ Import the metadata from an `https://` address, or from the file: over
 could be changed on the way.
 
 > **Security:** keep "Require SAML assertion signing" enabled. When it is
-> disabled, assertions are no longer verified cryptographically. In that case the
-> IdP certificate can be left empty.
+> disabled, a signature on the whole response is accepted instead of one on the
+> assertion. A response with no signature at all is **always refused**, and the IdP
+> certificate is needed in both cases.
 
 ### Admin groups
 
@@ -262,11 +264,12 @@ its initial colour gets one of the portal's own tints.
   the file tiles are created without their file, hidden from users, until you
   upload it again.
 
-The export also carries the Syslog destination, the audit log retention and the
-lock policy of the local accounts. It contains neither the local accounts nor
-the audit log, nor the API tokens and the API switch, nor the date of the last backup and vulnerability scan, which
-belong to each installation. The HTTPS certificate is not exported and an import does not
-change the HTTPS options.
+The export also carries the Syslog destination, the audit log retention, the
+time limit of the administrators' session and the lock policy of the local
+accounts. It contains neither the local accounts nor the audit log, nor the API
+tokens and the API switch, nor the date of the last backup and vulnerability
+scan, which belong to each installation. The HTTPS certificate is not exported
+and an import does not change the HTTPS options.
 
 See [Backup and restore](backup-restore.md) for the complete strategy.
 
@@ -331,13 +334,16 @@ Recorded actions:
   create or created through the domain host (details in
   [HTTPS — Renewal](https.md#renewal));
 - the audit log itself: retention changes and purges (see below);
-- SSO and local sign-ins, sign-outs;
+- SSO and local sign-ins, sign-outs, and administrators' sessions ended by a
+  [time limit](#administrators-session);
 - local accounts: failed sign-ins, locks, recovery code used, verification set
   up, and every management action (including `ops/admin.sh`);
 - API: switched on or off, token created or deleted; the changes made through
   the API appear under the token's name (see [API](#api)).
 
-The columns can be sorted and searched.
+The columns can be sorted. The search looks in the user, the detail and the
+technical name of the action (`auth.timeout`, `tls.cert_upload`, `app.delete`…),
+not in the label shown on the screen.
 
 ### Log retention
 
@@ -357,8 +363,8 @@ of the whole database.
 Data protection rules (the GDPR in the European Union, for example) usually
 ask to keep access logs no longer than needed; 6 months to 1 year is a common
 practice. Check the rules that apply to your organisation. To keep them longer
-without weighing down the database, turn on **Syslog**: each event is sent to the collector as it
-happens, the purge does not touch what the collector received.
+without weighing down the database, turn on **Syslog**: each event is sent to the
+collector as it happens, the purge does not touch what the collector received.
 
 ---
 
@@ -405,8 +411,9 @@ the identity provider is down. They sign in at `/debug-admin` with a password
   lock at once. A limit on attempts per address always applies as well.
 
 If nobody can sign in, use the server (any node): `sudo sh ops/admin.sh` (see the
-[script reference](scripts.md#opsadminsh--recover-the-access-to-the-administration)). Local accounts are not part of the configuration export; they
-are included in database backups (`ops/backup.sh`).
+[script reference](scripts.md#opsadminsh--recover-the-access-to-the-administration)).
+Local accounts are not part of the configuration export; they are included in
+database backups (`ops/backup.sh`).
 
 ---
 

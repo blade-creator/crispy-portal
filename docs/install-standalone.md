@@ -33,7 +33,9 @@ curl -fsSL https://get.docker.com -o get-docker.sh
 sudo sh get-docker.sh
 ```
 
-`curl` and `iproute2` must be present on the host (used by `ops/install.sh`).
+`curl` and `iproute2` must be present on the host (used by `ops/install.sh`), and
+`python3` for the diagnosis and the vulnerability scan (`ops/doctor.sh`,
+`ops/scan.sh`).
 Docker commands are run with `sudo` (see
 [Commands are run with sudo](README.md#commands-are-run-with-sudo)).
 

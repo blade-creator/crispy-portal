@@ -200,8 +200,9 @@ yet:
 | Vulnerability scan | `ops/scan.sh` on a cluster node, on a node that does not hold the virtual IP |
 | Server size | Nodes with 1 vCPU and 2 GB: the portal runs, but a scan on the node holding the virtual IP made it move (hence the [2 vCPU minimum](docs/requirements.md)) |
 
-Feedback on Entra ID, Authentik, Okta or ADFS, and on the automatic certificate
-with OVHcloud, Cloudflare or Gandi, is welcome: open an issue.
+Feedback on Entra ID, Authentik, Okta or ADFS, on a certificate signed by Windows
+AD CS or EJBCA, and on the automatic certificate with OVHcloud, Cloudflare or
+Gandi, is welcome: open an issue.
 
 ### Checked on every change
 
@@ -212,7 +213,7 @@ Each pull request goes through these checks, and is merged only when they pass:
 | Check | What it covers |
 |---|---|
 | Unit tests | Backend logic, with imitations of the database and of the DNS host APIs |
-| Real stack tests | A fresh installation started in the CI: health, local administrator sign-in and OTP, HTTPS and an automatic certificate from a test authority, the public API and its tokens, backup and restore, `doctor.sh`, log limits, secrets kept out of the containers that do not need them |
+| Real stack tests | A fresh installation started in the CI: health, local administrator sign-in and OTP, HTTPS, a certificate request (CSR) and an automatic certificate from a test authority, the public API and its tokens, file tiles, the end of administrators' sessions, backup and restore, `doctor.sh`, log limits, secrets kept out of the containers that do not need them |
 | Code analysis | CodeQL and SonarQube Cloud (JavaScript, workflows); Aikido when its free quota allows |
 | Scripts and images | ShellCheck on every shell script, Hadolint on the Dockerfiles |
 | Dependencies and images | `npm audit`, Trivy on the built images (no fixable CRITICAL vulnerability) |

@@ -40,7 +40,7 @@ router.get('/', requireAdmin, async (req, res) => {
     result._appBaseUrl = publicBaseUrl();
     result._samlSigningWarning =
       result.saml_want_assertions_signed === '0'
-        ? 'Warning: SAML assertion signature verification is disabled.'
+        ? 'Warning: SAML assertions may be unsigned when the whole response is signed.'
         : null;
     res.json(result);
   } catch (err) {

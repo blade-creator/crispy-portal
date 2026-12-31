@@ -19,6 +19,9 @@ the API on, create a token, and use it safely.
 - [Limits](#limits)
 - [Security](#security)
 - [Examples](#examples)
+  - [Ansible](#ansible)
+  - [Shell: create the tile only if it does not exist](#shell-create-the-tile-only-if-it-does-not-exist)
+  - [Python](#python)
 - [Troubleshooting](#troubleshooting)
 
 ---

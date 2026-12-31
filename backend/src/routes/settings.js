@@ -10,6 +10,7 @@ const { serverError } = require('../lib/errors');
 const { resolveAllowed, fetchPinned } = require('../lib/net-guard');
 const { parseIdpMetadata, MetadataError, MAX_BYTES } = require('../lib/saml-metadata');
 const { publicBaseUrl } = require('../lib/base-url');
+const { idleMinutes, IDLE_MIN, MAX_MINUTES } = require('../lib/admin-session');
 const { logoUpload, bgUpload, saveUpload } = require('../lib/upload');
 const sharp = require('sharp');
 
@@ -55,6 +56,13 @@ router.put('/', requireAdmin, async (req, res) => {
   const parsed = SettingsSchema.safeParse(body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues.map((i) => i.message).join(', ') });
 
+  const idle = parsed.data.admin_idle_minutes;
+  if (idle && String(idleMinutes(idle)) !== idle) {
+    return res.status(400).json({
+      error: `Administrators' session: between ${IDLE_MIN} and ${MAX_MINUTES} minutes`,
+      code: 'admin_idle', values: `${IDLE_MIN} – ${MAX_MINUTES}`,
+    });
+  }
   try {
     for (const [key, value] of Object.entries(parsed.data)) {
       // HTTPS options, the audit retention and the accepted file types have

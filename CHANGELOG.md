@@ -14,8 +14,9 @@ The version shown by the application comes from `backend/package.json`
 
 ## 1.17.0 — unreleased
 
-**Certificates from an internal authority, and a picture on the sign-in page.**
-Usual update; the database gets one new table and one new column.
+**Certificates from an internal authority, a picture on the sign-in page, and
+administrators signed out when they are away.** Usual update; the database gets
+one new table and three new columns.
 
 ### Added
 - **Certificate request (CSR)** for companies with their own certification
@@ -35,6 +36,13 @@ Usual update; the database gets one new table and one new column.
   and 1 day(s) before.
 - **Picture of the sign-in page** (**Appearance** screen), with a preview before
   saving. It fills the right half of the page; the title on it can be hidden.
+
+### Security
+- **Administrators are signed out after 30 minutes without activity**, and 4 hours
+  after the sign-in in all cases. Until now an administrator who came back within
+  8 hours stayed signed in without end. The first limit is set in the
+  **Authentication** screen (5 to 240 minutes); a message warns before the end.
+  Local and SSO administrators; plain users keep 8 hours without activity.
 
 ### Documentation
 - New page [Network flows](docs/network.md): every port and address to open, for

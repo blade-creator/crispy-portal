@@ -2,12 +2,14 @@ import i18n from './i18n'
 
 const BASE = ''
 
-async function request(method, path, body, isText = false) {
+// background: sent by the interface itself, not by a click. It must not count as
+// activity of the administrator (backend/src/lib/admin-session.js).
+async function request(method, path, body, { isText = false, background = false } = {}) {
   const opts = {
     method,
     credentials: 'same-origin',
     // Required by the server for any change (protection against cross-site requests)
-    headers: { 'X-Requested-With': 'crispy-portal' },
+    headers: { 'X-Requested-With': 'crispy-portal', ...(background ? { 'X-Background': '1' } : {}) },
   }
   if (body && !(body instanceof FormData)) {
     opts.headers['Content-Type'] = isText ? 'text/plain' : 'application/json'
@@ -16,9 +18,18 @@ async function request(method, path, body, isText = false) {
     opts.body = body
   }
   const res = await fetch(BASE + path, opts)
-  if (!res.ok) throw failure(await res.json().catch(() => ({ error: res.statusText })))
+  if (!res.ok) throw Object.assign(failure(await res.json().catch(() => ({ error: res.statusText }))), { status: res.status })
   if (res.status === 204) return null
   return res.json()
+}
+
+// End of an administrator's session: the sign-in page, then back to this one.
+// Local accounts have their own page once SSO is configured.
+export function leaveEndedSession(reason, local) {
+  const { pathname, search } = window.location
+  const query = new URLSearchParams({ ended: reason })
+  if (!['/login', '/debug-admin'].includes(pathname)) query.set('next', pathname + search)
+  window.location.replace(`${local ? '/debug-admin' : '/login'}?${query}`)
 }
 
 // The body of a refusal → an error to show
@@ -26,6 +37,7 @@ function failure(err) {
   // The admin right must be confirmed (one hour after the SSO sign-in): the
   // reloaded admin screen sends the administrator through SSO again
   if (err.code === 'admin_recheck') window.location.reload()
+  if (err.code === 'session_idle' || err.code === 'session_max') leaveEndedSession(err.code.slice(8), err.local)
   // Errors with a code have a translation
   if (err.code && i18n.exists(`errors.${err.code}`)) return new Error(i18n.t(`errors.${err.code}`, { values: err.values }))
   return new Error(typeof err.error === 'string' && err.error ? err.error : i18n.t('errors.unknown'))
@@ -53,6 +65,8 @@ function uploadFile(file, onProgress) {
 
 export const api = {
   me: () => request('GET', '/auth/me'),
+  // Time left before the end of an administrator's session (SessionGuard.jsx)
+  getSession: (background) => request('GET', '/api/session', undefined, { background }),
   getPublicSettings: () => request('GET', '/api/settings/public'),
 
   getApps: () => request('GET', '/api/apps'),
@@ -93,7 +107,7 @@ export const api = {
   uploadBackground: (fd) => request('POST', '/api/settings/background', fd),
   uploadLoginImage: (fd) => request('POST', '/api/settings/login-image', fd),
 
-  getTls: () => request('GET', '/api/tls'),
+  getTls: (background) => request('GET', '/api/tls', undefined, { background }),
   setTlsOptions: (options) => request('PUT', '/api/tls/options', options),
   resetCert: () => request('DELETE', '/api/tls/cert'),
   uploadCert: (fd) => request('POST', '/api/tls/cert', fd),
@@ -120,7 +134,7 @@ export const api = {
     a.click()
     URL.revokeObjectURL(url)
   },
-  importBackup: (text) => request('POST', '/api/backup/import', text, true),
+  importBackup: (text) => request('POST', '/api/backup/import', text, { isText: true }),
 
   getAudit: (limit = 100) => request('GET', `/api/audit?limit=${limit}`),
   getAuditStats: () => request('GET', '/api/audit/stats'),

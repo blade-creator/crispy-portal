@@ -71,6 +71,7 @@ function formatDetail(action, detailJson, t) {
     return keys.length ? keys.join(', ') : ''
   }
   if (action === 'settings.logo_upload' || action === 'settings.background_upload' || action === 'settings.login_image_upload') return ''
+  if (action === 'auth.timeout') return t(d.reason === 'max' ? 'audit.detail.session_max' : 'audit.detail.session_idle')
   if (action?.startsWith('auth.')) return ''
   if (action?.startsWith('admin.local.')) return d.account || ''
   // Fallback: truncated raw JSON
@@ -120,6 +121,7 @@ export default function AuditPanel() {
     'auth.local_login':            t('audit.actions.auth_local_login'),
     'auth.local.failed':           t('audit.actions.auth_local_failed'),
     'auth.logout':                 t('audit.actions.auth_logout'),
+    'auth.timeout':                t('audit.actions.auth_timeout'),
     'tls.cert_upload': t('audit.actions.tls_cert_upload'),
     'tls.cert_reset': t('audit.actions.tls_cert_reset'),
     'tls.csr_create': t('audit.actions.tls_csr_create'),

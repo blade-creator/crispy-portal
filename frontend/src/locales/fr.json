@@ -252,7 +252,9 @@
     "breakglass_title": "Accès de secours (breakglass)",
     "breakglass_desc": "En cas de panne SSO, la connexion admin locale reste disponible à /debug-admin. À noter dans votre runbook.",
     "saving": "Enregistrement…",
-    "saved": "Enregistré."
+    "saved": "Enregistré.",
+    "idle_label": "Déconnecter les administrateurs après (minutes sans activité)",
+    "idle_hint": "De 5 à 240 minutes, pour les administrateurs locaux et SSO. Un message les prévient une minute avant. Dans tous les cas, leur session se termine 4 heures après la connexion."
   },
   "backup": {
     "export_title": "Exporter la configuration",
@@ -512,7 +514,8 @@
       "tls_csr_create": "Demande de certificat créée",
       "tls_csr_cancel": "Demande de certificat annulée",
       "tls_cert_reminder": "Certificat : expire bientôt",
-      "tls_cert_expired": "Certificat : expiré"
+      "tls_cert_expired": "Certificat : expiré",
+      "auth_timeout": "Session terminée"
     },
     "detail": {
       "bulk_update": "{{count}} vignette(s) — {{fields}}",
@@ -530,7 +533,9 @@
       "acme_days_one": "expire dans {{count}} jour",
       "acme_days_other": "expire dans {{count}} jours",
       "purge": "{{count}} événements de plus de {{days}} jours supprimés",
-      "retention": "Conservation : {{label}}"
+      "retention": "Conservation : {{label}}",
+      "session_idle": "sans activité",
+      "session_max": "durée maximale atteinte"
     },
     "retention": {
       "title": "Conservation du journal",
@@ -891,6 +896,18 @@
     "csr_file": "Choisissez le certificat reçu",
     "csr_mismatch": "Ce certificat ne répond pas à la demande affichée ici. Vérifiez que vous avez choisi le certificat du portail, pas celui de l’autorité, et qu’aucune demande plus récente n’a été créée depuis.",
     "image_unreadable": "Cette image est illisible : utilisez un fichier PNG, JPEG, WebP, GIF ou SVG",
-    "unknown": "La demande a échoué"
+    "unknown": "La demande a échoué",
+    "admin_idle": "Session des administrateurs : indiquez un nombre de minutes entre {{values}}"
+  },
+  "session": {
+    "idle_title": "Toujours là ?",
+    "idle_text": "Sans activité de votre part, vous serez déconnecté par sécurité. Ce qui n’est pas enregistré sera perdu.",
+    "seconds_one": "{{count}} seconde",
+    "seconds_other": "{{count}} secondes",
+    "stay": "Rester connecté",
+    "max_text_one": "Votre session se termine dans {{count}} minute (4 heures au maximum) : enregistrez votre travail, puis reconnectez-vous.",
+    "max_text_other": "Votre session se termine dans {{count}} minutes (4 heures au maximum) : enregistrez votre travail, puis reconnectez-vous.",
+    "ended_idle": "Vous avez été déconnecté après une période sans activité.",
+    "ended_max": "Vous avez été déconnecté : une session d’administrateur dure 4 heures au maximum."
   }
 }

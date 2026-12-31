@@ -15,6 +15,7 @@ menu (route `/admin`).
   - [OIDC (Keycloak, Azure AD, Okta…)](#oidc-keycloak-azure-ad-okta)
   - [SAML 2.0](#saml-20)
   - [Admin groups](#admin-groups)
+  - [Administrators' session](#administrators-session)
 - [Tiles](#tiles)
   - [File tiles](#file-tiles)
 - [Categories](#categories)
@@ -129,6 +130,31 @@ affected.
 
 The **Discover** button refuses addresses of the server itself (loopback),
 link-local and cloud metadata addresses. Private network addresses are allowed.
+
+### Administrators' session
+
+An administrator, local or SSO, is signed out:
+
+- after **30 minutes without activity**. The time is set in this screen, from 5 to
+  240 minutes. A message warns them one minute before, with a button to stay
+  signed in;
+- **4 hours after the sign-in** in all cases, even while working. A message warns
+  them five minutes before.
+
+Clicking, scrolling or typing in the portal counts as activity; a page left open
+does not, even one that refreshes itself. The limits apply to all the screens of
+the portal, home page included, and each end is recorded in the audit log
+(`auth.timeout`). They are checked by the server: closing the browser or the
+computer changes nothing.
+
+> **SSO administrators:** the portal closes its own session, not the one of the
+> identity provider. As long as that one is open, **Sign in with SSO** may let
+> them back in without a password. To ask for it more often, shorten the session
+> on the identity provider.
+
+Plain users keep the general limit, 8 hours without activity
+(`SESSION_MAX_AGE_HOURS`, see
+[Optional variables](install-standalone.md#optional-variables)).
 
 ---
 

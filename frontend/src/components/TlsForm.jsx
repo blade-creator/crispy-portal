@@ -15,7 +15,7 @@ export default function TlsForm() {
   const [tls, setTls] = useState(null)
   const [error, setError] = useState('')
 
-  const load = () => api.getTls().then((data) => { setTls(data); setError('') }).catch((e) => setError(e.message))
+  const load = (background) => api.getTls(background === true).then((data) => { setTls(data); setError('') }).catch((e) => setError(e.message))
   useEffect(() => { void load() }, [])
 
   const { t } = useTranslation()

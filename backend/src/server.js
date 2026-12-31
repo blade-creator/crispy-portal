@@ -19,7 +19,8 @@ const auditRetention = require('./lib/audit-retention');
 const files = require('./lib/files');
 const { log: auditLog } = require('./lib/audit');
 const { serverError } = require('./lib/errors');
-const { checkLocalSession, checkSsoAdmin } = require('./auth/middleware');
+const { checkLocalSession, checkSsoAdmin, requireAuth } = require('./auth/middleware');
+const { checkAdminSession } = require('./lib/admin-session');
 const localAdmins = require('./lib/local-admins');
 const { sessionByProtocol } = require('./lib/session');
 const clientAddress = require('./lib/client-address');
@@ -99,6 +100,7 @@ app.use(sessionByProtocol({
 }));
 
 app.use(['/auth', '/api'], checkLocalSession);
+app.use(['/auth', '/api'], checkAdminSession);
 app.use(['/auth', '/api'], checkSsoAdmin);
 
 // ── Body parsers ──────────────────────────────────────────────────────────────
@@ -131,6 +133,12 @@ app.get('/readyz', async (_req, res) => {
 });
 
 // ── API routes ────────────────────────────────────────────────────────────────
+// Seconds left before the end of an administrator's session (null for the
+// others). Not under /auth: its request limit is meant for sign-ins.
+app.get('/api/session', requireAuth, (req, res) => {
+  const { idleLeft, maxLeft } = req.adminSession || {};
+  res.set('Cache-Control', 'no-store').json(req.adminSession ? { idleLeft, maxLeft } : null);
+});
 app.use('/auth', require('./routes/auth'));
 app.use('/api/apps', require('./routes/apps'));
 app.use('/api/files', require('./routes/files'));

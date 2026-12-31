@@ -224,6 +224,9 @@ jobs:
       - name: File tiles (upload, accepted types, rights, end date, export)
         run: node .github/tests/files.js http://127.0.0.1
 
+      - name: Sessions of the administrators (no activity, maximum duration)
+        run: node .github/tests/session.js http://127.0.0.1
+
       # Pebble: the test authority of Let's Encrypt, with its DNS server
       # (pebble-challtestsrv) where the test creates the records. On the
       # network of the stack, so that the application reaches it as "pebble".

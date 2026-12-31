@@ -27,6 +27,7 @@ const { log } = require('../lib/audit');
 const { serverError, UserError } = require('../lib/errors');
 const { renewSession } = require('../lib/session');
 const { safeReturnPath } = require('../lib/return-path');
+const { carriedStart, keepStart } = require('../lib/admin-session');
 
 const router = express.Router();
 const oidcProvider = new OidcProvider();
@@ -64,7 +65,7 @@ router.get('/oidc/login', onlyIfSelected('oidc'), async (req, res) => {
   try {
     const { url, sessionData } = await oidcProvider.buildLoginRedirect(req);
     // The callback is a top-level GET: the session cookie comes back with it
-    Object.assign(req.session, sessionData || {}, { loginNext: safeReturnPath(req.query.next) });
+    Object.assign(req.session, sessionData || {}, { loginNext: safeReturnPath(req.query.next), loginStart: carriedStart(req) });
     res.redirect(url);
   } catch (err) {
     signInError(res, err);
@@ -73,8 +74,8 @@ router.get('/oidc/login', onlyIfSelected('oidc'), async (req, res) => {
 
 router.get('/oidc/callback', onlyIfSelected('oidc'), async (req, res) => {
   try {
-    const next = safeReturnPath(req.session.loginNext);
-    await finalizeLogin(req, res, 'oidc', () => oidcProvider.handleCallback(req), next);
+    const { loginNext, loginStart } = req.session;
+    await finalizeLogin(req, res, 'oidc', () => oidcProvider.handleCallback(req), safeReturnPath(loginNext), loginStart);
   } catch (err) {
     signInError(res, err);
   }
@@ -83,7 +84,10 @@ router.get('/oidc/callback', onlyIfSelected('oidc'), async (req, res) => {
 // ── SAML ──────────────────────────────────────────────────────────────────────
 router.get('/saml/login', onlyIfSelected('saml'), async (req, res) => {
   try {
-    const { url } = await samlProvider.buildLoginRedirect(req, { relayState: safeReturnPath(req.query.next) });
+    // The answer comes from another site, without the session cookie: the start
+    // of the session goes with the page to open ("1767100000/admin?tab=tls")
+    const relayState = `${carriedStart(req) ?? ''}${safeReturnPath(req.query.next)}`;
+    const { url } = await samlProvider.buildLoginRedirect(req, { relayState });
     res.redirect(url);
   } catch (err) {
     signInError(res, err);
@@ -92,8 +96,8 @@ router.get('/saml/login', onlyIfSelected('saml'), async (req, res) => {
 
 router.post('/saml/callback', onlyIfSelected('saml'), express.urlencoded({ extended: false }), async (req, res) => {
   try {
-    const next = safeReturnPath(req.body?.RelayState);
-    await finalizeLogin(req, res, 'saml', () => samlProvider.handleCallback(req), next);
+    const [, start, next] = /^(\d{10})?(\/.*)$/.exec(String(req.body?.RelayState ?? '')) || [];
+    await finalizeLogin(req, res, 'saml', () => samlProvider.handleCallback(req), safeReturnPath(next), start && Number(start));
   } catch (err) {
     signInError(res, err);
   }
@@ -113,8 +117,8 @@ router.use('/local', express.json(), require('./local-auth'));
 
 // ── Common ────────────────────────────────────────────────────────────────────
 // adminCheckedAt: when the groups were read; checkSsoAdmin trusts the admin
-// right for one hour after that
-async function finalizeLogin(req, res, mode, getProfile, next = '/') {
+// right for one hour after that. start: see keepStart
+async function finalizeLogin(req, res, mode, getProfile, next = '/', start = null) {
   const { _idToken, ...profile } = await getProfile();
   const s = await getSettings(['admin_groups']);
   const adminGroups = JSON.parse(s.admin_groups || '[]');
@@ -123,6 +127,7 @@ async function finalizeLogin(req, res, mode, getProfile, next = '/') {
     user: { ...profile, isAdmin, adminCheckedAt: Date.now() },
     ...(_idToken ? { idToken: _idToken } : {}),
   });
+  if (isAdmin) await keepStart(req.sessionID, start);
   void log(profile, `auth.${mode}.login`);
   res.redirect(next);
 }
@@ -144,7 +149,7 @@ router.post('/logout', async (req, res) => {
 });
 
 router.get('/me', (req, res) => {
-  if (!req.session.user) return res.status(401).json({ error: 'Not authenticated' });
+  if (!req.session.user) return res.status(401).json(req.sessionEnded || { error: 'Not authenticated' });
   const { sub: _, _rawClaims: __, adminCheckedAt: ___, ...safe } = req.session.user;
   res.json(safe);
 });

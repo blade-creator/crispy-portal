@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import LocalLoginForm from '../components/LocalLoginForm'
 import LanguageButton from '../components/LanguageButton'
 import LoginPanel from '../components/LoginPanel'
+import SessionEnded from '../components/SessionEnded'
 import Icon from '../components/Icons'
 import Wordmark from '../components/Logo'
 import { ssoSignInUrl } from '../lib/admin-rights'
@@ -37,6 +38,7 @@ export default function Login() {
         <main className="flex-1 flex flex-col justify-center w-full max-w-[25rem] mx-auto lg:mx-0 py-10">
           <h1 className="font-serif font-semibold text-4xl lg:text-[40px] leading-tight text-navy-800">{t('login.welcome')}</h1>
           <p className="text-[15px] leading-6 text-text-muted mt-3 break-words">{subtitle}</p>
+          <SessionEnded />
 
           <div className="mt-8">
             {!showLocal ? (

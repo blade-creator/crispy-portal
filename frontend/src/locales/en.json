@@ -252,7 +252,9 @@
     "breakglass_title": "Emergency access (breakglass)",
     "breakglass_desc": "If SSO is unavailable, local admin login remains available at /debug-admin. Note this in your runbook.",
     "saving": "Saving…",
-    "saved": "Saved."
+    "saved": "Saved.",
+    "idle_label": "Sign administrators out after (minutes without activity)",
+    "idle_hint": "From 5 to 240 minutes, for local and SSO administrators. A message warns them one minute before. In all cases, their session ends 4 hours after the sign-in."
   },
   "backup": {
     "export_title": "Export configuration",
@@ -512,7 +514,8 @@
       "tls_csr_create": "Certificate request created",
       "tls_csr_cancel": "Certificate request cancelled",
       "tls_cert_reminder": "Certificate: expires soon",
-      "tls_cert_expired": "Certificate: expired"
+      "tls_cert_expired": "Certificate: expired",
+      "auth_timeout": "Session ended"
     },
     "detail": {
       "bulk_update": "{{count}} tile(s) — {{fields}}",
@@ -530,7 +533,9 @@
       "acme_days_one": "expires in {{count}} day",
       "acme_days_other": "expires in {{count}} days",
       "purge": "{{count}} events older than {{days}} days deleted",
-      "retention": "Retention: {{label}}"
+      "retention": "Retention: {{label}}",
+      "session_idle": "no activity",
+      "session_max": "maximum duration reached"
     },
     "retention": {
       "title": "Log retention",
@@ -891,6 +896,18 @@
     "csr_file": "Choose the certificate you received",
     "csr_mismatch": "This certificate does not answer the request shown here. Check that you chose the certificate of the portal, not that of the authority, and that no newer request was made since.",
     "image_unreadable": "This picture cannot be read: use a PNG, JPEG, WebP, GIF or SVG file",
-    "unknown": "The request failed"
+    "unknown": "The request failed",
+    "admin_idle": "Administrators’ session: enter a number of minutes between {{values}}"
+  },
+  "session": {
+    "idle_title": "Still there?",
+    "idle_text": "Without activity, you will be signed out for security. What you have not saved will be lost.",
+    "seconds_one": "{{count}} second",
+    "seconds_other": "{{count}} seconds",
+    "stay": "Stay signed in",
+    "max_text_one": "Your session ends in {{count}} minute (4 hours at most): save your work, then sign in again.",
+    "max_text_other": "Your session ends in {{count}} minutes (4 hours at most): save your work, then sign in again.",
+    "ended_idle": "You were signed out after a period without activity.",
+    "ended_max": "You were signed out: an administrator’s session lasts 4 hours at most."
   }
 }

@@ -46,7 +46,7 @@ the day-to-day operations (diagnosis, backup, update, vulnerability scan).
 - **OIDC** (with discovery) and **SAML 2.0**: import of the identity provider's
   metadata (address or file), the portal's own SAML metadata, values to declare
   on the IdP shown with copy buttons
-- Admin rights given by SSO groups
+- Admin rights given by SSO groups; administrators signed out when they are away
 - **Local administrator accounts** for when SSO is down: mandatory two-step
   verification (TOTP), recovery codes, brute-force protection
 
